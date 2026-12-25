@@ -11,8 +11,13 @@ import (
 	"sync"
 	"time"
 
+	"github.com/redis/go-redis/v9"
+	"golang.org/x/crypto/bcrypt"
+
 	"github.com/jamvi08/krikbuzz-live/backend/internal/api"
+	"github.com/jamvi08/krikbuzz-live/backend/internal/auth"
 	"github.com/jamvi08/krikbuzz-live/backend/internal/cricket"
+	"github.com/jamvi08/krikbuzz-live/backend/internal/limit"
 	"github.com/jamvi08/krikbuzz-live/backend/internal/live"
 	"github.com/jamvi08/krikbuzz-live/backend/internal/store"
 )
@@ -22,12 +27,16 @@ type Config struct {
 	DatabaseURL  string
 	RedisURL     string
 	BallInterval time.Duration
+	JWTSecret    string // signs login tokens; every server needs the same one
+	// The one admin account. Leave both empty to have none.
+	AdminEmail, AdminPassword string
 
 	// The rest have sensible defaults and are only changed by tests.
 	rng         cricket.Rng
 	keep        int
 	followEvery time.Duration
 	history     func(live.History) live.History
+	bcryptCost  int
 }
 
 type App struct {
@@ -37,7 +46,7 @@ type App struct {
 	hub        *live.Hub
 	server     *http.Server
 	store      *store.Store
-	redis      *live.Redis
+	redis      *redis.Client
 	stopWork   context.CancelFunc
 	background sync.WaitGroup
 }
@@ -53,26 +62,63 @@ func Start(ctx context.Context, cfg Config) (*App, error) {
 	if cfg.followEvery == 0 {
 		cfg.followEvery = 100 * time.Millisecond
 	}
+	if cfg.bcryptCost == 0 {
+		cfg.bcryptCost = bcrypt.DefaultCost
+	}
 
 	db, err := store.Open(ctx, cfg.DatabaseURL)
 	if err != nil {
 		return nil, err
 	}
-	redis, err := live.OpenRedis(cfg.RedisURL)
+	messenger, err := openRedis(cfg.RedisURL)
 	if err != nil {
 		db.Close()
 		return nil, err
 	}
-	a := &App{feeds: map[string]*live.Feed{}, hub: live.NewHub(), store: db, redis: redis}
+	a := &App{feeds: map[string]*live.Feed{}, hub: live.NewHub(), store: db, redis: messenger}
 	if err := a.start(ctx, cfg); err != nil {
-		redis.Close()
+		messenger.Close()
 		db.Close()
 		return nil, err
 	}
 	return a, nil
 }
 
+func openRedis(url string) (*redis.Client, error) {
+	opts, err := redis.ParseURL(url)
+	if err != nil {
+		return nil, err
+	}
+	// Give up quickly: nothing we use Redis for is worth waiting for.
+	opts.DialTimeout = 500 * time.Millisecond
+	opts.WriteTimeout = 500 * time.Millisecond
+	opts.ReadTimeout = 500 * time.Millisecond
+	opts.DialerRetries = 1
+	opts.MaxRetries = -1
+	return redis.NewClient(opts), nil
+}
+
+func (a *App) accounts(ctx context.Context, cfg Config) (*auth.Auth, error) {
+	accounts, err := auth.New(cfg.JWTSecret, a.store,
+		&limit.Failures{Redis: a.redis, Max: 10, Window: 15 * time.Minute}, cfg.bcryptCost)
+	if err != nil {
+		return nil, err
+	}
+	if cfg.AdminEmail == "" && cfg.AdminPassword == "" {
+		return accounts, nil
+	}
+	email := api.CleanEmail(cfg.AdminEmail)
+	if email == "" || len(cfg.AdminPassword) < 12 || len(cfg.AdminPassword) > auth.MaxPassword {
+		return nil, errors.New("the admin needs a valid ADMIN_EMAIL and an ADMIN_PASSWORD of 12 to 72 characters")
+	}
+	return accounts, accounts.EnsureAdmin(ctx, email, "Admin", cfg.AdminPassword)
+}
+
 func (a *App) start(ctx context.Context, cfg Config) error {
+	accounts, err := a.accounts(ctx, cfg)
+	if err != nil {
+		return err
+	}
 	demo := cricket.DemoMatch()
 	if err := a.store.SaveMatch(ctx, demo); err != nil {
 		return err
@@ -95,23 +141,26 @@ func (a *App) start(ctx context.Context, cfg Config) error {
 		order = append(order, m.ID)
 	}
 
+	messenger := &live.Redis{Client: a.redis}
+	runner := live.NewRunner(live.Runner{
+		ID: rand.Text(), Feed: a.feeds[demo.ID], Umpire: a.store, Publisher: messenger,
+		Rng: cfg.rng, Interval: cfg.BallInterval, FollowEvery: cfg.followEvery,
+	})
+	web := &api.API{
+		Feeds: a.feeds, Order: order, Hub: a.hub, Auth: accounts,
+		Runners: map[string]*live.Runner{demo.ID: runner},
+	}
+
 	listener, err := net.Listen("tcp", cfg.Addr)
 	if err != nil {
 		return err
 	}
 	a.Addr = listener.Addr().String()
-	a.server = &http.Server{
-		Handler:           (&api.API{Feeds: a.feeds, Order: order, Hub: a.hub}).Handler(),
-		ReadHeaderTimeout: 10 * time.Second,
-	}
-	runner := &live.Runner{
-		ID: rand.Text(), Feed: a.feeds[demo.ID], Umpire: a.store, Publisher: a.redis,
-		Rng: cfg.rng, Interval: cfg.BallInterval, FollowEvery: cfg.followEvery,
-	}
+	a.server = &http.Server{Handler: web.Handler(), ReadHeaderTimeout: 10 * time.Second}
 
 	work, stop := context.WithCancel(context.Background())
 	a.stopWork = stop
-	a.background.Go(func() { a.redis.Listen(work, a.feeds) })
+	a.background.Go(func() { messenger.Listen(work, a.feeds) })
 	a.background.Go(func() { runner.Run(work) })
 	a.background.Go(func() {
 		if err := a.server.Serve(listener); !errors.Is(err, http.ErrServerClosed) {

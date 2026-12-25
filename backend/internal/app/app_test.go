@@ -20,6 +20,7 @@ import (
 
 	"github.com/coder/websocket"
 	"github.com/jackc/pgx/v5"
+	"golang.org/x/crypto/bcrypt"
 
 	"github.com/jamvi08/krikbuzz-live/backend/internal/cricket"
 	"github.com/jamvi08/krikbuzz-live/backend/internal/live"
@@ -112,6 +113,10 @@ func boot(t *testing.T, cfg Config) *running {
 	if cfg.RedisURL == "" {
 		cfg.RedisURL = noRedis
 	}
+	if cfg.JWTSecret == "" {
+		cfg.JWTSecret = testSecret
+	}
+	cfg.bcryptCost = bcrypt.MinCost // real strength would make the tests crawl
 	a, err := Start(context.Background(), cfg)
 	if err != nil {
 		t.Fatal(err)

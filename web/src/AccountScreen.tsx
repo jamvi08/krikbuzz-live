@@ -1,0 +1,183 @@
+import { useRef, useState, type FormEvent } from 'react';
+import { describeBall } from './scoring.ts';
+import { ApiError, request, signIn, signOut, signUp, useAccount, type User } from './session.ts';
+import type { Ball } from './types.ts';
+
+interface Props {
+  mode: 'account' | 'signup';
+  onSignedIn: (user: User) => void;
+  onSignedOut: () => void;
+}
+
+export function AccountScreen({ mode, onSignedIn, onSignedOut }: Props) {
+  const { user, expired } = useAccount();
+  if (user) return <Profile user={user} onSignedOut={onSignedOut} />;
+  return <SignInForm key={mode} joining={mode === 'signup'} expired={expired} onSignedIn={onSignedIn} />;
+}
+
+/** Which field a refusal from the server is about. */
+const FIELD_FOR: Record<number, string> = { 401: 'password', 409: 'email' };
+
+function complaint(input: HTMLInputElement): string {
+  if (input.validity.valueMissing) return `Enter your ${input.name}.`;
+  if (input.type === 'email') return 'Enter a valid email address.';
+  return 'Use at least 6 characters for the password.';
+}
+
+/** While busy, buttons are only marked as disabled, so the keyboard does not lose its place. */
+function SignInForm(props: { joining: boolean; expired: boolean; onSignedIn: (user: User) => void }) {
+  const { joining, expired, onSignedIn } = props;
+  const form = useRef<HTMLFormElement>(null);
+  const [busy, setBusy] = useState(false);
+  const [show, setShow] = useState(false);
+  const [error, setError] = useState<{ field?: string; text: string } | null>(null);
+
+  const refuse = (text: string, field?: string) => {
+    setError({ field, text });
+    if (field) form.current?.querySelector<HTMLInputElement>(`[name=${field}]`)?.focus();
+  };
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (busy) return;
+    const inputs = [...form.current!.querySelectorAll<HTMLInputElement>('.input')];
+    const wrong = inputs.find((input) => !input.checkValidity());
+    if (wrong) return refuse(complaint(wrong), wrong.name);
+
+    const value = (name: string) => inputs.find((input) => input.name === name)!.value;
+    setBusy(true);
+    setError(null);
+    try {
+      onSignedIn(
+        joining
+          ? await signUp(value('name'), value('email'), value('password'))
+          : await signIn(value('email'), value('password')),
+      );
+    } catch (err) {
+      setBusy(false);
+      const { message, status } = err as ApiError;
+      refuse(message, FIELD_FOR[status]);
+    }
+  };
+
+  const field = (name: string) => ({
+    id: name,
+    name,
+    className: 'input',
+    required: true,
+    'aria-invalid': error?.field === name || undefined,
+    'aria-describedby': error?.field === name ? 'form-error' : undefined,
+  });
+
+  return (
+    <section className="account" aria-labelledby="account-title">
+      <h1 id="account-title">{joining ? 'Create an account' : 'Sign in'}</h1>
+      <p className="lede">
+        {joining
+          ? 'It takes a name, an email and a password.'
+          : expired
+            ? 'Your last sign-in has ended. Sign in again to carry on.'
+            : 'Sign in to predict, chat and ask.'}
+      </p>
+      <form className="form" ref={form} onSubmit={submit} noValidate aria-busy={busy}>
+        {joining && (
+          <div className="field">
+            <label htmlFor="name">Name</label>
+            <input {...field('name')} type="text" autoComplete="nickname" maxLength={40} />
+            <small>Other fans see it in chat and on the leaderboard.</small>
+          </div>
+        )}
+        <div className="field">
+          <label htmlFor="email">Email address</label>
+          <input {...field('email')} type="email" autoComplete="email" autoCapitalize="none" spellCheck={false} />
+        </div>
+        <div className="field">
+          <label htmlFor="password">Password</label>
+          <input
+            {...field('password')}
+            type={show ? 'text' : 'password'}
+            autoComplete={joining ? 'new-password' : 'current-password'}
+            autoCapitalize="none"
+            spellCheck={false}
+            minLength={joining ? 6 : undefined}
+            maxLength={72}
+          />
+          {joining && <small>At least 6 characters.</small>}
+          <label className="check">
+            <input type="checkbox" checked={show} onChange={(event) => setShow(event.target.checked)} />
+            Show password
+          </label>
+        </div>
+        <div>
+          <p className="form__error" id="form-error" role="alert">
+            {error?.text}
+          </p>
+          <button className="btn btn--primary" type="submit" aria-disabled={busy}>
+            {joining ? (busy ? 'Creating' : 'Create account') : busy ? 'Signing in' : 'Sign in'}
+          </button>
+        </div>
+      </form>
+      <p className="alt">
+        {joining ? 'Already have an account?' : 'New here?'}{' '}
+        <a href={joining ? '#account' : '#signup'}>{joining ? 'Sign in' : 'Create an account'}</a>
+      </p>
+    </section>
+  );
+}
+
+function Profile({ user, onSignedOut }: { user: User; onSignedOut: () => void }) {
+  const leave = () => {
+    signOut();
+    onSignedOut();
+  };
+  return (
+    <section className="account" aria-labelledby="account-title">
+      <h1 id="account-title">Your account</h1>
+      <dl className="details">
+        <div>
+          <dt>Name</dt>
+          <dd>{user.name}</dd>
+        </div>
+        <div>
+          <dt>Email</dt>
+          <dd>{user.email}</dd>
+        </div>
+        <div>
+          <dt>Role</dt>
+          <dd>{user.role === 'admin' ? 'Admin' : 'Fan'}</dd>
+        </div>
+      </dl>
+      <button className="btn" type="button" onClick={leave}>
+        Sign out
+      </button>
+      {user.role === 'admin' && <MatchControl />}
+    </section>
+  );
+}
+
+/** Hidden from fans to keep things tidy. What really stops them is the server. */
+function MatchControl() {
+  const [busy, setBusy] = useState(false);
+  const [text, setText] = useState('');
+  const bowl = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const { ball } = await request<{ ball: Ball }>('POST', '/api/matches/demo/simulate');
+      setText(`${ball.over - 1}.${ball.ball}: ${describeBall(ball)}`);
+    } catch (err) {
+      setText((err as ApiError).message);
+    }
+    setBusy(false);
+  };
+  return (
+    <section className="block control" aria-labelledby="control-title">
+      <h2 id="control-title">Match control</h2>
+      <p>Bowls the next ball at once. The match then carries on as usual.</p>
+      <button className="btn btn--primary" type="button" onClick={bowl} aria-disabled={busy}>
+        Bowl a ball now
+      </button>
+      <p role="status">{text}</p>
+    </section>
+  );
+}

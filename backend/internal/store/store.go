@@ -148,14 +148,15 @@ func (s *Store) CurrentLoop(ctx context.Context, matchID string) ([]cricket.Ball
 }
 
 // TakeMatch asks for the right to bowl. Only one server has it at a time; if that
-// server has not bowled again after hold, the next one to ask gets it.
-func (s *Store) TakeMatch(ctx context.Context, matchID, runnerID string, hold time.Duration) (bool, error) {
+// server has not bowled again after hold, the next one to ask gets it. With force it
+// changes hands at once; the old holder finds out when its next ball is refused.
+func (s *Store) TakeMatch(ctx context.Context, matchID, runnerID string, hold time.Duration, force bool) (bool, error) {
 	ctx, cancel := context.WithTimeout(ctx, queryTimeout)
 	defer cancel()
 	tag, err := s.pool.Exec(ctx, `
 		update matches set runner_id = $2, lease_until = now() + $3::interval
-		where id = $1 and (runner_id = $2 or lease_until < now())`,
-		matchID, runnerID, hold)
+		where id = $1 and (runner_id = $2 or lease_until < now() or $4)`,
+		matchID, runnerID, hold, force)
 	return tag.RowsAffected() == 1, err
 }
 

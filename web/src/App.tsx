@@ -1,7 +1,9 @@
-import { useEffect, useRef, useState, useSyncExternalStore, type MouseEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type MouseEvent } from 'react';
+import { AccountScreen } from './AccountScreen.tsx';
 import type { LiveView } from './live.ts';
 import { LiveScreen } from './LiveScreen.tsx';
 import { currentInnings, oversText, teamById } from './scoring.ts';
+import { checkSession, useAccount, type User } from './session.ts';
 import { useLiveMatch } from './useLiveMatch.ts';
 
 const TABS = [
@@ -10,16 +12,20 @@ const TABS = [
   ['chat', 'Chat'],
   ['ask', 'Ask'],
 ] as const;
-type Screen = (typeof TABS)[number][0];
+type Tab = (typeof TABS)[number][0];
+type Screen = Tab | 'account' | 'signup';
 
-/** The open tab lives in the address (#chat), so Back, reload and shared links all work. */
+const SCREENS: Screen[] = [...TABS.map(([id]) => id), 'account', 'signup'];
+const isTab = (screen: Screen): screen is Tab => TABS.some(([id]) => id === screen);
+
+/** The open screen lives in the address (#chat), so Back, reload and shared links all work. */
 function useScreen(): Screen {
   const screen = useSyncExternalStore(
     (changed) => {
       window.addEventListener('hashchange', changed);
       return () => window.removeEventListener('hashchange', changed);
     },
-    () => TABS.find(([id]) => `#${id}` === location.hash)?.[0] ?? 'live',
+    () => SCREENS.find((id) => `#${id}` === location.hash) ?? 'live',
   );
   useEffect(() => {
     // The braces matter: newer browsers return a promise here, and React would try to call it.
@@ -32,7 +38,26 @@ export function App() {
   const { view, retry } = useLiveMatch('demo');
   const screen = useScreen();
   const main = useRef<HTMLElement>(null);
+  const { user } = useAccount();
+  const [notice, say] = useNotice();
   useScoreInTitle(view);
+  useEffect(() => void checkSession(), []);
+
+  // After signing in, go back to the tab they came from.
+  const lastTab = useRef<Tab>('live');
+  useEffect(() => {
+    if (isTab(screen)) lastTab.current = screen;
+  }, [screen]);
+  const signedIn = ({ name }: User) => {
+    say(`Signed in as ${name}`);
+    location.replace(`#${lastTab.current}`); // so that Back does not return to the form
+    main.current!.focus();
+  };
+
+  const { caughtUp } = view;
+  useEffect(() => {
+    if (caughtUp) say(`Caught up on ${caughtUp.count} missed ${caughtUp.count === 1 ? 'ball' : 'balls'}`);
+  }, [caughtUp, say]);
 
   const skip = (event: MouseEvent) => {
     event.preventDefault(); // the address belongs to the tabs
@@ -55,10 +80,22 @@ export function App() {
             </a>
           ))}
         </nav>
-        <Status view={view} />
+        <Status status={view.status} />
+        <a className="bar__link" href="#account" aria-current={isTab(screen) ? undefined : 'page'}>
+          {user ? 'Account' : 'Sign in'}
+        </a>
+        <p className="notice-strip" role="status">
+          {notice}
+        </p>
       </header>
       <main id="main" ref={main} tabIndex={-1}>
-        {screen === 'live' ? <LiveScreen view={view} retry={retry} /> : <NotOpenYet screen={screen} />}
+        {screen === 'live' ? (
+          <LiveScreen view={view} retry={retry} />
+        ) : isTab(screen) ? (
+          <NotOpenYet screen={screen} />
+        ) : (
+          <AccountScreen mode={screen} onSignedIn={signedIn} onSignedOut={() => main.current!.focus()} />
+        )}
       </main>
     </div>
   );
@@ -74,25 +111,25 @@ function useScoreInTitle({ match, state }: LiveView) {
 
 const STATUS = { live: 'Live', connecting: 'Connecting', reconnecting: 'Reconnecting' };
 
-function Status({ view: { status, caughtUp } }: { view: LiveView }) {
-  const [notice, setNotice] = useState('');
-  useEffect(() => {
-    if (!caughtUp) return;
-    setNotice(`Caught up on ${caughtUp.count} missed ${caughtUp.count === 1 ? 'ball' : 'balls'}`);
-    const timer = setTimeout(() => setNotice(''), 5000);
-    return () => clearTimeout(timer);
-  }, [caughtUp]);
+function Status({ status }: { status: LiveView['status'] }) {
   return (
-    <>
-      <p className="status" role="status" data-waiting={status === 'live' ? undefined : ''}>
-        <span className="status__dot" aria-hidden="true" />
-        {STATUS[status]}
-      </p>
-      <p className="caught" role="status">
-        {status === 'live' && notice}
-      </p>
-    </>
+    <p className="status" role="status" data-waiting={status === 'live' ? undefined : ''}>
+      <span className="status__dot" aria-hidden="true" />
+      {STATUS[status]}
+    </p>
   );
+}
+
+/** One short message under the bar that goes away by itself. */
+function useNotice() {
+  const [text, setText] = useState('');
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const say = useCallback((message: string) => {
+    clearTimeout(timer.current);
+    setText(message);
+    timer.current = setTimeout(() => setText(''), 5000);
+  }, []);
+  return [text, say] as const;
 }
 
 const NOT_OPEN = {

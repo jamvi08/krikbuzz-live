@@ -1,58 +1,14 @@
-import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
-import { randomUUID } from 'node:crypto';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { afterAll, beforeAll, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { LiveMatch } from '../src/live.ts';
+import { startServer, until } from './server.ts';
 
-/** The phone's live client against the real Go server, bowling fast. */
+/** The phone's live client against the real Go server. */
 
-const database = process.env.TEST_DATABASE_URL ?? 'postgres://localhost:5432/krikbuzz_test';
-const schema = `web_${randomUUID().replaceAll('-', '')}`;
-const sql = (statement: string) =>
-  execFileSync('psql', [database, '-qc', statement], { stdio: ['ignore', 'ignore', 'pipe'] });
-const until = (check: () => boolean) => vi.waitUntil(check, { timeout: 10_000, interval: 5 });
-
-let folder = '';
-let server: ChildProcess;
-let ws = '';
-
+let server: Awaited<ReturnType<typeof startServer>>;
 beforeAll(async () => {
-  folder = mkdtempSync(join(tmpdir(), 'krikbuzz-'));
-  const program = join(folder, 'server');
-  execFileSync('go', ['build', '-o', program, './cmd/server'], { cwd: 'backend' });
-  sql(`create schema ${schema}`);
-  const url = new URL(database);
-  url.searchParams.set('search_path', schema);
-  server = spawn(program, {
-    env: {
-      ...process.env,
-      ADDR: '127.0.0.1:0',
-      DATABASE_URL: url.href,
-      REDIS_URL: 'redis://127.0.0.1:1', // nothing listens there; one server does not need Redis
-      BALL_INTERVAL_MS: '40',
-    },
-    stdio: ['ignore', 'ignore', 'pipe'],
-  });
-  let log = '';
-  server.stderr!.on('data', (chunk) => (log += chunk));
-  await until(() => /address=http:\/\/(\S+)/.test(log) || server.exitCode !== null);
-  const address = /address=http:\/\/(\S+)/.exec(log)?.[1];
-  if (!address) throw new Error(`the server did not start:\n${log}`);
-  ws = `ws://${address}/ws?matchId=demo`;
+  server = await startServer();
 }, 60_000);
-
-afterAll(async () => {
-  if (server && server.exitCode === null) {
-    const closed = new Promise((resolve) => server.on('close', resolve));
-    server.kill('SIGTERM');
-    await closed;
-    expect(server.exitCode).toBe(0);
-  }
-  sql(`drop schema if exists ${schema} cascade`);
-  rmSync(folder, { recursive: true, force: true });
-});
+afterAll(() => server?.stop());
 
 it('stays correct through drops and dead connections', async () => {
   const sockets: Flaky[] = [];
@@ -67,7 +23,7 @@ it('stays correct through drops and dead connections', async () => {
     }
   }
   const live = new LiveMatch({
-    url: (since) => ws + (since === null ? '' : `&since=${since}`),
+    url: (since) => server.ws + (since === null ? '' : `&since=${since}`),
     WebSocket: Flaky,
     staleMs: 300,
     backoffMs: 50,

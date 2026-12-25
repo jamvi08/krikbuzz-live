@@ -11,7 +11,7 @@
     "dev": "concurrently --kill-others-on-fail -n redis,api,web -c red,green,cyan npm:dev:redis npm:dev:api npm:dev:web",
     "dev:phone": "PHONE=1 npm run dev",
     "dev:redis": "redis-cli ping > /dev/null 2>&1 || exec redis-server --save '' --loglevel warning",
-    "dev:api": "cd backend && go build -o ../dist/api ./cmd/server && exec ../dist/api",
+    "dev:api": "node scripts/make-env.mjs && set -a && . ./.env && set +a && cd backend && go build -o ../dist/api ./cmd/server && exec ../dist/api",
     "dev:web": "vite",
     "build": "vite build",
     "test": "concurrently -n go,web -c green,cyan npm:test:go npm:test:web",

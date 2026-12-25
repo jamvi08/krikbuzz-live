@@ -2,14 +2,17 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
 	"log/slog"
 	"net/http"
 	"strconv"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 
+	"github.com/jamvi08/krikbuzz-live/backend/internal/auth"
 	"github.com/jamvi08/krikbuzz-live/backend/internal/cricket"
 	"github.com/jamvi08/krikbuzz-live/backend/internal/live"
 )
@@ -18,6 +21,9 @@ type API struct {
 	Feeds map[string]*live.Feed
 	Order []string // match ids, oldest first
 	Hub   *live.Hub
+	Auth  *auth.Auth
+	// Runners are the simulators, by match id.
+	Runners map[string]*live.Runner
 }
 
 func (a *API) Handler() http.Handler {
@@ -32,6 +38,15 @@ func (a *API) Handler() http.Handler {
 		r.Get("/matches", a.matches)
 		r.Get("/matches/{id}", a.match)
 		r.Get("/matches/{id}/balls", a.balls)
+
+		r.Post("/auth/signup", a.signUp)
+		r.Post("/auth/login", a.login)
+
+		r.Group(func(r chi.Router) {
+			r.Use(a.signedIn)
+			r.Get("/auth/me", a.me)
+			r.With(adminOnly).Post("/matches/{id}/simulate", a.simulate)
+		})
 	})
 	r.NotFound(func(w http.ResponseWriter, _ *http.Request) { fail(w, http.StatusNotFound, "Not found.") })
 	r.MethodNotAllowed(func(w http.ResponseWriter, _ *http.Request) {
@@ -110,14 +125,31 @@ func (a *API) balls(w http.ResponseWriter, r *http.Request) {
 	}
 	balls, err := feed.Since(r.Context(), from)
 	if err != nil {
-		slog.Error("reading balls", "err", err)
-		fail(w, http.StatusInternalServerError, "Something went wrong on our side.")
+		broken(w, r, err)
 		return
 	}
 	if balls == nil {
 		balls = []live.Delivery{}
 	}
 	reply(w, http.StatusOK, map[string]any{"balls": balls})
+}
+
+// simulate bowls the next ball at once instead of waiting for the timetable. It
+// cannot pause the match, so the promise of a ball every 3 seconds always holds.
+func (a *API) simulate(w http.ResponseWriter, r *http.Request) {
+	runner := a.Runners[chi.URLParam(r, "id")]
+	if runner == nil {
+		fail(w, http.StatusNotFound, "No match with that id.")
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+	defer cancel()
+	ball, err := runner.BowlNow(ctx)
+	if err != nil {
+		broken(w, r, err)
+		return
+	}
+	reply(w, http.StatusOK, map[string]cricket.Ball{"ball": ball})
 }
 
 func (a *API) watch(w http.ResponseWriter, r *http.Request) {

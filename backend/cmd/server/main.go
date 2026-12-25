@@ -35,6 +35,11 @@ func run() error {
 		DatabaseURL:  env("DATABASE_URL", "postgres://localhost:5432/krikbuzz"),
 		RedisURL:     env("REDIS_URL", "redis://localhost:6379/0"),
 		BallInterval: time.Duration(interval) * time.Millisecond,
+
+		// These have no defaults: a secret that is in the code is not a secret.
+		JWTSecret:     os.Getenv("JWT_SECRET"),
+		AdminEmail:    os.Getenv("ADMIN_EMAIL"),
+		AdminPassword: os.Getenv("ADMIN_PASSWORD"),
 	})
 	if err != nil {
 		return err

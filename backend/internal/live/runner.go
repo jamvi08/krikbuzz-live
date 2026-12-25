@@ -10,7 +10,7 @@ import (
 
 // Umpire decides who may bowl and records what was bowled: Postgres in real life.
 type Umpire interface {
-	TakeMatch(ctx context.Context, matchID, runnerID string, hold time.Duration) (bool, error)
+	TakeMatch(ctx context.Context, matchID, runnerID string, hold time.Duration, force bool) (bool, error)
 	ReleaseMatch(ctx context.Context, matchID, runnerID string) error
 	SaveBall(ctx context.Context, b cricket.Ball, runnerID string, hold time.Duration) error
 }
@@ -35,6 +35,39 @@ type Runner struct {
 	Rng         cricket.Rng
 	Interval    time.Duration // between balls
 	FollowEvery time.Duration // how often a follower checks the database
+
+	asks chan ask
+}
+
+// ask is a request for a ball right now. The answer goes into the channel, which
+// has room for it, so the runner never waits for whoever asked.
+type ask chan answer
+
+type answer struct {
+	ball cricket.Ball
+	err  error
+}
+
+func NewRunner(r Runner) *Runner {
+	r.asks = make(chan ask)
+	return &r
+}
+
+// BowlNow has the next ball bowled at once. It works on any server: one that was only
+// following takes the match over.
+func (r *Runner) BowlNow(ctx context.Context) (cricket.Ball, error) {
+	a := make(ask, 1)
+	select {
+	case r.asks <- a:
+	case <-ctx.Done():
+		return cricket.Ball{}, ctx.Err()
+	}
+	select {
+	case got := <-a:
+		return got.ball, got.err
+	case <-ctx.Done():
+		return cricket.Ball{}, ctx.Err()
+	}
 }
 
 // Run bowls until ctx ends, then hands the match over so that a restart does not
@@ -49,10 +82,12 @@ func (r *Runner) Run(ctx context.Context) {
 	matchID := r.Feed.Match.ID
 	bowling := false
 	var due time.Time
+	var asked ask // set while someone is waiting for a ball
 
 	for ctx.Err() == nil {
+		justTook := !bowling
 		if !bowling {
-			took, err := r.Umpire.TakeMatch(work, matchID, r.ID, r.Interval+grace)
+			took, err := r.Umpire.TakeMatch(work, matchID, r.ID, r.Interval+grace, asked != nil)
 			if err == nil {
 				err = r.Feed.Sync(work)
 			}
@@ -60,17 +95,32 @@ func (r *Runner) Run(ctx context.Context) {
 				slog.Error("runner cannot follow the match", "runner", r.ID, "err", err)
 			}
 			if !took || err != nil {
-				pause(ctx, r.FollowEvery)
+				if asked != nil {
+					asked <- answer{err: err}
+				}
+				asked = r.pause(ctx, r.FollowEvery)
 				continue
 			}
 			bowling, due = true, time.Now()
 			slog.Info("bowling", "match", matchID, "runner", r.ID, "after", r.Feed.State().Seq)
 		}
-		if err := r.bowl(work, outbox); err != nil {
-			// The ball may or may not have been saved. Step back, re-read the truth, go again.
-			slog.Error("ball not bowled", "runner", r.ID, "err", err)
+		ball, err := r.bowl(work, outbox)
+		if err != nil && asked != nil && !justTook {
+			// Most likely another server took the match and we had not noticed yet.
+			// Someone is waiting for this ball, so take it back and try once more.
 			bowling = false
-			pause(ctx, 250*time.Millisecond)
+			continue
+		}
+		if asked != nil {
+			asked <- answer{ball, err}
+			due = time.Now() // the timetable starts again from here
+		}
+		if err != nil {
+			// The ball may or may not have been saved, or another server has taken the
+			// match. Step back, re-read the truth, go again.
+			slog.Warn("ball not bowled", "runner", r.ID, "err", err)
+			bowling = false
+			asked = r.pause(ctx, 250*time.Millisecond)
 			continue
 		}
 		// Keep to a fixed timetable, so time spent saving does not stretch the wait.
@@ -78,7 +128,7 @@ func (r *Runner) Run(ctx context.Context) {
 		if now := time.Now(); due.Before(now) {
 			due = now
 		}
-		pause(ctx, time.Until(due))
+		asked = r.pause(ctx, time.Until(due))
 	}
 
 	if bowling {
@@ -88,23 +138,23 @@ func (r *Runner) Run(ctx context.Context) {
 	}
 }
 
-func (r *Runner) bowl(ctx context.Context, outbox chan<- cricket.Ball) error {
+func (r *Runner) bowl(ctx context.Context, outbox chan<- cricket.Ball) (cricket.Ball, error) {
 	ball, _, err := cricket.Simulate(r.Feed.Match, r.Feed.State(), r.Rng, time.Now())
 	if err != nil {
-		return err
+		return ball, err
 	}
 	// Saved first, shown second: a fan can never see a ball that a restart would lose.
 	if err := r.Umpire.SaveBall(ctx, ball, r.ID, r.Interval+grace); err != nil {
-		return err
+		return ball, err
 	}
 	if err := r.Feed.Add(ctx, ball); err != nil {
-		return err
+		return ball, err
 	}
 	select {
 	case outbox <- ball:
 	default: // Redis is far behind; other servers will find this ball in the database
 	}
-	return nil
+	return ball, nil
 }
 
 // publish runs beside the bowling so that a slow or dead Redis can never delay a
@@ -128,14 +178,15 @@ func (r *Runner) publish(ctx context.Context, outbox <-chan cricket.Ball) {
 	}
 }
 
-func pause(ctx context.Context, d time.Duration) {
-	if d <= 0 {
-		return
-	}
-	timer := time.NewTimer(d)
+// pause waits, unless someone asks for a ball: then it returns at once with the ask.
+func (r *Runner) pause(ctx context.Context, d time.Duration) ask {
+	timer := time.NewTimer(max(0, d))
 	defer timer.Stop()
 	select {
+	case a := <-r.asks:
+		return a
 	case <-timer.C:
 	case <-ctx.Done():
 	}
+	return nil
 }

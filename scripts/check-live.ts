@@ -4,9 +4,8 @@
  * Arguments: site URL, number of fans, seconds to listen.
  */
 import { setTimeout as sleep } from 'node:timers/promises';
-import WebSocket from 'ws';
 
-const site = (process.argv[2] ?? 'http://localhost:3000').replace(/\/$/, '');
+const site = (process.argv[2] ?? 'http://localhost:8080').replace(/\/$/, '');
 const fanCount = Number(process.argv[3] ?? 50);
 const seconds = Number(process.argv[4] ?? 25);
 const problems: string[] = [];
@@ -16,14 +15,17 @@ type Fan = { ws: WebSocket; seqs: number[]; at: number[]; delays: number[] };
 function join(since: number): Promise<Fan> {
   const ws = new WebSocket(`${site.replace(/^http/, 'ws')}/ws?matchId=demo&since=${since}`);
   const fan: Fan = { ws, seqs: [], at: [], delays: [] };
-  ws.on('message', (data) => {
-    const message = JSON.parse(String(data));
+  ws.onmessage = ({ data }) => {
+    const message = JSON.parse(data);
     if (message.type !== 'ball') return;
     fan.seqs.push(message.seq);
     fan.at.push(performance.now());
     fan.delays.push(Date.now() - Date.parse(message.ts));
+  };
+  return new Promise((ok, fail) => {
+    ws.onopen = () => ok(fan);
+    ws.onerror = () => fail(new Error(`cannot connect to ${ws.url}`));
   });
-  return new Promise((ok, fail) => ws.on('open', () => ok(fan)).on('error', fail));
 }
 
 const gapless = (seqs: number[], from: number) => seqs.every((seq, i) => seq === from + 1 + i);
@@ -39,7 +41,7 @@ console.log(`${fanCount} fans connected at seq ${from}, listening for ${seconds}
 // Halfway through, one extra fan drops off and comes back.
 const dropper = await join(from);
 await sleep(seconds * 400);
-dropper.ws.terminate();
+dropper.ws.close();
 const lastSeen = dropper.seqs.at(-1) ?? from;
 await sleep(seconds * 400);
 const returned = await join(lastSeen);
@@ -65,6 +67,6 @@ console.log(`balls sent: ${sent - from}, deliveries: ${delays.length}`);
 console.log(`delay from bowled to received: median ${pct(0.5)}ms, p95 ${pct(0.95)}ms, worst ${delays.at(-1)}ms`);
 console.log(`longest wait between balls: ${Math.round(Math.max(...gaps))}ms`);
 console.log(`returning fan: left at ${lastSeen}, received ${returned.seqs[0]} to ${returned.seqs.at(-1)}`);
-for (const f of [...fans, returned]) f.ws.terminate();
+for (const f of [...fans, returned]) f.ws.close();
 console.log(problems.length ? `FAILED\n- ${problems.join('\n- ')}` : 'PASSED');
 process.exit(problems.length ? 1 : 0);

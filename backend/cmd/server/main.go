@@ -1,0 +1,53 @@
+// The Krikbuzz Live server.
+package main
+
+import (
+	"context"
+	"fmt"
+	"log/slog"
+	"os"
+	"os/signal"
+	"strconv"
+	"syscall"
+	"time"
+
+	"github.com/jamvi08/krikbuzz-live/backend/internal/app"
+)
+
+func main() {
+	if err := run(); err != nil {
+		slog.Error("server failed", "err", err)
+		os.Exit(1)
+	}
+}
+
+func run() error {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	// The limit is a ball every 3 seconds; the margin covers a slow save.
+	interval, err := strconv.Atoi(env("BALL_INTERVAL_MS", "2500"))
+	if err != nil || interval <= 0 {
+		return fmt.Errorf("BALL_INTERVAL_MS must be a number of milliseconds, not %q", os.Getenv("BALL_INTERVAL_MS"))
+	}
+	server, err := app.Start(ctx, app.Config{
+		Addr:         env("ADDR", "localhost:8080"),
+		DatabaseURL:  env("DATABASE_URL", "postgres://localhost:5432/krikbuzz"),
+		RedisURL:     env("REDIS_URL", "redis://localhost:6379/0"),
+		BallInterval: time.Duration(interval) * time.Millisecond,
+	})
+	if err != nil {
+		return err
+	}
+	slog.Info("Krikbuzz Live is up", "address", "http://"+server.Addr)
+	<-ctx.Done()
+	stop() // a second Ctrl+C now ends the program at once
+	return server.Close()
+}
+
+func env(name, fallback string) string {
+	if value := os.Getenv(name); value != "" {
+		return value
+	}
+	return fallback
+}

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { ballSymbol, currentInnings, describeBall, oversText, runRate } from '../../shared/scoring.ts';
-import type { Ball, BatterLine, BowlerLine, Innings, MatchInfo, MatchState } from '../../shared/types.ts';
+import { ballSymbol, currentInnings, describeBall, oversText, runRate } from './scoring.ts';
+import type { Ball, BatterLine, BowlerLine, Innings, MatchInfo, MatchState } from './types.ts';
 import type { LiveView } from './live.ts';
 import { useLiveMatch } from './useLiveMatch.ts';
 

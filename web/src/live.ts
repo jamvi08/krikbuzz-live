@@ -1,5 +1,5 @@
-import { applyBall } from '../../shared/scoring.ts';
-import type { Ball, MatchInfo, MatchState, ServerMessage } from '../../shared/types.ts';
+import { applyBall } from './scoring.ts';
+import type { Ball, MatchInfo, MatchState, ServerMessage } from './types.ts';
 
 export interface LiveView {
   status: 'connecting' | 'live' | 'reconnecting';

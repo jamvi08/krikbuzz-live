@@ -1,9 +1,9 @@
 import type { Ball, BowlerLine, Innings, MatchInfo, MatchState, Team } from './types.ts';
 
 /**
- * The only place cricket scoring rules live. The server and the browser both run
- * this code, and the server rebuilds its state from stored balls with it, so the
- * scoreboard is always a pure function of the deliveries.
+ * The browser's copy of the scoring rules in backend/internal/cricket/scoring.go,
+ * so a phone can update the whole scoreboard from one small ball message.
+ * web/test/parity.test.ts checks that both copies agree on 200 matches.
  */
 
 export const oversText = (balls: number) => `${Math.floor(balls / 6)}.${balls % 6}`;

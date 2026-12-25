@@ -1,0 +1,147 @@
+import { applyBall } from '../../shared/scoring.ts';
+import type { Ball, MatchInfo, MatchState, ServerMessage } from '../../shared/types.ts';
+
+export interface LiveView {
+  status: 'connecting' | 'live' | 'reconnecting';
+  match: MatchInfo | null;
+  state: MatchState | null;
+  /** Newest first. */
+  balls: Ball[];
+  /** Set after a reconnect that had to replay balls. */
+  caughtUp: { count: number; at: number } | null;
+  /** Failed attempts in a row. */
+  failures: number;
+}
+
+export interface LiveOptions {
+  url: (since: number | null) => string;
+  WebSocket?: typeof WebSocket;
+  /** A ball is due every few seconds, so silence this long means the connection is dead. */
+  staleMs?: number;
+  backoffMs?: number;
+}
+
+const KEEP_BALLS = 150;
+const MAX_BACKOFF_MS = 8000;
+
+/**
+ * Keeps one match live. It remembers the last seq it applied; on any drop it
+ * reconnects with that number and the server replays what was missed.
+ */
+export class LiveMatch {
+  private view: LiveView = { status: 'connecting', match: null, state: null, balls: [], caughtUp: null, failures: 0 };
+  private listeners = new Set<() => void>();
+  private ws: WebSocket | null = null;
+  private retry: ReturnType<typeof setTimeout> | undefined;
+  private watchdog: ReturnType<typeof setTimeout> | undefined;
+  /** Balls replayed on this connection; null once it is live. */
+  private replayed: number | null = 0;
+  private needSnapshot = false;
+  private stopped = true;
+
+  constructor(private opts: LiveOptions) {}
+
+  getView = () => this.view;
+
+  subscribe = (listener: () => void) => {
+    this.listeners.add(listener);
+    return () => void this.listeners.delete(listener);
+  };
+
+  start() {
+    this.stopped = false;
+    this.connect();
+  }
+
+  stop() {
+    this.stopped = true;
+    clearTimeout(this.retry);
+    this.drop();
+  }
+
+  /** Skip the wait, for example when the phone says the network is back. */
+  retryNow = () => {
+    if (this.stopped || this.view.status === 'live') return;
+    this.connect();
+  };
+
+  private connect() {
+    clearTimeout(this.retry);
+    this.drop();
+    this.replayed = 0;
+    const since = this.needSnapshot ? null : (this.view.state?.seq ?? null);
+    const Socket = this.opts.WebSocket ?? WebSocket;
+    const ws = new Socket(this.opts.url(since));
+    this.ws = ws;
+    ws.onmessage = (event) => {
+      this.watch();
+      this.receive(JSON.parse(event.data as string) as ServerMessage);
+    };
+    ws.onclose = () => this.lost();
+    this.watch();
+  }
+
+  /** Let go of the socket without waiting for it: closing a dead one can hang for minutes. */
+  private drop() {
+    clearTimeout(this.watchdog);
+    if (!this.ws) return;
+    this.ws.onmessage = this.ws.onclose = null;
+    this.ws.close();
+    this.ws = null;
+  }
+
+  private watch() {
+    clearTimeout(this.watchdog);
+    this.watchdog = setTimeout(() => this.lost(), this.opts.staleMs ?? 10_000);
+  }
+
+  private lost() {
+    this.drop();
+    const failures = this.view.failures + 1;
+    this.update({ status: this.view.state ? 'reconnecting' : 'connecting', failures });
+    // Random spread so that a server restart does not bring every phone back in the same instant.
+    const wait = Math.min(MAX_BACKOFF_MS, (this.opts.backoffMs ?? 500) * 2 ** (failures - 1));
+    this.retry = setTimeout(() => this.connect(), wait * (0.5 + Math.random() / 2));
+  }
+
+  private receive(message: ServerMessage) {
+    switch (message.type) {
+      case 'snapshot':
+        this.needSnapshot = false;
+        this.view = { ...this.view, match: message.match, state: message.state, balls: message.recent.toReversed() };
+        break;
+      case 'ready':
+        this.update({
+          status: 'live',
+          failures: 0,
+          caughtUp: this.replayed ? { count: this.replayed, at: Date.now() } : this.view.caughtUp,
+        });
+        this.replayed = null;
+        break;
+      case 'ball':
+        this.receiveBall(message);
+        break;
+    }
+  }
+
+  private receiveBall(ball: Ball) {
+    const { match, state, balls } = this.view;
+    if (!match || !state || ball.seq <= state.seq) return;
+    if (ball.seq !== state.seq + 1) {
+      // Away for longer than the server replays: take a fresh scoreboard instead of guessing.
+      this.needSnapshot = true;
+      this.connect();
+      return;
+    }
+    const next = { state: applyBall(match, state, ball), balls: [ball, ...balls].slice(0, KEEP_BALLS) };
+    if (this.replayed === null) return this.update(next);
+    // Hold the redraw until the whole replay is in.
+    this.replayed++;
+    this.view = { ...this.view, ...next };
+  }
+
+  private update(patch: Partial<LiveView>) {
+    this.view = { ...this.view, ...patch };
+    for (const listener of this.listeners) listener();
+  }
+}

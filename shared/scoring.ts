@@ -1,0 +1,219 @@
+import type { Ball, BowlerLine, Innings, MatchInfo, MatchState, Team } from './types.ts';
+
+/**
+ * The only place cricket scoring rules live. The server and the browser both run
+ * this code, and the server rebuilds its state from stored balls with it, so the
+ * scoreboard is always a pure function of the deliveries.
+ */
+
+export const oversText = (balls: number) => `${Math.floor(balls / 6)}.${balls % 6}`;
+
+export const runRate = (runs: number, balls: number) =>
+  balls === 0 ? 0 : Math.round((runs * 600) / balls) / 100;
+
+const teamById = (match: MatchInfo, id: string): Team =>
+  match.teams[0].id === id ? match.teams[0] : match.teams[1];
+
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+function newInnings(match: MatchInfo, number: 1 | 2, batting: Team, bowling: Team, target: number | null): Innings {
+  const [first, second] = batting.players;
+  const line = (name: string) => ({ name, runs: 0, balls: 0, fours: 0, sixes: 0, out: null });
+  return {
+    number,
+    batting: batting.id,
+    bowling: bowling.id,
+    runs: 0,
+    wickets: 0,
+    balls: 0,
+    extras: { wide: 0, noball: 0, bye: 0, legbye: 0 },
+    batters: [line(first!.name), line(second!.name)],
+    bowlers: [],
+    striker: first!.name,
+    nonStriker: second!.name,
+    freeHit: false,
+    over: { number: 0, bowler: null, runs: 0, conceded: 0, balls: [] },
+    overRuns: [],
+    fallOfWickets: [],
+    partnership: { runs: 0, balls: 0 },
+    target,
+    done: false,
+  };
+}
+
+/** A fresh match. Teams take turns batting first so the loop is not repetitive. */
+export function newLoop(match: MatchInfo, loop: number, seq = 0): MatchState {
+  const [a, b] = match.teams;
+  const [batting, bowling] = loop % 2 === 1 ? [a, b] : [b, a];
+  return { matchId: match.id, loop, seq, innings: [newInnings(match, 1, batting, bowling, null)], result: null };
+}
+
+function startChase(match: MatchInfo, state: MatchState) {
+  const first = state.innings[0]!;
+  state.innings.push(
+    newInnings(match, 2, teamById(match, first.bowling), teamById(match, first.batting), first.runs + 1),
+  );
+}
+
+export const currentInnings = (state: MatchState): Innings => state.innings[state.innings.length - 1]!;
+
+/** The state the next ball will be bowled in: rolls into the chase or the next loop when needed. */
+export function readyForNextBall(match: MatchInfo, state: MatchState): MatchState {
+  if (state.result) return newLoop(match, state.loop + 1, state.seq);
+  if (!currentInnings(state).done) return state;
+  const next = structuredClone(state);
+  startChase(match, next);
+  return next;
+}
+
+function bowlerLine(inn: Innings, name: string): BowlerLine {
+  let line = inn.bowlers.find((b) => b.name === name);
+  if (!line) {
+    line = { name, balls: 0, runs: 0, wickets: 0, maidens: 0 };
+    inn.bowlers.push(line);
+  }
+  return line;
+}
+
+/** Runs the batters physically ran, which decides who is on strike. */
+function runsRan(ball: Ball): number {
+  if (ball.extra === 'wide') return ball.extras - 1;
+  if (ball.extra === 'bye' || ball.extra === 'legbye') return ball.extras;
+  return ball.runsBat;
+}
+
+export function applyBall(match: MatchInfo, prev: MatchState, ball: Ball): MatchState {
+  const state = ball.loop === prev.loop ? structuredClone(prev) : newLoop(match, ball.loop, prev.seq);
+  if (ball.innings === 2 && state.innings.length === 1) startChase(match, state);
+  const inn = currentInnings(state);
+
+  if (inn.over.number !== ball.over) {
+    inn.over = { number: ball.over, bowler: ball.bowler, runs: 0, conceded: 0, balls: [] };
+  }
+  const batter = inn.batters.find((b) => b.name === ball.batter);
+  if (!batter) throw new Error(`seq ${ball.seq}: ${ball.batter} is not batting`);
+  const bowler = bowlerLine(inn, ball.bowler);
+
+  // Runs
+  inn.runs += ball.runs;
+  inn.over.runs += ball.runs;
+  inn.partnership.runs += ball.runs;
+  if (ball.extra) inn.extras[ball.extra] += ball.extras;
+  batter.runs += ball.runsBat;
+  if (ball.runsBat === 4) batter.fours++;
+  if (ball.runsBat === 6) batter.sixes++;
+  // Byes and leg-byes are not the bowler's fault.
+  const conceded = ball.extra === 'bye' || ball.extra === 'legbye' ? 0 : ball.runs;
+  bowler.runs += conceded;
+  inn.over.conceded += conceded;
+
+  // Balls: a wide is not faced, and neither a wide nor a no-ball counts towards the over.
+  if (ball.extra !== 'wide') {
+    batter.balls++;
+    inn.partnership.balls++;
+  }
+  if (ball.legal) {
+    inn.balls++;
+    bowler.balls++;
+  }
+  inn.over.balls.push(ballSymbol(ball));
+
+  if (runsRan(ball) % 2 === 1) swapStrike(inn);
+
+  if (ball.wicket) {
+    const { kind, player, fielder } = ball.wicket;
+    inn.wickets++;
+    if (kind !== 'runout') bowler.wickets++;
+    inn.batters.find((b) => b.name === player)!.out = { kind, bowler: ball.bowler, fielder };
+    inn.fallOfWickets.push({ wicket: inn.wickets, runs: inn.runs, overs: oversText(inn.balls), player });
+    inn.partnership = { runs: 0, balls: 0 };
+    const next = teamById(match, inn.batting).players[inn.batters.length]?.name ?? null;
+    if (next) inn.batters.push({ name: next, runs: 0, balls: 0, fours: 0, sixes: 0, out: null });
+    if (inn.striker === player) inn.striker = next;
+    else inn.nonStriker = next;
+  }
+
+  // A free hit stays in force through wides and further no-balls until a legal ball is bowled.
+  if (ball.extra === 'noball') inn.freeHit = true;
+  else if (ball.legal) inn.freeHit = false;
+
+  const allOut = inn.wickets === teamById(match, inn.batting).players.length - 1;
+  const chased = inn.target !== null && inn.runs >= inn.target;
+  const overDone = ball.legal && inn.balls % 6 === 0;
+  inn.done = allOut || chased || inn.balls === match.overs * 6;
+  if (overDone) {
+    if (inn.over.conceded === 0) bowler.maidens++;
+    swapStrike(inn);
+  }
+  if (overDone || inn.done) inn.overRuns.push(inn.over.runs);
+  if (inn.done && inn.number === 2) state.result = resultText(match, inn);
+
+  state.seq = ball.seq;
+  return state;
+}
+
+function swapStrike(inn: Innings) {
+  [inn.striker, inn.nonStriker] = [inn.nonStriker, inn.striker];
+}
+
+function resultText(match: MatchInfo, chase: Innings): string {
+  const target = chase.target!;
+  const batting = teamById(match, chase.batting);
+  if (chase.runs >= target) {
+    return `${batting.name} won by ${plural(batting.players.length - 1 - chase.wickets, 'wicket')}`;
+  }
+  if (chase.runs === target - 1) return 'Match tied';
+  return `${teamById(match, chase.bowling).name} won by ${plural(target - 1 - chase.runs, 'run')}`;
+}
+
+/** Short label for the "this over" strip: 0, 1, 4, 6, W, wd, 2wd, nb, 4nb, 1b, 2lb. */
+export function ballSymbol(ball: Ball): string {
+  if (ball.wicket) return 'W';
+  const count = (n: number, label: string) => (n > 1 ? `${n}${label}` : label);
+  switch (ball.extra) {
+    case 'wide':
+      return count(ball.extras, 'wd');
+    case 'noball':
+      return ball.runsBat ? `${ball.runsBat}nb` : 'nb';
+    case 'bye':
+      return `${ball.extras}b`;
+    case 'legbye':
+      return `${ball.extras}lb`;
+    default:
+      return String(ball.runsBat);
+  }
+}
+
+/** Plain factual line for a ball. Shown until (and whenever) AI commentary is unavailable. */
+export function describeBall(ball: Ball): string {
+  const where = ball.zone ? ` to ${ball.zone}` : '';
+  if (ball.wicket) {
+    const { kind, player, fielder } = ball.wicket;
+    switch (kind) {
+      case 'caught':
+        return `OUT! ${player} is caught by ${fielder}.`;
+      case 'stumped':
+        return `OUT! ${player} is stumped by ${fielder}.`;
+      case 'runout':
+        return `OUT! ${player} is run out by ${fielder}.`;
+      case 'lbw':
+        return `OUT! ${player} is trapped lbw.`;
+      case 'bowled':
+        return `OUT! ${player} is bowled.`;
+    }
+  }
+  switch (ball.extra) {
+    case 'wide':
+      return ball.extras > 1 ? `Wide, and they pick up ${ball.extras} in all.` : 'Wide.';
+    case 'noball':
+      return ball.runsBat ? `No-ball, and ${plural(ball.runsBat, 'run')} off the bat${where}. Free hit next.` : 'No-ball. Free hit next.';
+    case 'bye':
+      return `${plural(ball.extras, 'bye')}.`;
+    case 'legbye':
+      return `${plural(ball.extras, 'leg-bye')}.`;
+  }
+  if (ball.runsBat === 6) return `SIX! ${ball.shot}${where}.`;
+  if (ball.runsBat === 4) return `FOUR! ${ball.shot}${where}.`;
+  if (ball.runsBat === 0) return `No run, ${ball.shot}.`;
+  return `${plural(ball.runsBat, 'run')}, ${ball.shot}${where}.`;
+}

@@ -9,6 +9,8 @@ export interface LiveView {
   balls: Ball[];
   /** Set after a reconnect that had to replay balls. */
   caughtUp: { count: number; at: number } | null;
+  /** How the last finished match went. The next one starts within seconds. */
+  lastResult: { loop: number; text: string } | null;
   /** Failed attempts in a row. */
   failures: number;
 }
@@ -29,7 +31,15 @@ const MAX_BACKOFF_MS = 8000;
  * reconnects with that number and the server replays what was missed.
  */
 export class LiveMatch {
-  private view: LiveView = { status: 'connecting', match: null, state: null, balls: [], caughtUp: null, failures: 0 };
+  private view: LiveView = {
+    status: 'connecting',
+    match: null,
+    state: null,
+    balls: [],
+    caughtUp: null,
+    lastResult: null,
+    failures: 0,
+  };
   private listeners = new Set<() => void>();
   private ws: WebSocket | null = null;
   private retry: ReturnType<typeof setTimeout> | undefined;
@@ -133,7 +143,12 @@ export class LiveMatch {
       this.connect();
       return;
     }
-    const next = { state: applyBall(match, state, ball), balls: [ball, ...balls].slice(0, KEEP_BALLS) };
+    const after = applyBall(match, state, ball);
+    const next = {
+      state: after,
+      balls: [ball, ...balls].slice(0, KEEP_BALLS),
+      lastResult: after.result ? { loop: after.loop, text: after.result } : this.view.lastResult,
+    };
     if (this.replayed === null) return this.update(next);
     // Hold the redraw until the whole replay is in.
     this.replayed++;

@@ -1,0 +1,7 @@
+/* Hallmark · shape: app screen · genre: editorial · theme: Sport · v2.0.0
+ * nav: a top bar with the wordmark and the live state; four tabs, at the foot on a phone and in the bar on a wide screen
+ * signature: the score set as a results-sheet figure on the one ink band · states: full, loading, error, empty */
+@import url("./tokens.css");
+@import url("./base.css");
+@import url("./shell.css");
+@import url("./live.css");

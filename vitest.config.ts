@@ -1,3 +1,3 @@
 import { defineConfig } from 'vitest/config';
 
-export default defineConfig({ test: { include: ['web/test/**/*.test.ts'], testTimeout: 20_000 } });
+export default defineConfig({ test: { include: ['web/test/**/*.test.{ts,tsx}'], testTimeout: 20_000 } });

@@ -7,5 +7,6 @@ export default defineConfig({
   root: 'web',
   plugins: [react()],
   build: { outDir: '../dist/web', emptyOutDir: true },
-  server: { proxy: { '/api': server, '/ws': { target: server, ws: true } } },
+  // PHONE=1 (npm run dev:phone) also opens the page to phones on the same Wi-Fi.
+  server: { host: process.env.PHONE ? true : undefined, proxy: { '/api': server, '/ws': { target: server, ws: true } } },
 });

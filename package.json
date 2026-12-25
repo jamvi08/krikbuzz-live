@@ -9,6 +9,7 @@
   "scripts": {
     "setup": "createdb krikbuzz; createdb krikbuzz_test; npm install",
     "dev": "concurrently --kill-others-on-fail -n redis,api,web -c red,green,cyan npm:dev:redis npm:dev:api npm:dev:web",
+    "dev:phone": "PHONE=1 npm run dev",
     "dev:redis": "redis-cli ping > /dev/null 2>&1 || exec redis-server --save '' --loglevel warning",
     "dev:api": "cd backend && go build -o ../dist/api ./cmd/server && exec ../dist/api",
     "dev:web": "vite",
@@ -20,8 +21,9 @@
     "check:live": "tsx scripts/check-live.ts"
   },
   "dependencies": {
-    "@fontsource/barlow": "^5.3.1",
-    "@fontsource/barlow-condensed": "^5.3.1",
+    "@fontsource/albert-sans": "^5.3.1",
+    "@fontsource/jetbrains-mono": "^5.3.1",
+    "@fontsource/saira-condensed": "^5.3.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

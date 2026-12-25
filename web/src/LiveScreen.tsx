@@ -1,0 +1,215 @@
+import { useEffect, useState } from 'react';
+import type { LiveView } from './live.ts';
+import { ballSymbol, currentInnings, describeBall, oversText, plural, runRate, symbolName, teamById } from './scoring.ts';
+import { Batters, Bowlers, Scorecard } from './Scorecard.tsx';
+import type { Ball, Innings, MatchInfo, MatchState } from './types.ts';
+
+export function LiveScreen({ view, retry }: { view: LiveView; retry: () => void }) {
+  const { match, state, balls, lastResult } = view;
+  if (match && state) {
+    const inn = currentInnings(state);
+    return (
+      <div className="live">
+        <div>
+          <Score match={match} state={state} lastResult={lastResult} />
+          <ThisOver inn={inn} />
+          <AtTheCrease inn={inn} />
+          <Scorecard match={match} state={state} />
+        </div>
+        <Feed match={match} inn={inn} balls={balls} />
+        <Announcer ball={balls[0]} />
+      </div>
+    );
+  }
+  if (view.failures >= 3) {
+    return (
+      <section className="notice" role="alert">
+        <h1>We can’t reach the match</h1>
+        <p>Check your connection. We keep trying in the background.</p>
+        <button className="btn" type="button" onClick={retry}>
+          Try again
+        </button>
+      </section>
+    );
+  }
+  return (
+    <div role="status">
+      <p className="visually-hidden">Loading the match</p>
+      <div className="skel skel--score" />
+      <div className="skel skel--row" />
+      <div className="skel skel--row" />
+      <div className="skel skel--row" />
+    </div>
+  );
+}
+
+function Score({ match, state, lastResult }: { match: MatchInfo; state: MatchState; lastResult: LiveView['lastResult'] }) {
+  const inn = currentInnings(state);
+  const batting = teamById(match, inn.batting);
+  const left = match.overs * 6 - inn.balls;
+
+  let situation = state.result;
+  let facts: [string, string | number][];
+  if (inn.target === null) {
+    situation ??= inn.done
+      ? `${teamById(match, inn.bowling).name} need ${inn.runs + 1} to win`
+      : `${batting.name} are batting first`;
+    facts = [
+      ['Run rate', runRate(inn.runs, inn.balls).toFixed(2)],
+      ['Balls left', left],
+      ['Extras', Object.values(inn.extras).reduce((sum, n) => sum + n, 0)],
+    ];
+  } else {
+    const need = inn.target - inn.runs;
+    situation ??= `Need ${need} from ${plural(left, 'ball')}`;
+    facts = [
+      ['Run rate', runRate(inn.runs, inn.balls).toFixed(2)],
+      state.result ? ['Balls left', left] : ['Required', runRate(need, left).toFixed(2)],
+      ['Target', inn.target],
+    ];
+  }
+
+  // A new match starts seconds after the last one ends, so its result stays up for two overs.
+  const showLast = lastResult?.loop === state.loop - 1 && inn.number === 1 && inn.balls < 12;
+
+  return (
+    <section className="score" aria-labelledby="match-name">
+      <h1 id="match-name">{match.title}</h1>
+      <p className="score__venue">
+        {match.venue}, {inn.number === 1 ? 'first' : 'second'} innings
+      </p>
+      <p className="score__line">
+        <span className="score__team">{batting.short}</span>{' '}
+        <span className="score__runs">
+          {inn.runs}/{inn.wickets}
+        </span>{' '}
+        <span className="score__overs">
+          {oversText(inn.balls)} <span>overs</span>
+        </span>
+      </p>
+      <p className="score__need">{situation}</p>
+      {showLast && <p className="score__last">Last match: {lastResult!.text}</p>}
+      <dl className="facts">
+        {facts.map(([label, value]) => (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd>{value}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  );
+}
+
+function Chip({ symbol }: { symbol: string }) {
+  const kind =
+    symbol === 'W' ? ' chip--wicket' : symbol === '4' || symbol === '6' ? ' chip--boundary' : /^0$|[a-z]/.test(symbol) ? ' chip--quiet' : '';
+  return (
+    <span className={`chip${kind}${symbol.length > 2 ? ' chip--long' : ''}`} aria-hidden="true">
+      {symbol}
+    </span>
+  );
+}
+
+function ThisOver({ inn }: { inn: Innings }) {
+  return (
+    <section className="block" aria-labelledby="over-title">
+      <h2 id="over-title">Over {inn.over.number || 1}</h2>
+      <ol className="over">
+        {inn.over.balls.map((symbol, i) => (
+          <li key={i}>
+            <Chip symbol={symbol} />
+            <span className="visually-hidden">{symbolName(symbol)}</span>
+          </li>
+        ))}
+      </ol>
+      {inn.freeHit && !inn.done && <p className="free-hit">Free hit next</p>}
+    </section>
+  );
+}
+
+function AtTheCrease({ inn }: { inn: Innings }) {
+  return (
+    <section className="block" aria-labelledby="crease-title">
+      <h2 id="crease-title">At the crease</h2>
+      <Batters lines={inn.batters.filter((b) => !b.out)} striker={inn.striker} />
+      {inn.over.bowler && <Bowlers lines={inn.bowlers.filter((b) => b.name === inn.over.bowler)} />}
+      <p className="note">
+        Partnership {inn.partnership.runs} from {plural(inn.partnership.balls, 'ball')}
+      </p>
+    </section>
+  );
+}
+
+const PAGE = 30;
+const surname = (name: string) => name.slice(name.lastIndexOf(' ') + 1);
+
+function Feed({ match, inn, balls }: { match: MatchInfo; inn: Innings; balls: Ball[] }) {
+  const [count, setCount] = useState(PAGE);
+
+  /** What finished with this ball, if anything. `newer` is the ball bowled after it. */
+  const finished = (ball: Ball, newer: Ball | undefined) => {
+    if (newer ? newer.innings !== ball.innings || newer.loop !== ball.loop : inn.done) return 'End of innings';
+    return ball.legal && ball.ball === 6 ? `End of over ${ball.over}` : null;
+  };
+  /** Teams take turns batting first from one match to the next. */
+  const batting = (ball: Ball) => match.teams[(ball.loop + ball.innings) % 2 === 0 ? 0 : 1].short;
+
+  return (
+    <section className="block" aria-labelledby="feed-title">
+      <h2 id="feed-title">Ball by ball</h2>
+      {balls.length === 0 && <p className="note">The first ball is on its way.</p>}
+      <ol className="feed">
+        {balls.slice(0, count).map((ball, i) => {
+          const end = finished(ball, balls[i - 1]);
+          return (
+            <li key={ball.seq}>
+              {end && (
+                <p className="mark">
+                  {end}{' '}
+                  <span>
+                    {batting(ball)} {ball.score.runs}/{ball.score.wickets}
+                  </span>
+                </p>
+              )}
+              <div className="ball">
+                <Chip symbol={ballSymbol(ball)} />
+                <div>
+                  <p className="ball__who">
+                    <span className="ball__no">
+                      {ball.over - 1}.{ball.ball}
+                    </span>{' '}
+                    {surname(ball.bowler)} to {surname(ball.batter)}
+                  </p>
+                  <p>{describeBall(ball)}</p>
+                </div>
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+      {balls.length > count && (
+        <button className="btn" type="button" onClick={() => setCount(count + PAGE)}>
+          Show older balls
+        </button>
+      )}
+    </section>
+  );
+}
+
+/** Reads out only what matters; announcing every ball would never let a screen reader finish. */
+function Announcer({ ball }: { ball: Ball | undefined }) {
+  const [text, setText] = useState('');
+  useEffect(() => {
+    if (!ball) return;
+    const big = ball.wicket || ball.runsBat >= 4;
+    if (!big && !(ball.legal && ball.ball === 6)) return;
+    const score = `${ball.score.runs} for ${ball.score.wickets} after ${ball.score.overs} overs.`;
+    setText(big ? `${describeBall(ball)} ${score}` : `End of over ${ball.over}. ${score}`);
+  }, [ball]);
+  return (
+    <p className="visually-hidden" aria-live="polite">
+      {text}
+    </p>
+  );
+}

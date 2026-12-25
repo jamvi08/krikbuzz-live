@@ -15,7 +15,7 @@ npm run setup   # creates two databases and installs packages; run once
 npm run dev     # starts Redis, the Go server (port 8080) and the web page
 ```
 
-Open the address Vite prints, usually http://localhost:5173.
+Open the address Vite prints, usually http://localhost:5173. To try it on a phone, run `npm run dev:phone` instead and open the "Network" address it prints, with the phone on the same Wi-Fi.
 
 ## Check it
 

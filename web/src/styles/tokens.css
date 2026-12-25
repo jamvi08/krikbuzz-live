@@ -1,0 +1,60 @@
+/* The Sport look: every colour, face and size the app may use. */
+:root {
+  color-scheme: light;
+
+  --color-paper: oklch(98% 0.005 250);
+  --color-paper-2: oklch(95% 0.006 250);
+  --color-paper-3: oklch(91.5% 0.007 250);
+  --color-ink: oklch(16% 0.080 260);
+  --color-on-ink-2: oklch(82% 0.02 250);
+  --color-muted: oklch(50% 0.020 250);
+  --color-rule: oklch(78% 0.008 250);
+  --color-rule-2: oklch(36% 0.060 255);
+  --color-accent: oklch(88% 0.200 120);
+  --color-accent-hover: oklch(82% 0.2 120);
+  --color-accent-ink: oklch(16% 0.080 260);
+  --color-accent-deep: oklch(58% 0.145 125);
+  --color-focus: oklch(58% 0.145 125);
+
+  --font-display: "Saira Condensed", "Arial Narrow", sans-serif;
+  --font-body: "Albert Sans", ui-sans-serif, sans-serif;
+  --font-outlier: "JetBrains Mono", ui-monospace, monospace;
+  --display-weight: 800;
+  --tracking-display: -0.015em;
+
+  --text-sm: 0.875rem;
+  --text-md: 1rem;
+  --text-lg: 1.2rem;
+  --text-xl: 1.44rem;
+  --text-2xl: 1.728rem;
+  --text-score: 4.3rem;
+
+  --space-2xs: 4px;
+  --space-xs: 8px;
+  --space-sm: 12px;
+  --space-md: 16px;
+  --space-lg: 24px;
+  --space-xl: 40px;
+
+  --radius: 4px;
+  --rule-hair: 1px;
+  --rule-bar: 2px;
+
+  --bar-h: 56px;
+  --tabs-h: 56px;
+  --control-h: 40px;
+  --chip: 36px;
+  --app-width: 34rem;
+
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --dur-micro: 120ms;
+  --dur-short: 220ms;
+  --dur-long: 420ms;
+
+  --z-bar: 300;
+  --z-skip: 600;
+}
+
+@media (min-width: 60rem) {
+  :root { --app-width: 68rem; }
+}

@@ -1,33 +1,20 @@
-import { spawn } from 'node:child_process';
-import { createInterface } from 'node:readline';
 import { expect, it } from 'vitest';
 import { applyBall, newLoop, runRate } from '../src/scoring.ts';
-import type { Ball, MatchInfo, MatchState } from '../src/types.ts';
+import type { MatchState } from '../src/types.ts';
+import { playInGo } from './matches.ts';
 
 it('the browser and the Go server give the same scoreboard for 200 matches', async () => {
-  const go = spawn('go', ['run', './cmd/parity'], { cwd: 'backend', stdio: ['ignore', 'pipe', 'inherit'] });
-  const exit = new Promise((resolve) => go.on('close', resolve));
-
-  let match: MatchInfo | null = null;
-  let state: MatchState | null = null;
+  let state: MatchState | undefined;
   let balls = 0;
   let compared = 0;
-  for await (const line of createInterface({ input: go.stdout })) {
-    if (!match) {
-      match = JSON.parse(line) as MatchInfo;
-      state = newLoop(match, 1);
-      continue;
-    }
-    const step = JSON.parse(line) as { ball: Ball; state?: MatchState };
-    state = applyBall(match, state!, step.ball);
+  for await (const step of playInGo()) {
+    state = applyBall(step.match, state ?? newLoop(step.match, 1), step.ball);
     balls++;
     if (step.state) {
       expect(state, `after seq ${step.ball.seq}`).toStrictEqual(step.state);
       compared++;
     }
   }
-
-  expect(await exit).toBe(0);
   expect(state).toMatchObject({ loop: 200, seq: balls, result: expect.any(String) });
   expect(compared).toBeGreaterThan(2000);
 }, 60_000);

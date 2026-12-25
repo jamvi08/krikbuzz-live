@@ -1,0 +1,39 @@
+/* What every screen sits in: the top bar, the tabs, buttons and notices. */
+.app { width: 100%; max-width: var(--app-width); min-height: 100dvh; margin-inline: auto; }
+main { padding: var(--space-md) max(var(--space-md), env(safe-area-inset-right)) calc(var(--tabs-h) + env(safe-area-inset-bottom) + var(--space-xl)) max(var(--space-md), env(safe-area-inset-left)); }
+
+.skip { position: absolute; top: var(--space-xs); left: var(--space-md); z-index: var(--z-skip); padding: var(--space-xs) var(--space-md); background: var(--color-ink); color: var(--color-paper); transform: translateY(-300%); }
+.skip:focus-visible { transform: none; }
+
+.bar { position: sticky; top: 0; z-index: var(--z-bar); display: flex; align-items: center; gap: var(--space-md); min-height: calc(var(--bar-h) + env(safe-area-inset-top)); padding: env(safe-area-inset-top) var(--space-md) 0; border-bottom: var(--rule-bar) solid var(--color-rule-2); background: var(--color-paper); }
+.wordmark { display: inline-flex; align-items: center; min-height: 44px; margin-right: auto; font: var(--display-weight) var(--text-xl)/1 var(--font-display); letter-spacing: var(--tracking-display); text-decoration: none; text-transform: uppercase; white-space: nowrap; }
+
+.status { display: inline-flex; align-items: center; gap: var(--space-xs); font-size: var(--text-sm); font-weight: 500; white-space: nowrap; }
+.status__dot { width: 8px; height: 8px; border-radius: 50%; background: var(--color-accent-deep); }
+.status[data-waiting] { color: var(--color-muted); }
+.status[data-waiting] .status__dot { background: transparent; box-shadow: inset 0 0 0 2px currentColor; }
+.caught { position: absolute; top: calc(100% + var(--rule-bar)); inset-inline: 0; }
+.caught:not(:empty) { display: flex; align-items: center; min-height: 48px; padding-inline: var(--space-md); background: var(--color-accent); color: var(--color-accent-ink); font-size: var(--text-sm); font-weight: 500; }
+
+/* On a phone the tabs sit under the thumb; on a wide screen they move into the bar. */
+.tabs { position: fixed; bottom: 0; inset-inline: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); width: 100%; max-width: var(--app-width); margin-inline: auto; padding-bottom: env(safe-area-inset-bottom); border-top: var(--rule-bar) solid var(--color-rule-2); background: var(--color-paper); }
+.tabs a { display: flex; align-items: center; justify-content: center; min-height: var(--tabs-h); color: var(--color-muted); font-weight: 500; text-decoration: none; white-space: nowrap; transition: background-color var(--dur-micro) var(--ease-out); }
+.tabs a:hover { background: var(--color-paper-2); }
+.tabs a[aria-current="page"] { background: var(--color-paper-2); color: var(--color-ink); box-shadow: inset 0 4px 0 var(--color-ink); }
+.tabs a:focus-visible { outline-offset: -4px; }
+
+@media (min-width: 60rem) {
+  .tabs { position: static; width: auto; margin: 0; padding: 0; border: 0; }
+  .tabs a { padding-inline: var(--space-lg); }
+  main { padding-bottom: var(--space-xl); }
+}
+
+.btn { position: relative; display: inline-flex; align-items: center; justify-content: center; min-height: var(--control-h); padding: 0 var(--space-lg); border: var(--rule-bar) solid var(--color-ink); border-radius: var(--radius); background: transparent; color: var(--color-ink); font: var(--display-weight) var(--text-md)/1 var(--font-display); letter-spacing: 0.02em; text-transform: uppercase; white-space: nowrap; cursor: pointer; transition: background-color var(--dur-short) var(--ease-out), transform var(--dur-micro) var(--ease-out); }
+.btn::after { content: ""; position: absolute; inset: -4px 0; }
+.btn:hover { background: var(--color-paper-2); }
+.btn:active { transform: translateY(1px); }
+.btn:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
+
+.notice { display: grid; justify-items: start; gap: var(--space-xs); padding-block: var(--space-lg); }
+.notice p { max-width: 45ch; color: var(--color-muted); }
+.notice .btn { margin-top: var(--space-sm); }

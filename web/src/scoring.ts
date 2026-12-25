@@ -11,10 +11,10 @@ export const oversText = (balls: number) => `${Math.floor(balls / 6)}.${balls % 
 export const runRate = (runs: number, balls: number) =>
   balls === 0 ? 0 : Math.round((runs * 600) / balls) / 100;
 
-const teamById = (match: MatchInfo, id: string): Team =>
+export const teamById = (match: MatchInfo, id: string): Team =>
   match.teams[0].id === id ? match.teams[0] : match.teams[1];
 
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+export const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 function newInnings(match: MatchInfo, number: 1 | 2, batting: Team, bowling: Team, target: number | null): Innings {
   const [first, second] = batting.players;
@@ -184,6 +184,16 @@ export function ballSymbol(ball: Ball): string {
   }
 }
 
+/** The same label in words, for screen readers. */
+export function symbolName(symbol: string): string {
+  if (symbol === 'W') return 'wicket';
+  if (symbol === '0') return 'no run';
+  const [, count, kind] = /^(\d*)(\D*)$/.exec(symbol)!;
+  const runs = count && plural(Number(count), 'run');
+  const extra = { wd: 'wide', nb: 'no-ball', b: 'bye', lb: 'leg-bye' }[kind!];
+  return [extra, runs].filter(Boolean).join(', ');
+}
+
 /** Plain factual line for a ball. Shown until (and whenever) AI commentary is unavailable. */
 export function describeBall(ball: Ball): string {
   const where = ball.zone ? ` to ${ball.zone}` : '';
@@ -191,15 +201,15 @@ export function describeBall(ball: Ball): string {
     const { kind, player, fielder } = ball.wicket;
     switch (kind) {
       case 'caught':
-        return `OUT! ${player} is caught by ${fielder}.`;
+        return `Out! ${player} is caught by ${fielder}.`;
       case 'stumped':
-        return `OUT! ${player} is stumped by ${fielder}.`;
+        return `Out! ${player} is stumped by ${fielder}.`;
       case 'runout':
-        return `OUT! ${player} is run out by ${fielder}.`;
+        return `Out! ${player} is run out by ${fielder}.`;
       case 'lbw':
-        return `OUT! ${player} is trapped lbw.`;
+        return `Out! ${player} is trapped lbw.`;
       case 'bowled':
-        return `OUT! ${player} is bowled.`;
+        return `Out! ${player} is bowled.`;
     }
   }
   switch (ball.extra) {
@@ -212,8 +222,9 @@ export function describeBall(ball: Ball): string {
     case 'legbye':
       return `${plural(ball.extras, 'leg-bye')}.`;
   }
-  if (ball.runsBat === 6) return `SIX! ${ball.shot}${where}.`;
-  if (ball.runsBat === 4) return `FOUR! ${ball.shot}${where}.`;
+  const shot = ball.shot ?? '';
+  if (ball.runsBat === 6) return `Six! ${shot[0]?.toUpperCase()}${shot.slice(1)}${where}.`;
+  if (ball.runsBat === 4) return `Four! ${shot[0]?.toUpperCase()}${shot.slice(1)}${where}.`;
   if (ball.runsBat === 0) return `No run, ${ball.shot}.`;
   return `${plural(ball.runsBat, 'run')}, ${ball.shot}${where}.`;
 }

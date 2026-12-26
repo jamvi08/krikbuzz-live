@@ -42,9 +42,15 @@ function Messages({ chat, userId }: { chat: ChatMessage[]; userId?: string }) {
   const following = useRef(true);
   const [unread, setUnread] = useState(0);
   useEffect(() => {
+    let y = window.scrollY;
     const look = () => {
-      following.current = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 80;
+      // Only a move up means the fan is reading. Being short of the end does not: a new
+      // message may have made the page longer a moment ago.
+      const atEnd = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 80;
+      if (atEnd) following.current = true;
+      else if (window.scrollY < y) following.current = false;
       if (following.current) setUnread(0);
+      y = window.scrollY;
     };
     window.addEventListener('scroll', look, { passive: true });
     // The page grows with every message, and when an error appears under the message box.

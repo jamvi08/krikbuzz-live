@@ -32,8 +32,8 @@ type Prediction struct {
 	Points  *int   `json:"points"` // null until the over ends
 }
 
-// AddPrediction saves a prediction, unless the over has started or the fan already has
-// one for it.
+// AddPrediction saves a prediction, unless the over has started, its innings has ended or
+// the fan already has one for it.
 func (s *Store) AddPrediction(ctx context.Context, matchID, userID string, over cricket.OverID, bucket string) error {
 	ctx, cancel := context.WithTimeout(ctx, queryTimeout)
 	defer cancel()
@@ -46,8 +46,9 @@ func (s *Store) AddPrediction(ctx context.Context, matchID, userID string, over 
 		select $1, $2, $3, $4, $5, $6
 		where not exists (
 		  select 1
-		  from (select loop, innings, over from balls where match_id = $1 order by seq desc limit 1) as last
-		  where (last.loop, last.innings, last.over) >= ($2::int, $3::smallint, $4::smallint))`,
+		  from (select loop, innings, over, ends_innings from balls where match_id = $1 order by seq desc limit 1) as last
+		  where (last.loop, last.innings, last.over) >= ($2::int, $3::smallint, $4::smallint)
+		     or (last.ends_innings and (last.loop, last.innings) = ($2::int, $3::smallint)))`,
 		matchID, over.Loop, over.Innings, over.Over, userID, bucket)
 	results := s.pool.SendBatch(ctx, batch)
 	if _, err := results.Exec(); err != nil {

@@ -198,13 +198,13 @@ func (s *Store) SaveBall(ctx context.Context, b cricket.Ball, after *cricket.Sta
 		_, err = tx.Exec(ctx, `
 			insert into balls (match_id, seq, loop, innings, over, ball, batter, non_striker, bowler,
 			  runs_bat, extras, extra, runs, legal, wicket_kind, wicket_player, wicket_fielder,
-			  shot, zone, length, speed, score_runs, score_wickets, score_overs, ts)
+			  shot, zone, length, speed, score_runs, score_wickets, score_overs, ts, ends_innings)
 			values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, nullif($12, ''), $13, $14,
 			  nullif($15, ''), nullif($16, ''), nullif($17, ''), nullif($18, ''), nullif($19, ''),
-			  $20, $21, $22, $23, $24, $25::text::timestamptz)`,
+			  $20, $21, $22, $23, $24, $25::text::timestamptz, $26)`,
 			b.MatchID, b.Seq, b.Loop, b.Innings, b.Over, b.Ball, b.Batter, b.NonStriker, b.Bowler,
 			b.RunsBat, b.Extras, b.Extra, b.Runs, b.Legal, w.Kind, w.Player, w.Fielder,
-			b.Shot, b.Zone, b.Length, b.Speed, b.Score.Runs, b.Score.Wickets, b.Score.Overs, b.TS)
+			b.Shot, b.Zone, b.Length, b.Speed, b.Score.Runs, b.Score.Wickets, b.Score.Overs, b.TS, after.Current().Done)
 		if err != nil || !after.OverEnded() {
 			return err
 		}

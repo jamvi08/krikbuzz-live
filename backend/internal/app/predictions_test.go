@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"maps"
 	"math/rand/v2"
@@ -353,6 +354,36 @@ func TestScoring(t *testing.T) {
 	}
 	if !maps.Equal(got, totals) {
 		t.Errorf("leaderboard %v, but the points add up to %v", got, totals)
+	}
+}
+
+// A server whose scoreboard is a moment behind can ask to save a prediction for an innings
+// that has just ended early. No ball will ever score it, so the database must refuse it.
+func TestNoPredictionForAnInningsThatIsOver(t *testing.T) {
+	t.Parallel()
+	db := freshDatabase(t)
+	fixed := rand.New(rand.NewPCG(7, 0)).Float64
+	a, admin := bootWithAdmin(t, Config{DatabaseURL: db, BallInterval: slow, rng: fixed})
+	a.reaches(t, 1)
+	fan := signUp(t, a, "fan@example.com").User.ID
+	for !a.state().Current().Done || a.state().LastOver().Over == a.feeds["demo"].Match.Overs {
+		a.bowl(t, admin)
+	}
+	last := a.state().LastOver()
+
+	ctx := context.Background()
+	saved, err := store.Open(ctx, db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer saved.Close()
+	never := last
+	never.Over++
+	if err := saved.AddPrediction(ctx, "demo", fan, never, "0-5"); !errors.Is(err, store.ErrOverStarted) {
+		t.Errorf("%+v will never be bowled, but predicting it gives %v", never, err)
+	}
+	if err := saved.AddPrediction(ctx, "demo", fan, a.next(), "0-5"); err != nil {
+		t.Errorf("the next innings should be open: %v", err)
 	}
 }
 

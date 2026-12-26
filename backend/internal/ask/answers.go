@@ -95,9 +95,11 @@ func (d *Data) sensible(q Query) Query {
 	if q.Innings != 1 && q.Innings != 2 {
 		q.Innings = 0
 	}
-	// "How many sixes has Naik hit?" is about Naik, and not about who has hit the most.
+	// "How many sixes has Naik hit?" is about Naik, and not about who has hit the most. "How
+	// did Naik get out?" is not about the last wicket.
 	if about := map[string]string{
 		"most_fours": "batting", "most_sixes": "batting", "best_strike": "batting", "best_economy": "bowling",
+		"wickets_so_far": "bowling", "wicket": "player",
 	}[q.About]; about != "" && q.Player != "" {
 		q.About = about
 	}
@@ -437,7 +439,7 @@ func (d *Data) batting(q Query) string {
 			}
 			return fmt.Sprintf("%s %s %d not out from %s%s, a strike rate of %.1f.", b.Name, verb, b.Runs, cricket.Plural(b.Balls, "ball"), hits, strikeRate(b.BatterLine))
 		}
-		return fmt.Sprintf("%s made %d from %s%s, and was %s.", b.Name, b.Runs, cricket.Plural(b.Balls, "ball"), hits, howOut(b.Out))
+		return fmt.Sprintf("%s made %d from %s%s, and was %s.", b.Name, b.Runs, cricket.Plural(b.Balls, "ball"), hits, b.Out)
 	}
 	if len(d.innings(Query{Team: team.ID}, false)) > 0 && (d.now().Done || d.now().Batting != team.ID) {
 		return q.Player + " did not get to bat in this match."
@@ -450,20 +452,6 @@ func some(n int, one, many string) string {
 		return ""
 	}
 	return cricket.PluralOf(n, one, many)
-}
-
-func howOut(out *cricket.Dismissal) string {
-	switch out.Kind {
-	case cricket.Caught:
-		return fmt.Sprintf("caught by %s off %s", out.Fielder, out.Bowler)
-	case cricket.Stumped:
-		return fmt.Sprintf("stumped by %s off %s", out.Fielder, out.Bowler)
-	case cricket.RunOut:
-		return fmt.Sprintf("run out by %s", out.Fielder)
-	case cricket.LBW:
-		return "lbw to " + out.Bowler
-	}
-	return "bowled by " + out.Bowler
 }
 
 func (d *Data) bowling(q Query) string {
@@ -552,7 +540,7 @@ func (d *Data) wicket(q Query) string {
 		for _, b := range inn.Batters {
 			if b.Name == w.Player {
 				fell = append(fell, fmt.Sprintf("%s was %s for %d. That was wicket %d for %s, at %d after %s overs.",
-					b.Name, howOut(b.Out), b.Runs, w.Wicket, d.name(inn.Batting), w.Runs, w.Overs))
+					b.Name, b.Out, b.Runs, w.Wicket, d.name(inn.Batting), w.Runs, w.Overs))
 			}
 		}
 	}
@@ -684,7 +672,7 @@ func (d *Data) lastBall(Query) string {
 	switch {
 	case b.Wicket != nil:
 		out := &cricket.Dismissal{Kind: b.Wicket.Kind, Bowler: b.Bowler, Fielder: b.Wicket.Fielder}
-		what = fmt.Sprintf("a wicket, %s %s", b.Wicket.Player, howOut(out))
+		what = fmt.Sprintf("a wicket, %s %s", b.Wicket.Player, out)
 	case b.Extra == cricket.Wide:
 		what = "a wide, for " + cricket.Plural(b.Runs, "run")
 	case b.Extra == cricket.NoBall:

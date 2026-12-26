@@ -62,9 +62,11 @@ func TestEveryQuestionAtEveryMoment(t *testing.T) {
 			for _, q := range []Query{
 				{About: about, Player: players[n%len(players)]},
 				{About: about, Player: players[n%len(players)], Innings: n%4 - 1, Number: n%25 - 2, Team: []string{"", "kok", "dec", "ipl"}[n%4]},
+				{About: about, Innings: n%4 - 1, Number: n%25 - 2, Team: []string{"", "kok", "dec", "ipl"}[n%4]},
 			} {
 				got := d.Answer([]Query{q})
-				if got == "" && !(about == "previous_result" && d.Last == "") {
+				nobody := q.Player == "" && slices.Contains([]string{"player", "batting", "bowling"}, about)
+				if got == "" && !nobody && !(about == "previous_result" && d.Last == "") {
 					t.Fatalf("%+v after ball %d: no answer", q, len(d.Balls))
 				}
 				if odd.MatchString(got) {
@@ -179,8 +181,11 @@ func TestAQuestionAboutAPlayerIsAnsweredAboutThatPlayer(t *testing.T) {
 			return
 		}
 		name := d.Balls[0].Batter
-		for _, about := range []string{"most_sixes", "most_fours", "best_strike"} {
-			if got, want := d.Answer([]Query{{About: about, Player: name}}), d.Answer([]Query{{About: "batting", Player: name}}); got != want {
+		for about, meant := range map[string]string{
+			"most_sixes": "batting", "most_fours": "batting", "best_strike": "batting",
+			"best_economy": "bowling", "wickets_so_far": "bowling", "wicket": "player",
+		} {
+			if got, want := d.Answer([]Query{{About: about, Player: name}}), d.Answer([]Query{{About: meant, Player: name}}); got != want {
 				t.Fatalf("%s of %s: %q, want %q", about, name, got, want)
 			}
 		}

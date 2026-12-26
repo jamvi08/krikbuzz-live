@@ -40,6 +40,11 @@ func TestReadingWithRealAI(t *testing.T) {
 		{"Did Konkan Kraits bat first?", one(Query{About: "batted_first"}, Query{About: "batted_first", Team: "kok"}), false},
 		{"what did the kraits score", one(Query{About: "score", Team: "kok"}), false},
 		{"how many wides so far", one(Query{About: "extras"}), false},
+		// What a phone makes of names it does not know, when the question is spoken.
+		{"how many runs has rohan nike scored", one(Query{About: "batting", Player: naik}, Query{About: "player", Player: naik}), false},
+		{"how did ishan well car get out", one(Query{About: "batting", Player: "Ishaan Velkar"}, Query{About: "player", Player: "Ishaan Velkar"}), false},
+		{"how many wickets has tarik and sorry taken", one(Query{About: "bowling", Player: "Tariq Ansari"}), false},
+		{"what is the score of the con can crates", one(Query{About: "score", Team: "kok"}), false},
 
 		{"What is Rohan Naik's career average?", nothing, true},
 		{"how many centuries does Virat Kohli have", nothing, true},

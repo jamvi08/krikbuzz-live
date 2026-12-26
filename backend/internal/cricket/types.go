@@ -3,7 +3,10 @@
 // databases or networks, which is what makes it easy to test.
 package cricket
 
-import "encoding/json"
+import (
+	"encoding/json"
+	"fmt"
+)
 
 // Maybe is text that can be absent. Empty text becomes null in JSON.
 type Maybe string
@@ -107,6 +110,21 @@ type Dismissal struct {
 	Kind    string `json:"kind"`
 	Bowler  string `json:"bowler"`
 	Fielder Maybe  `json:"fielder"`
+}
+
+// String goes after "was", as in "Naik was lbw to Rao".
+func (d *Dismissal) String() string {
+	switch d.Kind {
+	case Caught:
+		return fmt.Sprintf("caught by %s off %s", d.Fielder, d.Bowler)
+	case Stumped:
+		return fmt.Sprintf("stumped by %s off %s", d.Fielder, d.Bowler)
+	case RunOut:
+		return fmt.Sprintf("run out by %s", d.Fielder)
+	case LBW:
+		return "lbw to " + d.Bowler
+	}
+	return "bowled by " + d.Bowler
 }
 
 type BatterLine struct {

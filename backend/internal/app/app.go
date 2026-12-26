@@ -147,7 +147,7 @@ func (a *App) start(ctx context.Context, cfg Config) error {
 		Rng: cfg.rng, Interval: cfg.BallInterval, FollowEvery: cfg.followEvery,
 	})
 	web := &api.API{
-		Feeds: a.feeds, Order: order, Hub: a.hub, Auth: accounts,
+		Feeds: a.feeds, Order: order, Hub: a.hub, Auth: accounts, Store: a.store,
 		Runners: map[string]*live.Runner{demo.ID: runner},
 	}
 
@@ -162,6 +162,9 @@ func (a *App) start(ctx context.Context, cfg Config) error {
 	a.stopWork = stop
 	a.background.Go(func() { messenger.Listen(work, a.feeds) })
 	a.background.Go(func() { runner.Run(work) })
+	for _, feed := range a.feeds {
+		a.background.Go(func() { feed.Board.Follow(work, feed, a.store) })
+	}
 	a.background.Go(func() {
 		if err := a.server.Serve(listener); !errors.Is(err, http.ErrServerClosed) {
 			slog.Error("web server stopped", "err", err)

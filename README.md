@@ -2,7 +2,7 @@
 
 A live cricket match centre for phones. A fictional T20 match plays forever, one ball every 2.5 seconds, and every fan sees each ball as it is bowled. A phone that loses signal gets the balls it missed, in order, when it comes back.
 
-Built so far: the match engine, the live feed, and accounts with roles. Predictions, chat and AI come next.
+Built so far: the match engine, the live feed, accounts with roles, and predictions with a live leaderboard. Chat and AI come next.
 
 ## Run it on a Mac
 
@@ -25,6 +25,15 @@ The first run writes a private `.env` file with random secrets and the admin log
 npm test             # Go and web tests, against real Postgres and Redis
 npm run check:live   # 50 fans watch a running server and report any missed or late ball
 ```
+
+## How predictions work
+
+- Before an over, a fan picks a range of runs for it: 0-5, 6-10 or 11+. The right range earns 10 points, the one beside it 3.
+- An over closes the moment its first ball is saved. Saving a ball and saving a prediction take turns on one database lock, so nothing can slip in between.
+- The database allows one prediction per fan per over.
+- Points are saved in the same step as the last ball of the over, so they cannot be lost or given twice.
+- If an innings ends early, picks for the overs that never came get 0 points.
+- The leaderboard adds up every repeat of the match.
 
 ## Where things are
 

@@ -37,6 +37,7 @@ const DefaultKeep = 500
 // hundred balls. Balls can only be added in seq order with nothing missing.
 type Feed struct {
 	Match   *cricket.Match
+	Board   *Board
 	history History
 	keep    int
 
@@ -49,7 +50,7 @@ type Feed struct {
 }
 
 func NewFeed(m *cricket.Match, history History, keep int) *Feed {
-	return &Feed{Match: m, history: history, keep: keep, state: cricket.NewLoop(m, 1, 0), next: make(chan struct{})}
+	return &Feed{Match: m, Board: newBoard(), history: history, keep: keep, state: cricket.NewLoop(m, 1, 0), next: make(chan struct{})}
 }
 
 func (f *Feed) State() *cricket.State {

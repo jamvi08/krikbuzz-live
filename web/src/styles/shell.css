@@ -35,7 +35,7 @@ main { padding: var(--space-md) max(var(--space-md), env(safe-area-inset-right))
   main { padding-bottom: var(--space-xl); }
 }
 
-.btn { position: relative; display: inline-flex; align-items: center; justify-content: center; min-height: var(--control-h); padding: 0 var(--space-lg); border: var(--rule-bar) solid var(--color-ink); border-radius: var(--radius); background: transparent; color: var(--color-ink); font: var(--display-weight) var(--text-md)/1 var(--font-display); letter-spacing: 0.02em; text-transform: uppercase; white-space: nowrap; cursor: pointer; transition: background-color var(--dur-short) var(--ease-out), transform var(--dur-micro) var(--ease-out); }
+.btn { position: relative; display: inline-flex; align-items: center; justify-content: center; min-height: var(--control-h); padding: 0 var(--space-lg); border: var(--rule-bar) solid var(--color-ink); border-radius: var(--radius); background: transparent; color: var(--color-ink); font: var(--display-weight) var(--text-md)/1 var(--font-display); letter-spacing: 0.02em; text-decoration: none; text-transform: uppercase; white-space: nowrap; cursor: pointer; transition: background-color var(--dur-short) var(--ease-out), transform var(--dur-micro) var(--ease-out); }
 .btn::after { content: ""; position: absolute; inset: -4px 0; }
 .btn:hover { background: var(--color-paper-2); }
 .btn--primary { border-color: transparent; background: var(--color-accent); color: var(--color-accent-ink); }

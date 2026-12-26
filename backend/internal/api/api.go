@@ -15,6 +15,7 @@ import (
 	"github.com/jamvi08/krikbuzz-live/backend/internal/auth"
 	"github.com/jamvi08/krikbuzz-live/backend/internal/cricket"
 	"github.com/jamvi08/krikbuzz-live/backend/internal/live"
+	"github.com/jamvi08/krikbuzz-live/backend/internal/store"
 )
 
 type API struct {
@@ -22,6 +23,7 @@ type API struct {
 	Order []string // match ids, oldest first
 	Hub   *live.Hub
 	Auth  *auth.Auth
+	Store *store.Store
 	// Runners are the simulators, by match id.
 	Runners map[string]*live.Runner
 }
@@ -38,6 +40,7 @@ func (a *API) Handler() http.Handler {
 		r.Get("/matches", a.matches)
 		r.Get("/matches/{id}", a.match)
 		r.Get("/matches/{id}/balls", a.balls)
+		r.Get("/matches/{id}/leaderboard", a.leaderboard)
 
 		r.Post("/auth/signup", a.signUp)
 		r.Post("/auth/login", a.login)
@@ -45,6 +48,8 @@ func (a *API) Handler() http.Handler {
 		r.Group(func(r chi.Router) {
 			r.Use(a.signedIn)
 			r.Get("/auth/me", a.me)
+			r.Get("/matches/{id}/predictions", a.ownPredictions)
+			r.Post("/matches/{id}/predictions", a.predict)
 			r.With(adminOnly).Post("/matches/{id}/simulate", a.simulate)
 		})
 	})

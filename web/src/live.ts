@@ -1,5 +1,5 @@
 import { applyBall } from './scoring.ts';
-import type { Ball, MatchInfo, MatchState, ServerMessage } from './types.ts';
+import type { Ball, MatchInfo, MatchState, ServerMessage, Standing } from './types.ts';
 
 export interface LiveView {
   status: 'connecting' | 'live' | 'reconnecting';
@@ -11,6 +11,8 @@ export interface LiveView {
   caughtUp: { count: number; at: number } | null;
   /** How the last finished match went. The next one starts within seconds. */
   lastResult: { loop: number; text: string } | null;
+  /** The top ten. Null until the server has sent it. */
+  leaderboard: Standing[] | null;
   /** Failed attempts in a row. */
   failures: number;
 }
@@ -38,6 +40,7 @@ export class LiveMatch {
     balls: [],
     caughtUp: null,
     lastResult: null,
+    leaderboard: null,
     failures: 0,
   };
   private listeners = new Set<() => void>();
@@ -127,6 +130,9 @@ export class LiveMatch {
           caughtUp: this.replayed ? { count: this.replayed, at: Date.now() } : this.view.caughtUp,
         });
         this.replayed = null;
+        break;
+      case 'leaderboard':
+        this.update({ leaderboard: message.leaderboard });
         break;
       case 'ball':
         this.receiveBall(message);

@@ -21,7 +21,12 @@ export function LiveScreen({ view, retry }: { view: LiveView; retry: () => void 
       </div>
     );
   }
-  if (view.failures >= 3) {
+  return <Waiting failures={view.failures} retry={retry} />;
+}
+
+/** What to show until the match has arrived. */
+export function Waiting({ failures, retry }: { failures: number; retry: () => void }) {
+  if (failures >= 3) {
     return (
       <section className="notice" role="alert">
         <h1>We can’t reach the match</h1>

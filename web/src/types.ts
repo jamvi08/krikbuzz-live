@@ -105,8 +105,25 @@ export interface MatchState {
   result: string | null;
 }
 
+/** One over, even though the match repeats. */
+export interface OverId {
+  loop: number;
+  innings: 1 | 2;
+  over: number;
+}
+
+/** One line of the leaderboard. Fans with equal points share a rank. */
+export interface Standing {
+  rank: number;
+  userId: string;
+  name: string;
+  points: number;
+}
+
 export type ServerMessage =
   | Ball
+  /** The top of the leaderboard, sent on joining and whenever it changes. */
+  | { type: 'leaderboard'; matchId: string; leaderboard: Standing[] }
   | { type: 'snapshot'; match: MatchInfo; state: MatchState; recent: Ball[] }
   /** Replay is finished; everything after this is live. */
   | { type: 'ready'; seq: number };

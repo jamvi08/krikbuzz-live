@@ -24,6 +24,7 @@ import (
 
 	"github.com/jamvi08/krikbuzz-live/backend/internal/cricket"
 	"github.com/jamvi08/krikbuzz-live/backend/internal/live"
+	"github.com/jamvi08/krikbuzz-live/backend/internal/store"
 )
 
 // These tests run the whole server against a real Postgres and a real Redis.
@@ -116,7 +117,8 @@ func boot(t *testing.T, cfg Config) *running {
 	if cfg.JWTSecret == "" {
 		cfg.JWTSecret = testSecret
 	}
-	cfg.bcryptCost = bcrypt.MinCost // real strength would make the tests crawl
+	cfg.DatabaseURL += "&pool_max_conns=4" // many servers share one Postgres here
+	cfg.bcryptCost = bcrypt.MinCost        // real strength would make the tests crawl
 	a, err := Start(context.Background(), cfg)
 	if err != nil {
 		t.Fatal(err)
@@ -165,6 +167,7 @@ type fan struct {
 	seqs   []int
 	kinds  []string
 	delays []time.Duration
+	boards [][]store.Standing
 	closed websocket.StatusCode
 }
 
@@ -188,6 +191,9 @@ func join(t *testing.T, a *running, query string) *fan {
 			}
 			var b cricket.Ball
 			json.Unmarshal(data, &b)
+			if b.Type == "leaderboard" {
+				f.boards = append(f.boards, decode[boardMessage](data).Leaderboard)
+			}
 			f.kinds = append(f.kinds, b.Type)
 			if b.Type == "ball" {
 				bowled, _ := time.Parse(time.RFC3339, b.TS)
@@ -347,7 +353,7 @@ func TestNewFanGetsTheScoreboardFirst(t *testing.T) {
 		f.has(t, 3)
 		inOrder(t, "new fan", f.got(), f.got()[0]-1)
 		f.mu.Lock()
-		if !slices.Equal(f.kinds[:3], []string{"snapshot", "ready", "ball"}) {
+		if !slices.Equal(f.kinds[:4], []string{"snapshot", "ready", "leaderboard", "ball"}) {
 			t.Errorf("new fan with %q was sent %v", query, f.kinds)
 		}
 		f.mu.Unlock()

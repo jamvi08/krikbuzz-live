@@ -169,11 +169,12 @@ func (s *Store) ReleaseMatch(ctx context.Context, matchID, runnerID string) erro
 	return err
 }
 
-// SaveBall stores a ball, moves the match forward and keeps the right to bowl for
-// another hold: all of it or none. The update
-// only works if we still hold the match and it is exactly one ball behind, and that
-// is what guarantees seq never has a gap or a duplicate.
-func (s *Store) SaveBall(ctx context.Context, b cricket.Ball, runnerID string, hold time.Duration) error {
+// SaveBall stores a ball, moves the match forward, scores the predictions if the ball
+// ended an over, and keeps the right to bowl for another hold: all of it or none. after
+// is the scoreboard with this ball on it. The update only works if we still hold the
+// match and it is exactly one ball behind, and that is what guarantees seq never has a
+// gap or a duplicate.
+func (s *Store) SaveBall(ctx context.Context, b cricket.Ball, after *cricket.State, runnerID string, hold time.Duration) error {
 	ctx, cancel := context.WithTimeout(ctx, queryTimeout)
 	defer cancel()
 	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
@@ -186,6 +187,9 @@ func (s *Store) SaveBall(ctx context.Context, b cricket.Ball, runnerID string, h
 		}
 		if tag.RowsAffected() != 1 {
 			return ErrLostMatch
+		}
+		if _, err := tx.Exec(ctx, closePredictions, b.MatchID); err != nil {
+			return err
 		}
 		var w cricket.Wicket
 		if b.Wicket != nil {
@@ -201,6 +205,9 @@ func (s *Store) SaveBall(ctx context.Context, b cricket.Ball, runnerID string, h
 			b.MatchID, b.Seq, b.Loop, b.Innings, b.Over, b.Ball, b.Batter, b.NonStriker, b.Bowler,
 			b.RunsBat, b.Extras, b.Extra, b.Runs, b.Legal, w.Kind, w.Player, w.Fielder,
 			b.Shot, b.Zone, b.Length, b.Speed, b.Score.Runs, b.Score.Wickets, b.Score.Overs, b.TS)
-		return err
+		if err != nil || !after.OverEnded() {
+			return err
+		}
+		return scorePredictions(ctx, tx, after)
 	})
 }

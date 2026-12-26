@@ -12,7 +12,7 @@ import (
 type Umpire interface {
 	TakeMatch(ctx context.Context, matchID, runnerID string, hold time.Duration, force bool) (bool, error)
 	ReleaseMatch(ctx context.Context, matchID, runnerID string) error
-	SaveBall(ctx context.Context, b cricket.Ball, runnerID string, hold time.Duration) error
+	SaveBall(ctx context.Context, b cricket.Ball, after *cricket.State, runnerID string, hold time.Duration) error
 }
 
 // Publisher tells the other servers about a ball: Redis in real life.
@@ -139,12 +139,12 @@ func (r *Runner) Run(ctx context.Context) {
 }
 
 func (r *Runner) bowl(ctx context.Context, outbox chan<- cricket.Ball) (cricket.Ball, error) {
-	ball, _, err := cricket.Simulate(r.Feed.Match, r.Feed.State(), r.Rng, time.Now())
+	ball, after, err := cricket.Simulate(r.Feed.Match, r.Feed.State(), r.Rng, time.Now())
 	if err != nil {
 		return ball, err
 	}
 	// Saved first, shown second: a fan can never see a ball that a restart would lose.
-	if err := r.Umpire.SaveBall(ctx, ball, r.ID, r.Interval+grace); err != nil {
+	if err := r.Umpire.SaveBall(ctx, ball, after, r.ID, r.Interval+grace); err != nil {
 		return ball, err
 	}
 	if err := r.Feed.Add(ctx, ball); err != nil {

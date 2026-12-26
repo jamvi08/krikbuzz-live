@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type Mo
 import { AccountScreen } from './AccountScreen.tsx';
 import type { LiveView } from './live.ts';
 import { LiveScreen } from './LiveScreen.tsx';
+import { usePicks } from './predictions.ts';
+import { PredictScreen } from './PredictScreen.tsx';
 import { currentInnings, oversText, teamById } from './scoring.ts';
 import { checkSession, useAccount, type User } from './session.ts';
 import { useLiveMatch } from './useLiveMatch.ts';
@@ -42,6 +44,7 @@ export function App() {
   const [notice, say] = useNotice();
   useScoreInTitle(view);
   useEffect(() => void checkSession(), []);
+  const picks = usePicks(view.match, view.state, user, screen === 'predict', say);
 
   // After signing in, go back to the tab they came from.
   const lastTab = useRef<Tab>('live');
@@ -91,6 +94,8 @@ export function App() {
       <main id="main" ref={main} tabIndex={-1}>
         {screen === 'live' ? (
           <LiveScreen view={view} retry={retry} />
+        ) : screen === 'predict' ? (
+          <PredictScreen view={view} retry={retry} user={user} picks={picks} />
         ) : isTab(screen) ? (
           <NotOpenYet screen={screen} />
         ) : (
@@ -133,7 +138,6 @@ function useNotice() {
 }
 
 const NOT_OPEN = {
-  predict: ['Predict the next over', 'Guess how many runs the next over brings and climb the leaderboard.'],
   chat: ['Fan chat', 'Talk about the match with everyone who is watching.'],
   ask: ['Ask the match', 'Ask about this match and get an answer from its scorecard.'],
 };

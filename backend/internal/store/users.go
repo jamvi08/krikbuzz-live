@@ -14,6 +14,8 @@ const (
 	RoleAdmin = "admin"
 )
 
+const uniqueViolation = "23505" // what Postgres calls "there is one already"
+
 var (
 	ErrEmailTaken = errors.New("that email already has an account")
 	ErrNoUser     = errors.New("no such user")
@@ -67,7 +69,7 @@ func (s *Store) AddFan(ctx context.Context, email, name, passwordHash string, no
 		insert into users (email, name, password_hash, password_changed_at, role)
 		values ($1, $2, $3, $4, $5) returning id::text`,
 		email, name, passwordHash, now, u.Role).Scan(&u.ID)
-	if pgErr, ok := errors.AsType[*pgconn.PgError](err); ok && pgErr.Code == "23505" {
+	if pgErr, ok := errors.AsType[*pgconn.PgError](err); ok && pgErr.Code == uniqueViolation {
 		return User{}, ErrEmailTaken // the database decides, so two signups at once cannot both win
 	}
 	return u, err

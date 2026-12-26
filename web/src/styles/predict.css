@@ -1,0 +1,30 @@
+/* The Predict screen: picking a range, your own picks and the leaderboard. */
+.predict .lede + .btn { margin-top: var(--space-lg); }
+.hint { color: var(--color-muted); font-size: var(--text-sm); }
+
+.seg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-xs); min-width: 0; margin: 0; padding: 0; border: 0; }
+.seg legend { margin-bottom: var(--space-xs); padding: 0; font-weight: 500; }
+.seg label { position: relative; cursor: pointer; }
+.seg input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.seg span { display: flex; align-items: center; justify-content: center; min-height: 56px; border: var(--rule-bar) solid var(--color-ink); border-radius: var(--radius); font: 500 var(--text-lg)/1 var(--font-outlier); white-space: nowrap; transition: background-color var(--dur-micro) var(--ease-out); }
+.seg input:hover + span { background: var(--color-paper-2); }
+.seg input:checked + span { background: var(--color-ink); color: var(--color-paper); }
+.seg input:focus-visible + span { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+
+.picked { margin-top: var(--space-lg); padding: var(--space-md); border-top: var(--rule-bar) solid var(--color-rule-2); background: var(--color-paper-2); }
+.picked strong { font: 500 1em/1 var(--font-outlier); }
+
+.table td.word { font: 500 var(--text-sm)/1.7 var(--font-body); color: var(--color-muted); }
+.won { box-shadow: inset 0 -2px 0 var(--color-accent-deep); }
+
+.table--board th:first-child, .table--board td:first-child { width: 4rem; padding-left: var(--space-sm); text-align: left; }
+.table--board th:nth-child(2) { text-align: left; }
+.table--board th:last-child, .table--board td:last-child { padding-right: var(--space-sm); }
+.table--board tbody th { overflow-wrap: anywhere; }
+.is-you > * { background: var(--color-paper-2); }
+.is-you td span { margin-right: calc(var(--space-xs) * -1); padding: var(--space-2xs) var(--space-xs); background: var(--color-accent); color: var(--color-accent-ink); }
+
+@media (min-width: 60rem) {
+  .predict { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: var(--space-xl); }
+  .predict > .block { margin-top: 0; }
+}

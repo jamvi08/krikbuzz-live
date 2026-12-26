@@ -42,6 +42,8 @@ func run() error {
 		AdminPassword: os.Getenv("ADMIN_PASSWORD"),
 		GroqKey:       os.Getenv("GROQ_API_KEY"),
 		GeminiKey:     os.Getenv("GEMINI_API_KEY"),
+		AlertKey:      os.Getenv("VAPID_PRIVATE_KEY"),
+		AlertContact:  env("VAPID_CONTACT", "alerts@example.com"),
 	})
 	if err != nil {
 		return err
@@ -51,6 +53,9 @@ func run() error {
 	}
 	if os.Getenv("GEMINI_API_KEY") == "" {
 		slog.Warn("GEMINI_API_KEY is not set: no commentary is written live, it all comes from the collection")
+	}
+	if os.Getenv("VAPID_PRIVATE_KEY") == "" {
+		slog.Warn("VAPID_PRIVATE_KEY is not set: there are no wicket alerts")
 	}
 	slog.Info("Krikbuzz Live is up", "address", "http://"+server.Addr)
 	<-ctx.Done()

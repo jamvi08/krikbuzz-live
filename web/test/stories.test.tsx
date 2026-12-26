@@ -86,7 +86,7 @@ it('keeps lines and the newest summary, whatever order they come in', () => {
 const user: User = { id: 'me', email: 'meera@example.com', name: 'Meera', role: 'fan' };
 const question = (q: Partial<Question>): Question => ({ id: 1, text: 'Who?', answer: null, refused: false, failed: false, ...q });
 const ask = (view: Partial<LiveView>, questions: Question[] = [], who: User | null = user) =>
-  renderToStaticMarkup(<AskScreen view={{ failures: 0, match, state, ...view } as LiveView} retry={() => {}} user={who} questions={questions} ask={async () => {}} />);
+  renderToStaticMarkup(<AskScreen view={{ failures: 0, match, state, ...view } as LiveView} retry={() => {}} user={who} questions={questions} ask={async () => ''} />);
 
 it('covers every state of Ask', () => {
   expect(ask({ match: null })).toContain('Loading the match');

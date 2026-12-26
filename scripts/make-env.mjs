@@ -5,6 +5,7 @@ import { appendFileSync, chmodSync, existsSync, readFileSync } from 'node:fs';
 
 const settings = {
   JWT_SECRET: randomBytes(32).toString('hex'),
+  VAPID_PRIVATE_KEY: randomBytes(32).toString('base64url'), // proves that a wicket alert comes from us
   ADMIN_EMAIL: 'admin@krikbuzz.test',
   ADMIN_PASSWORD: randomBytes(12).toString('hex'),
 };

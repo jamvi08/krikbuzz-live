@@ -82,7 +82,7 @@ export class ApiError extends Error {
 }
 
 /** Calls the API with the fan's token. Failures are ApiErrors with a message fit to show. */
-export async function request<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
+export async function request<T>(method: 'GET' | 'POST' | 'DELETE', path: string, body?: unknown): Promise<T> {
   const token = session?.token;
   const headers: Record<string, string> = {};
   if (token) headers.Authorization = `Bearer ${token}`;

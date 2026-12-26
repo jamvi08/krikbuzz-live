@@ -3,6 +3,7 @@ module github.com/jamvi08/krikbuzz-live/backend
 go 1.27.5
 
 require (
+	github.com/SherClockHolmes/webpush-go v1.4.0
 	github.com/coder/websocket v1.8.17
 	github.com/go-chi/chi/v5 v5.5.0
 	github.com/golang-jwt/jwt/v5 v5.4.0

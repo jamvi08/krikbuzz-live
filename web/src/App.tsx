@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type MouseEvent } from 'react';
 import { AccountScreen } from './AccountScreen.tsx';
+import { useAlerts } from './alerts.ts';
+import { AlertsRow } from './AlertsRow.tsx';
 import { AskScreen } from './AskScreen.tsx';
 import { ChatScreen } from './ChatScreen.tsx';
 import type { LiveView } from './live.ts';
@@ -7,6 +9,7 @@ import { LiveScreen } from './LiveScreen.tsx';
 import { usePicks } from './predictions.ts';
 import { PredictScreen } from './PredictScreen.tsx';
 import { useQuestions } from './questions.ts';
+import { useSavedMatch } from './saved.ts';
 import { currentInnings, oversText, teamById } from './scoring.ts';
 import { checkSession, useAccount, type User } from './session.ts';
 import { useLiveMatch } from './useLiveMatch.ts';
@@ -38,14 +41,37 @@ function useScreen(): Screen {
   return screen;
 }
 
+/** True when the phone itself says that it has no network. */
+const useOffline = () =>
+  useSyncExternalStore(
+    (changed) => {
+      window.addEventListener('online', changed);
+      window.addEventListener('offline', changed);
+      return () => {
+        window.removeEventListener('online', changed);
+        window.removeEventListener('offline', changed);
+      };
+    },
+    () => !navigator.onLine,
+  );
+
 export function App() {
   const { view, retry, hear } = useLiveMatch('demo');
   const screen = useScreen();
   const main = useRef<HTMLElement>(null);
   const { user } = useAccount();
+  const offline = useOffline();
+  const saved = useSavedMatch(view);
+  const alerts = useAlerts(view.match?.id, user);
   const [notice, say] = useNotice();
   useScoreInTitle(view);
   useEffect(() => void checkSession(), []);
+  useEffect(() => {
+    // The service worker says that a wicket alert was tapped.
+    const show = () => void (location.hash = '#live');
+    navigator.serviceWorker?.addEventListener('message', show);
+    return () => navigator.serviceWorker?.removeEventListener('message', show);
+  }, []);
   const picks = usePicks(view.match, view.state, user, screen === 'predict', say);
   const { questions, ask } = useQuestions(view.match?.id, user);
 
@@ -86,7 +112,7 @@ export function App() {
             </a>
           ))}
         </nav>
-        <Status status={view.status} />
+        <Status status={view.status} offline={offline} />
         <a className="bar__link" href="#account" aria-current={isTab(screen) ? undefined : 'page'}>
           {user ? 'Account' : 'Sign in'}
         </a>
@@ -96,7 +122,7 @@ export function App() {
       </header>
       <main id="main" ref={main} tabIndex={-1}>
         {screen === 'live' ? (
-          <LiveScreen view={view} retry={retry} />
+          <LiveScreen view={view} retry={retry} saved={saved} offline={offline} alerts={<AlertsRow alerts={alerts} signedIn={user !== null} />} />
         ) : screen === 'predict' ? (
           <PredictScreen view={view} retry={retry} user={user} picks={picks} />
         ) : screen === 'chat' ? (
@@ -121,11 +147,11 @@ function useScoreInTitle({ match, state }: LiveView) {
 
 const STATUS = { live: 'Live', connecting: 'Connecting', reconnecting: 'Reconnecting' };
 
-function Status({ status }: { status: LiveView['status'] }) {
+function Status({ status, offline }: { status: LiveView['status']; offline: boolean }) {
   return (
     <p className="status" role="status" data-waiting={status === 'live' ? undefined : ''}>
       <span className="status__dot" aria-hidden="true" />
-      {STATUS[status]}
+      {status !== 'live' && offline ? 'Offline' : STATUS[status]}
     </p>
   );
 }

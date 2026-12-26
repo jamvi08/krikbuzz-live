@@ -9,6 +9,8 @@
   "scripts": {
     "setup": "createdb krikbuzz; createdb krikbuzz_test; npm install",
     "dev": "concurrently --kill-others-on-fail -n redis,api,web -c red,green,cyan npm:dev:redis npm:dev:api npm:dev:web",
+    "start": "vite build && concurrently --kill-others-on-fail -n redis,api,web -c red,green,cyan npm:dev:redis npm:dev:api npm:start:web",
+    "start:web": "vite preview",
     "dev:phone": "PHONE=1 npm run dev",
     "dev:redis": "redis-cli ping > /dev/null 2>&1 || exec redis-server --save '' --loglevel warning",
     "dev:api": "node scripts/make-env.mjs && set -a && . ./.env && set +a && cd backend && go build -o ../dist/api ./cmd/server && exec ../dist/api",

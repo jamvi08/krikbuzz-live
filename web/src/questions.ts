@@ -24,17 +24,18 @@ export function useQuestions(matchId: string | undefined, user: User | null) {
   useEffect(() => setQuestions([]), [user?.id]);
 
   const ask = useCallback(
-    async (text: string, again?: number) => {
+    async (text: string, again?: number): Promise<string> => {
       const id = nextId.current++;
       const waiting: Question = { id, text: text.trim(), answer: null, refused: false, failed: false };
       setQuestions((list) => [...list.filter((q) => q.id !== again), waiting].slice(-KEEP));
-      let outcome: Partial<Question>;
+      let outcome: { answer: string; refused?: boolean; failed?: boolean };
       try {
         outcome = await request<{ answer: string; refused: boolean }>('POST', `/api/matches/${matchId}/ask`, { question: text });
       } catch (err) {
         outcome = { answer: (err as ApiError).message, failed: true };
       }
       setQuestions((list) => list.map((q) => (q.id === id ? { ...q, ...outcome } : q)));
+      return outcome.answer;
     },
     [matchId],
   );

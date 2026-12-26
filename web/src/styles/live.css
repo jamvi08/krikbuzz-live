@@ -13,6 +13,7 @@
 .score__overs { font: 500 var(--text-xl)/1 var(--font-outlier); }
 .score__overs span { color: var(--color-on-ink-2); font: 500 var(--text-sm)/1 var(--font-body); }
 .score__need { margin-top: var(--space-sm); font-weight: 500; }
+.score__old:not(:empty) { width: fit-content; margin-bottom: var(--space-md); padding: var(--space-2xs) var(--space-xs); background: var(--color-accent); color: var(--color-accent-ink); font-size: var(--text-sm); font-weight: 500; }
 .score__last { margin-top: var(--space-2xs); color: var(--color-on-ink-2); font-size: var(--text-sm); }
 .facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-md); margin-top: var(--space-lg); padding-top: var(--space-md); border-top: var(--rule-hair) solid var(--color-rule-2); }
 .facts dt { color: var(--color-on-ink-2); font-size: var(--text-sm); }
@@ -60,6 +61,8 @@
 .feed + .btn { margin-top: var(--space-md); }
 
 .feed__by { margin: calc(var(--space-2xs) * -1) 0 var(--space-xs); }
+
+.alerts { display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); }
 
 .summary__score { margin-bottom: var(--space-sm); font-weight: 500; }
 .summary__score span { margin-left: var(--space-2xs); font-family: var(--font-outlier); }

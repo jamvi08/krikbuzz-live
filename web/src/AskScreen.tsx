@@ -4,14 +4,15 @@ import type { LiveView } from './live.ts';
 import { Waiting } from './LiveScreen.tsx';
 import type { Question } from './questions.ts';
 import type { User } from './session.ts';
+import { speak } from './voice.ts';
 
 interface Props {
   view: LiveView;
   retry: () => void;
   user: User | null;
   questions: Question[];
-  /** `again` is the id of the question this one replaces. */
-  ask: (text: string, again?: number) => Promise<void>;
+  /** Resolves to the answer. `again` is the id of the question this one replaces. */
+  ask: (text: string, again?: number) => Promise<string>;
 }
 
 export function AskScreen({ view, retry, user, questions, ask }: Props) {
@@ -68,6 +69,7 @@ export function AskScreen({ view, retry, user, questions, ask }: Props) {
             busyAction="Ask"
             empty="Write a question first."
             submit={async (text) => void ask(text)}
+            onVoice={async (text) => speak(await ask(text))}
           />
         ) : (
           <a className="btn btn--primary" href="#account">

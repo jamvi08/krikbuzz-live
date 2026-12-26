@@ -12,6 +12,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 
+	"github.com/jamvi08/krikbuzz-live/backend/internal/alerts"
 	"github.com/jamvi08/krikbuzz-live/backend/internal/ask"
 	"github.com/jamvi08/krikbuzz-live/backend/internal/auth"
 	"github.com/jamvi08/krikbuzz-live/backend/internal/cricket"
@@ -36,6 +37,8 @@ type API struct {
 	Desk    *ask.Desk
 	// Runners are the simulators, by match id.
 	Runners map[string]*live.Runner
+	// Alerts are the senders of wicket alerts, by match id. Empty without a key for them.
+	Alerts map[string]*alerts.Alerts
 
 	results results
 }
@@ -55,6 +58,8 @@ func (a *API) Handler() http.Handler {
 		r.Get("/matches/{id}/leaderboard", a.leaderboard)
 		r.Get("/matches/{id}/chat", a.chat)
 		r.Get("/matches/{id}/commentary", a.commentary)
+		r.Get("/matches/{id}/alerts", a.alertKey)
+		r.Delete("/matches/{id}/alerts", a.alertsOff)
 
 		r.Post("/auth/signup", a.signUp)
 		r.Post("/auth/login", a.login)
@@ -66,6 +71,7 @@ func (a *API) Handler() http.Handler {
 			r.Post("/matches/{id}/predictions", a.predict)
 			r.Post("/matches/{id}/chat", a.say)
 			r.Post("/matches/{id}/ask", a.ask)
+			r.Post("/matches/{id}/alerts", a.alertsOn)
 			r.With(adminOnly).Post("/matches/{id}/simulate", a.simulate)
 		})
 	})

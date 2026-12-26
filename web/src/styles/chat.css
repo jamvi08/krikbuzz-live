@@ -13,6 +13,10 @@
 .composer__row { display: flex; gap: var(--space-xs); }
 .composer .input { flex: 1; min-width: 0; }
 .composer .btn { min-height: 44px; }
+.mic { display: grid; flex: none; place-items: center; width: 44px; height: 44px; padding: 0; border: var(--rule-hair) solid var(--color-muted); border-radius: var(--radius); background: transparent; color: var(--color-ink); cursor: pointer; transition: background-color var(--dur-short) var(--ease-out), transform var(--dur-micro) var(--ease-out); }
+.mic:hover { background: var(--color-paper-2); }
+.mic:active { transform: translateY(1px); }
+.mic[aria-pressed="true"] { border-color: transparent; background: var(--color-accent); color: var(--color-accent-ink); }
 .composer .form__error:not(:empty) { margin: var(--space-xs) 0 0; }
 .unread { position: sticky; bottom: calc(var(--tabs-h) + 7rem + env(safe-area-inset-bottom)); align-self: center; background: var(--color-paper); }
 

@@ -15,6 +15,7 @@ import (
 	"golang.org/x/crypto/bcrypt"
 
 	"github.com/jamvi08/krikbuzz-live/backend/internal/ai"
+	"github.com/jamvi08/krikbuzz-live/backend/internal/alerts"
 	"github.com/jamvi08/krikbuzz-live/backend/internal/api"
 	"github.com/jamvi08/krikbuzz-live/backend/internal/ask"
 	"github.com/jamvi08/krikbuzz-live/backend/internal/auth"
@@ -37,6 +38,9 @@ type Config struct {
 	// The keys for the AI. Without any there is still commentary, but no line of it is
 	// live, chat is checked by the word list only, and only common questions are answered.
 	GroqKey, GeminiKey string
+	// The private key for wicket alerts, and how the browser makers can reach us about them.
+	// Without a key there are no alerts.
+	AlertKey, AlertContact string
 
 	// The rest have sensible defaults and are only changed by tests.
 	rng         cricket.Rng
@@ -46,6 +50,7 @@ type Config struct {
 	bcryptCost  int
 	aiURL       string // for every provider
 	chatWindow  time.Duration
+	anyService  bool // alerts may go to a stand-in for Google and the others
 }
 
 type App struct {
@@ -178,15 +183,29 @@ func (a *App) start(ctx context.Context, cfg Config) error {
 	if err := teller.Prepare(); err != nil {
 		return err
 	}
+	bowled := func(*cricket.Ball, *cricket.State) { teller.Bowled() }
+	senders := map[string]*alerts.Alerts{}
+	if cfg.AlertKey != "" {
+		sender, err := alerts.New(feed.Match, a.store, cfg.AlertKey, cfg.AlertContact)
+		if err != nil {
+			return err
+		}
+		sender.AnyService = cfg.anyService
+		senders[demo.ID] = sender
+		bowled = func(b *cricket.Ball, after *cricket.State) {
+			teller.Bowled()
+			sender.Bowled(b, after)
+		}
+	}
 	runner := live.NewRunner(live.Runner{
-		ID: rand.Text(), Feed: feed, Umpire: a.store, Publisher: messenger, Bowled: teller.Bowled,
+		ID: rand.Text(), Feed: feed, Umpire: a.store, Publisher: messenger, Bowled: bowled,
 		Rng: cfg.rng, Interval: cfg.BallInterval, FollowEvery: cfg.followEvery,
 	})
 	web := &api.API{
 		Feeds: a.feeds, Order: order, Hub: a.hub, Auth: accounts, Store: a.store, Messenger: messenger,
 		ChatRate: &limit.Rate{Redis: a.redis, Max: 5, Window: cfg.chatWindow},
 		AskRate:  &limit.Rate{Redis: a.redis, Max: 10, Window: time.Minute}, Desk: desk,
-		Runners: map[string]*live.Runner{demo.ID: runner},
+		Runners: map[string]*live.Runner{demo.ID: runner}, Alerts: senders,
 	}
 	if cfg.GroqKey != "" {
 		web.Moderator = moderation.New(&ai.Client{
@@ -211,6 +230,9 @@ func (a *App) start(ctx context.Context, cfg Config) error {
 		a.background.Go(func() { feed.Writing.Follow(work, live.StoriesOf(a.store, feed.Match.ID)) })
 	}
 	a.background.Go(func() { teller.Run(work) })
+	for _, sender := range senders {
+		a.background.Go(func() { sender.Run(work) })
+	}
 	a.background.Go(func() { messenger.Watch(work, a.hub) })
 	if web.Moderator != nil {
 		a.background.Go(func() { web.Moderator.Run(work) })

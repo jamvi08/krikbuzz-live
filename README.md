@@ -2,7 +2,7 @@
 
 A live cricket match centre for phones. A fictional T20 match plays forever, one ball every 2.5 seconds, and every fan sees each ball as it is bowled. A phone that loses signal gets the balls it missed, in order, when it comes back.
 
-Built so far: the match engine, the live feed, accounts with roles, predictions with a live leaderboard, a moderated fan chat, AI commentary for every ball, AI innings summaries, and "Ask the match".
+Built so far: the match engine, the live feed, accounts with roles, predictions with a live leaderboard, a moderated fan chat, AI commentary for every ball, AI innings summaries, "Ask the match" by typing or by voice, wicket alerts, and a scorecard that opens without a network.
 
 ## Run it on a Mac
 
@@ -16,6 +16,8 @@ npm run dev     # starts Redis, the Go server (port 8080) and the web page
 ```
 
 Open the address Vite prints, usually http://localhost:5173. To try it on a phone, run `npm run dev:phone` instead and open the "Network" address it prints, with the phone on the same Wi-Fi.
+
+`npm run dev` is for working on the code. To use the app the way fans get it, with the offline scorecard, run `npm start` instead and open http://localhost:4173.
 
 The first run writes a private `.env` file with random secrets and the admin login (`ADMIN_EMAIL` and `ADMIN_PASSWORD`). Everyone who signs up in the app is a fan.
 
@@ -57,6 +59,17 @@ The AI never writes a number or a name. It writes blanks, and code fills them in
 - **Innings summaries.** When an innings ends, the AI writes two sentences and three highlights, again with blanks. If it breaks a rule twice, code writes a plain summary from the same facts, and the page does not say that an AI wrote it.
 - **Ask the match.** The AI only works out what is being asked, and picks it from a fixed list such as `top_scorer` or `wicket`. Code looks up the answer and writes the sentence. A question that nothing on the list fits is refused, so no trick in a question can put a number into an answer. The most common questions need no AI at all. A fan can ask 10 questions a minute.
 
+## Offline, alerts and voice
+
+- **Offline scorecard.** `web/sw.js` is a service worker: a small program the browser keeps even when no page is open. On the first visit it stores the app itself. The page saves the last scorecard, balls and commentary every 10 seconds and whenever it leaves the screen. Without a network the app opens as usual, and a label says from when the score is. A new version of the app is used at once, and the old one is thrown away.
+- **Wicket alerts.** A signed-in fan turns them on on the Live screen. The browser gives us an address at its maker (Google, Apple, Mozilla or Microsoft), and the server that bowls sends every wicket there. Messages are locked with a key only that phone has (RFC 8291) and signed with ours, so nobody else can send alerts to our fans.
+  - A new alert takes the place of the last one, and alerts pause an hour after the fan last opened the app. The demo match never ends, so anything else would be a nuisance.
+  - Phones tell us where to send alerts, so the server only accepts addresses of the four makers. Otherwise anyone could make it call any address.
+  - Alerts are sent beside the match: a slow phone or a slow Google never delays a ball.
+  - On an iPhone the page has to be on the Home Screen first. That is Apple's rule, and the page says so.
+- **Voice Ask.** The browser turns speech into text and reads the answer out. Our server only sees the text, so the same rules against made-up numbers apply. In browsers that cannot listen, such as Firefox, there is no microphone button. Chrome and Safari may send the sound to Google or Apple to understand it.
+- Browsers allow all three only over HTTPS, and on `localhost`.
+
 ## Where things are
 
 | Folder | What is in it |
@@ -69,10 +82,12 @@ The AI never writes a number or a name. It writes blanks, and code fills them in
 | `backend/internal/story` | Commentary and innings summaries, with the rules that keep them true |
 | `backend/internal/ask` | Reads a question and looks up the answer |
 | `backend/cmd/lines` | Asks an AI for more lines for the collection (`npm run write:lines`) |
+| `backend/internal/alerts` | Sends wicket alerts to phones |
 | `backend/internal/store` | Everything that talks to Postgres |
 | `backend/internal/live` | The live feed: bowling, WebSockets, catching up after a drop |
 | `backend/internal/api` | Which URL does what |
 | `web/src` | The React page |
+| `web/sw.js` | The service worker: opens the app offline and shows alerts |
 
 ## Settings
 
@@ -84,6 +99,8 @@ Environment variables for the Go server.
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | None: no admin account |
 | `GROQ_API_KEY` | None: chat is checked by the word list only |
 | `GEMINI_API_KEY` | None: no live commentary lines |
+| `VAPID_PRIVATE_KEY` | None: no wicket alerts. `npm run dev` makes one. If it changes, phones get a new one the next time a signed-in fan opens the app |
+| `VAPID_CONTACT` | `alerts@example.com`. Use a real email or an https link once the app is online, so that the browser makers can reach you |
 | `ADDR` | `localhost:8080` |
 | `DATABASE_URL` | `postgres://localhost:5432/krikbuzz` |
 | `REDIS_URL` | `redis://localhost:6379/0` |

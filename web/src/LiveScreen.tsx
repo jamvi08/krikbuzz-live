@@ -1,24 +1,37 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import type { LiveView } from './live.ts';
+import type { SavedMatch } from './saved.ts';
 import { ballSymbol, currentInnings, describeBall, oversText, plural, runRate, symbolName, teamById } from './scoring.ts';
 import { Batters, Bowlers, Scorecard } from './Scorecard.tsx';
 import type { Ball, Innings, InningsSummary, MatchInfo, MatchState } from './types.ts';
 
-export function LiveScreen({ view, retry }: { view: LiveView; retry: () => void }) {
-  const { match, state, balls, lines, summary, lastResult } = view;
+interface Props {
+  view: LiveView;
+  retry: () => void;
+  /** What to show instead when the live match cannot be reached. */
+  saved?: SavedMatch | null;
+  offline?: boolean;
+  /** The switch for wicket alerts. */
+  alerts?: ReactNode;
+}
+
+export function LiveScreen({ view, retry, saved = null, offline = false, alerts }: Props) {
+  const { match, state, balls, lines, summary, lastResult } = view.state || !saved ? view : saved;
   if (match && state) {
+    const old = !view.state || (view.status !== 'live' && (offline || view.failures >= 3));
     const inn = currentInnings(state);
     return (
       <div className="live">
         <div>
-          <Score match={match} state={state} lastResult={lastResult} />
+          <Score match={match} state={state} lastResult={lastResult} from={old ? balls[0]?.ts : undefined} />
           <ThisOver inn={inn} />
           <AtTheCrease inn={inn} />
+          {!old && alerts}
           {summary && <Summary summary={summary} loop={state.loop} />}
           <Scorecard match={match} state={state} />
         </div>
         <Feed match={match} inn={inn} balls={balls} lines={lines} />
-        <Announcer ball={balls[0]} />
+        {view.state && <Announcer ball={balls[0]} />}
       </div>
     );
   }
@@ -49,7 +62,23 @@ export function Waiting({ failures, retry, what = 'the match' }: { failures: num
   );
 }
 
-function Score({ match, state, lastResult }: { match: MatchInfo; state: MatchState; lastResult: LiveView['lastResult'] }) {
+/** "2:32 pm", with the date if that was not today. */
+function when(ts: string): string {
+  const at = new Date(ts);
+  const time = { hour: 'numeric', minute: '2-digit' } as const;
+  const today = at.toDateString() === new Date().toDateString();
+  return at.toLocaleString([], today ? time : { day: 'numeric', month: 'short', ...time });
+}
+
+interface ScoreProps {
+  match: MatchInfo;
+  state: MatchState;
+  lastResult: LiveView['lastResult'];
+  /** Set when this is not live: the time of the last ball we know of. */
+  from?: string;
+}
+
+function Score({ match, state, lastResult, from }: ScoreProps) {
   const inn = currentInnings(state);
   const batting = teamById(match, inn.batting);
   const left = match.overs * 6 - inn.balls;
@@ -80,6 +109,9 @@ function Score({ match, state, lastResult }: { match: MatchInfo; state: MatchSta
 
   return (
     <section className="score" aria-labelledby="match-name">
+      <p className="score__old" role="status">
+        {from && `No connection. Score from ${when(from)}.`}
+      </p>
       <h1 id="match-name">{match.title}</h1>
       <p className="score__venue">
         {match.venue}, {inn.number === 1 ? 'first' : 'second'} innings

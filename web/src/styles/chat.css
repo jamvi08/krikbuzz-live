@@ -1,6 +1,6 @@
-/* Fan chat: the page itself scrolls, and the message box stays in reach of the thumb. */
-.chat { display: flex; flex-direction: column; min-height: calc(100dvh - var(--bar-h) - var(--space-md) - var(--tabs-h) - var(--rule-bar) - env(safe-area-inset-top) - env(safe-area-inset-bottom)); margin-bottom: calc(var(--rule-bar) - var(--space-xl)); }
-.chat > [role="log"] { margin-top: var(--space-sm); }
+/* Fan chat and Ask: the page itself scrolls, and the box to write in stays in reach of the thumb. */
+.talk { display: flex; flex-direction: column; min-height: calc(100dvh - var(--bar-h) - var(--space-md) - var(--tabs-h) - var(--rule-bar) - env(safe-area-inset-top) - env(safe-area-inset-bottom)); margin-bottom: calc(var(--rule-bar) - var(--space-xl)); }
+.talk > [role="log"] { margin-top: var(--space-sm); }
 .msg { padding-block: var(--space-sm); overflow-wrap: anywhere; }
 .msg + .msg { border-top: var(--rule-hair) solid var(--color-rule); }
 .msg--you { margin-inline: calc(var(--space-md) * -1); padding-inline: var(--space-md); background: var(--color-paper-2); }
@@ -16,11 +16,23 @@
 .composer .form__error:not(:empty) { margin: var(--space-xs) 0 0; }
 .unread { position: sticky; bottom: calc(var(--tabs-h) + 7rem + env(safe-area-inset-bottom)); align-self: center; background: var(--color-paper); }
 
-/* The message box is where the strip would be, so on this screen it hangs from the bar. */
-.app[data-screen="chat"] .notice-strip { position: absolute; top: calc(100% + var(--rule-bar)); bottom: auto; }
+.examples { display: flex; flex-wrap: wrap; gap: var(--space-xs); margin: var(--space-md) 0 0; padding: 0; list-style: none; }
+.pill { min-height: 44px; padding: var(--space-2xs) var(--space-md); border: var(--rule-hair) solid var(--color-muted); border-radius: var(--radius); background: transparent; color: var(--color-ink); font-size: var(--text-sm); font-weight: 500; text-align: left; white-space: nowrap; cursor: pointer; transition: background-color var(--dur-short) var(--ease-out), transform var(--dur-micro) var(--ease-out); }
+.pill:hover { background: var(--color-paper-2); }
+.pill:active { transform: translateY(1px); }
+.qa { padding-block: var(--space-md); overflow-wrap: anywhere; }
+.qa + .qa { border-top: var(--rule-hair) solid var(--color-rule); }
+.qa__q { font-weight: 500; }
+.qa__a { margin-top: var(--space-2xs); }
+.qa--quiet .qa__a { color: var(--color-muted); }
+.qa .pill { margin-top: var(--space-sm); }
+
+/* The box is where the strip would be, so on these screens it hangs from the bar, and the page makes room. */
+.app:is([data-screen="chat"], [data-screen="ask"]) .notice-strip { position: absolute; top: calc(100% + var(--rule-bar)); bottom: auto; }
+.app:is([data-screen="chat"], [data-screen="ask"]):has(.notice-strip:not(:empty)) main { padding-top: calc(48px + var(--space-md)); }
 
 @media (min-width: 60rem) {
-  .chat { min-height: calc(100dvh - var(--bar-h) - var(--space-md) - var(--rule-bar)); max-width: 44rem; }
+  .talk { min-height: calc(100dvh - var(--bar-h) - var(--space-md) - var(--rule-bar)); max-width: 44rem; }
   .composer { bottom: 0; }
   .unread { bottom: 7rem; }
 }

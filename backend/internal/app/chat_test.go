@@ -20,12 +20,14 @@ import (
 
 const chatPath = "/api/matches/demo/chat"
 
-// fakeAI stands in for Groq. It finds a message abusive if it contains "villain".
+// fakeAI stands in for Groq and Gemini. It finds a message abusive if it contains "villain",
+// and answers other questions with what write says.
 type fakeAI struct {
 	*httptest.Server
 	mu     sync.Mutex
 	bodies []string
 	reply  func(w http.ResponseWriter) (handled bool) // to misbehave
+	write  func(asked map[string]json.RawMessage) any // for lines, summaries and questions
 }
 
 func startAI(t *testing.T) *fakeAI {
@@ -35,7 +37,7 @@ func startAI(t *testing.T) *fakeAI {
 		body, _ := io.ReadAll(r.Body)
 		f.mu.Lock()
 		f.bodies = append(f.bodies, string(body))
-		misbehave := f.reply
+		misbehave, write := f.reply, f.write
 		f.mu.Unlock()
 		if misbehave != nil && misbehave(w) {
 			return
@@ -55,7 +57,12 @@ func startAI(t *testing.T) *fakeAI {
 				abusive = append(abusive, m.ID)
 			}
 		}
-		answer, _ := json.Marshal(map[string]any{"abusive": abusive})
+		var answer []byte
+		if asked := map[string]json.RawMessage(nil); json.Unmarshal([]byte(req.Messages[1].Content), &asked) == nil && write != nil {
+			answer, _ = json.Marshal(write(asked))
+		} else {
+			answer, _ = json.Marshal(fields{"abusive": abusive})
+		}
 		json.NewEncoder(w).Encode(map[string]any{"choices": []any{map[string]any{"message": map[string]any{"content": string(answer)}}}})
 	}))
 	t.Cleanup(f.Close)

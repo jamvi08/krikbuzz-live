@@ -19,9 +19,9 @@ import (
 
 // Models are the ones that did well on testdata/messages.json, best first.
 var Models = []ai.Model{
-	{ID: "openai/gpt-oss-safeguard-20b", Effort: "low"}, // made for this, but allows few questions a minute
-	{ID: "qwen/qwen3.8-27b", Effort: "none", Strict: true},
-	{ID: "openai/gpt-oss-20b", Effort: "low", Strict: true},
+	{Provider: ai.Groq, ID: "openai/gpt-oss-safeguard-20b", Effort: "low"}, // made for this, but allows few questions a minute
+	{Provider: ai.Groq, ID: "qwen/qwen3.8-27b", Effort: "none", Strict: true},
+	{Provider: ai.Groq, ID: "openai/gpt-oss-20b", Effort: "low", Strict: true},
 }
 
 const (

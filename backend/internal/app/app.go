@@ -16,12 +16,14 @@ import (
 
 	"github.com/jamvi08/krikbuzz-live/backend/internal/ai"
 	"github.com/jamvi08/krikbuzz-live/backend/internal/api"
+	"github.com/jamvi08/krikbuzz-live/backend/internal/ask"
 	"github.com/jamvi08/krikbuzz-live/backend/internal/auth"
 	"github.com/jamvi08/krikbuzz-live/backend/internal/cricket"
 	"github.com/jamvi08/krikbuzz-live/backend/internal/limit"
 	"github.com/jamvi08/krikbuzz-live/backend/internal/live"
 	"github.com/jamvi08/krikbuzz-live/backend/internal/moderation"
 	"github.com/jamvi08/krikbuzz-live/backend/internal/store"
+	"github.com/jamvi08/krikbuzz-live/backend/internal/story"
 )
 
 type Config struct {
@@ -32,8 +34,9 @@ type Config struct {
 	JWTSecret    string // signs login tokens; every server needs the same one
 	// The one admin account. Leave both empty to have none.
 	AdminEmail, AdminPassword string
-	// GroqKey is for the AI. Without one, the chat is checked by the word list only.
-	GroqKey string
+	// The keys for the AI. Without any there is still commentary, but no line of it is
+	// live, chat is checked by the word list only, and only common questions are answered.
+	GroqKey, GeminiKey string
 
 	// The rest have sensible defaults and are only changed by tests.
 	rng         cricket.Rng
@@ -41,7 +44,7 @@ type Config struct {
 	followEvery time.Duration
 	history     func(live.History) live.History
 	bcryptCost  int
-	aiURL       string
+	aiURL       string // for every provider
 	chatWindow  time.Duration
 }
 
@@ -70,9 +73,6 @@ func Start(ctx context.Context, cfg Config) (*App, error) {
 	}
 	if cfg.bcryptCost == 0 {
 		cfg.bcryptCost = bcrypt.DefaultCost
-	}
-	if cfg.aiURL == "" {
-		cfg.aiURL = ai.GroqURL
 	}
 	if cfg.chatWindow == 0 {
 		cfg.chatWindow = 10 * time.Second
@@ -154,18 +154,43 @@ func (a *App) start(ctx context.Context, cfg Config) error {
 	}
 
 	messenger := &live.Redis{Client: a.redis}
+	providers := ai.Providers(cfg.GroqKey, cfg.GeminiKey)
+	if cfg.aiURL != "" {
+		for name, p := range providers {
+			providers[name] = ai.Provider{URL: cfg.aiURL, Key: p.Key}
+		}
+	}
+	feed := a.feeds[demo.ID]
+	teller := &story.Teller{
+		Match: feed.Match, Archive: a.store, State: feed.State,
+		Watched: func(ctx context.Context) bool { return messenger.Watched(ctx, a.hub) },
+		Told: func(ctx context.Context) {
+			feed.Writing.Nudge()
+			messenger.StorySaved(ctx, demo.ID) // if this fails, the others look every second
+		},
+	}
+	desk := &ask.Desk{Cache: a.redis}
+	if len(providers) > 0 {
+		teller.Lines = &ai.Client{Providers: providers, PerTry: story.LinePerTry, Models: story.LineModels}
+		teller.Summaries = &ai.Client{Providers: providers, PerTry: story.SummaryPerTry, Models: story.SummaryModels}
+		desk.AI = &ai.Client{Providers: providers, PerTry: ask.PerTry, Models: ask.Models}
+	}
+	if err := teller.Prepare(); err != nil {
+		return err
+	}
 	runner := live.NewRunner(live.Runner{
-		ID: rand.Text(), Feed: a.feeds[demo.ID], Umpire: a.store, Publisher: messenger,
+		ID: rand.Text(), Feed: feed, Umpire: a.store, Publisher: messenger, Bowled: teller.Bowled,
 		Rng: cfg.rng, Interval: cfg.BallInterval, FollowEvery: cfg.followEvery,
 	})
 	web := &api.API{
 		Feeds: a.feeds, Order: order, Hub: a.hub, Auth: accounts, Store: a.store, Messenger: messenger,
 		ChatRate: &limit.Rate{Redis: a.redis, Max: 5, Window: cfg.chatWindow},
-		Runners:  map[string]*live.Runner{demo.ID: runner},
+		AskRate:  &limit.Rate{Redis: a.redis, Max: 10, Window: time.Minute}, Desk: desk,
+		Runners: map[string]*live.Runner{demo.ID: runner},
 	}
 	if cfg.GroqKey != "" {
 		web.Moderator = moderation.New(&ai.Client{
-			URL: cfg.aiURL, Key: cfg.GroqKey, PerTry: moderation.PerTry, Models: moderation.Models,
+			Providers: providers, PerTry: moderation.PerTry, Models: moderation.Models,
 		}, a.redis)
 	}
 
@@ -182,8 +207,11 @@ func (a *App) start(ctx context.Context, cfg Config) error {
 	a.background.Go(func() { runner.Run(work) })
 	for _, feed := range a.feeds {
 		a.background.Go(func() { feed.Board.Follow(work, feed, a.store) })
-		a.background.Go(func() { feed.Chat.Follow(work, feed.Match.ID, a.store) })
+		a.background.Go(func() { feed.Chat.Follow(work, live.ChatOf(a.store, feed.Match.ID)) })
+		a.background.Go(func() { feed.Writing.Follow(work, live.StoriesOf(a.store, feed.Match.ID)) })
 	}
+	a.background.Go(func() { teller.Run(work) })
+	a.background.Go(func() { messenger.Watch(work, a.hub) })
 	if web.Moderator != nil {
 		a.background.Go(func() { web.Moderator.Run(work) })
 	}

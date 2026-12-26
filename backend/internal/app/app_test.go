@@ -25,6 +25,7 @@ import (
 	"github.com/jamvi08/krikbuzz-live/backend/internal/cricket"
 	"github.com/jamvi08/krikbuzz-live/backend/internal/live"
 	"github.com/jamvi08/krikbuzz-live/backend/internal/store"
+	"github.com/jamvi08/krikbuzz-live/backend/internal/story"
 )
 
 // These tests run the whole server against a real Postgres and a real Redis.
@@ -170,7 +171,16 @@ type fan struct {
 	boards  [][]store.Standing
 	chat    []store.ChatMessage
 	history []store.ChatMessage // nil until it has come
-	closed  websocket.StatusCode
+	told    *struct {           // what had been written before this fan came
+		Lines     []story.Line
+		Summaries []story.Summary
+	}
+	lines     []story.Line // and what came live
+	summaries []story.Summary
+	waits     []time.Duration // from a ball to its line, for lines from the collection
+	early     []int           // balls whose line came before they did
+	came      time.Time       // when the last ball did
+	closed    websocket.StatusCode
 }
 
 func join(t *testing.T, a *running, query string) *fan {
@@ -200,11 +210,24 @@ func join(t *testing.T, a *running, query string) *fan {
 				f.chat = append(f.chat, decode[store.ChatMessage](data))
 			case "chat-history":
 				f.history = decode[struct{ Messages []store.ChatMessage }](data).Messages
+			case "commentary-history":
+				json.Unmarshal(data, &f.told)
+			case "commentary":
+				line := decode[story.Line](data)
+				f.lines = append(f.lines, line)
+				if len(f.seqs) > 0 && f.seqs[len(f.seqs)-1] == line.Seq && !line.Live {
+					f.waits = append(f.waits, time.Since(f.came))
+				}
+				if len(f.seqs) > 0 && f.seqs[len(f.seqs)-1] < b.Seq {
+					f.early = append(f.early, b.Seq)
+				}
+			case "summary":
+				f.summaries = append(f.summaries, decode[story.Summary](data))
 			}
 			f.kinds = append(f.kinds, b.Type)
 			if b.Type == "ball" {
 				bowled, _ := time.Parse(time.RFC3339, b.TS)
-				f.seqs = append(f.seqs, b.Seq)
+				f.seqs, f.came = append(f.seqs, b.Seq), time.Now()
 				f.delays = append(f.delays, time.Since(bowled))
 			}
 			f.mu.Unlock()
@@ -360,7 +383,9 @@ func TestNewFanGetsTheScoreboardFirst(t *testing.T) {
 		f.has(t, 3)
 		inOrder(t, "new fan", f.got(), f.got()[0]-1)
 		f.mu.Lock()
-		if !slices.Equal(f.kinds[:5], []string{"snapshot", "ready", "leaderboard", "chat-history", "ball"}) {
+		// Balls and lines can come between any of these, because balls always go first.
+		once := slices.DeleteFunc(slices.Clone(f.kinds), func(kind string) bool { return kind == "ball" || kind == "commentary" })
+		if f.kinds[0] != "snapshot" || !slices.Equal(once, []string{"snapshot", "ready", "leaderboard", "commentary-history", "chat-history"}) {
 			t.Errorf("new fan with %q was sent %v", query, f.kinds)
 		}
 		f.mu.Unlock()

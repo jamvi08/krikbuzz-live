@@ -1,5 +1,5 @@
 import { applyBall } from './scoring.ts';
-import type { Ball, ChatMessage, MatchInfo, MatchState, ServerMessage, Standing } from './types.ts';
+import type { Ball, ChatMessage, CommentaryLine, InningsSummary, MatchInfo, MatchState, ServerMessage, Standing } from './types.ts';
 
 export interface LiveView {
   status: 'connecting' | 'live' | 'reconnecting';
@@ -7,6 +7,10 @@ export interface LiveView {
   state: MatchState | null;
   /** Newest first. */
   balls: Ball[];
+  /** The commentary, by the seq of its ball. A line arrives after its ball, and may be missing. */
+  lines: ReadonlyMap<number, string>;
+  /** Of the last innings that ended. */
+  summary: InningsSummary | null;
   /** Set after a reconnect that had to replay balls. */
   caughtUp: { count: number; at: number } | null;
   /** How the last finished match went. The next one starts within seconds. */
@@ -28,6 +32,7 @@ export interface LiveOptions {
 }
 
 const KEEP_BALLS = 150;
+const KEEP_LINES = 250;
 const KEEP_CHAT = 200;
 const MAX_BACKOFF_MS = 8000;
 
@@ -41,6 +46,8 @@ export class LiveMatch {
     match: null,
     state: null,
     balls: [],
+    lines: new Map(),
+    summary: null,
     caughtUp: null,
     lastResult: null,
     leaderboard: null,
@@ -138,6 +145,15 @@ export class LiveMatch {
       case 'leaderboard':
         this.update({ leaderboard: message.leaderboard });
         break;
+      case 'commentary-history':
+        this.receiveStories(message.lines, message.summaries);
+        break;
+      case 'commentary':
+        this.receiveStories([message], []);
+        break;
+      case 'summary':
+        this.receiveStories([], [message]);
+        break;
       case 'chat-history':
         this.receiveHistory(message.messages);
         break;
@@ -148,6 +164,14 @@ export class LiveMatch {
         this.receiveBall(message);
         break;
     }
+  }
+
+  private receiveStories(lines: CommentaryLine[], summaries: InningsSummary[]) {
+    const all = [...this.view.lines, ...lines.map((line) => [line.seq, line.text] as const)];
+    this.update({
+      lines: new Map(all.slice(-KEEP_LINES)),
+      summary: summaries.reduce((last, next) => (last && last.seq > next.seq ? last : next), this.view.summary),
+    });
   }
 
   /** After a reconnect, keeps the older messages we have if the new ones join up with them. */

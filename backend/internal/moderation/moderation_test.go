@@ -55,7 +55,7 @@ func TestPolicyWithRealAI(t *testing.T) {
 	for _, model := range Models {
 		t.Run(model.ID, func(t *testing.T) {
 			t.Parallel()
-			client := &ai.Client{URL: ai.GroqURL, Key: key, PerTry: 10 * time.Second, Models: []ai.Model{model}}
+			client := &ai.Client{Providers: ai.Providers(key, ""), PerTry: 10 * time.Second, Models: []ai.Model{model}}
 			var list []numbered
 			for i := range max(len(s.Fine), len(s.Abusive)) { // alternating, so that no order gives it away
 				for _, group := range [][]string{s.Fine, s.Abusive} {

@@ -136,7 +136,7 @@ func (t *Team) player(name string) Player {
 func Simulate(m *Match, current *State, rng Rng, now time.Time) (Ball, *State, error) {
 	before := readyForNextBall(m, current)
 	inn := before.Current()
-	fielding := m.team(inn.Bowling)
+	fielding := m.Team(inn.Bowling)
 
 	over := inn.Balls/6 + 1
 	bowlerName := string(inn.Over.Bowler)
@@ -144,7 +144,7 @@ func Simulate(m *Match, current *State, rng Rng, now time.Time) (Ball, *State, e
 		bowlerName = chooseBowler(m, inn, fielding, rng)
 	}
 	bowler := fielding.player(bowlerName)
-	batter := m.team(inn.Batting).player(string(inn.Striker))
+	batter := m.Team(inn.Batting).player(string(inn.Striker))
 
 	attack := aggression(m, inn)
 	skill := 1.05

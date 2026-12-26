@@ -41,12 +41,16 @@ func run() error {
 		AdminEmail:    os.Getenv("ADMIN_EMAIL"),
 		AdminPassword: os.Getenv("ADMIN_PASSWORD"),
 		GroqKey:       os.Getenv("GROQ_API_KEY"),
+		GeminiKey:     os.Getenv("GEMINI_API_KEY"),
 	})
 	if err != nil {
 		return err
 	}
 	if os.Getenv("GROQ_API_KEY") == "" {
 		slog.Warn("GROQ_API_KEY is not set: chat is checked by a word list only")
+	}
+	if os.Getenv("GEMINI_API_KEY") == "" {
+		slog.Warn("GEMINI_API_KEY is not set: no commentary is written live, it all comes from the collection")
 	}
 	slog.Info("Krikbuzz Live is up", "address", "http://"+server.Addr)
 	<-ctx.Done()

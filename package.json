@@ -19,7 +19,9 @@
     "test:web": "vitest run",
     "typecheck": "tsc --noEmit",
     "check:live": "tsx scripts/check-live.ts",
-    "check:moderation": "set -a && . ./.env && cd backend && CHECK_AI=1 go test -count=1 -v -run TestPolicyWithRealAI ./internal/moderation"
+    "check:moderation": "set -a && . ./.env && cd backend && CHECK_AI=1 go test -count=1 -v -run TestPolicyWithRealAI ./internal/moderation",
+    "check:ai": "set -a && . ./.env && cd backend && CHECK_AI=1 go test -count=1 -v -timeout 15m -run WithRealAI ./internal/story ./internal/ask",
+    "write:lines": "set -a && . ./.env && cd backend && go run ./cmd/lines"
   },
   "dependencies": {
     "@fontsource/albert-sans": "^5.3.1",

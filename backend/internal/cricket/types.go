@@ -54,7 +54,8 @@ type Match struct {
 	Teams [2]Team `json:"teams"`
 }
 
-func (m *Match) team(id string) *Team {
+// Team finds a team by its id.
+func (m *Match) Team(id string) *Team {
 	if m.Teams[0].ID == id {
 		return &m.Teams[0]
 	}

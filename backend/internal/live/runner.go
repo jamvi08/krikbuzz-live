@@ -35,6 +35,7 @@ type Runner struct {
 	Rng         cricket.Rng
 	Interval    time.Duration // between balls
 	FollowEvery time.Duration // how often a follower checks the database
+	Bowled      func()        // called after every ball bowled here; must not wait
 
 	asks chan ask
 }
@@ -150,6 +151,7 @@ func (r *Runner) bowl(ctx context.Context, outbox chan<- cricket.Ball) (cricket.
 	if err := r.Feed.Add(ctx, ball); err != nil {
 		return ball, err
 	}
+	r.Bowled()
 	select {
 	case outbox <- ball:
 	default: // Redis is far behind; other servers will find this ball in the database

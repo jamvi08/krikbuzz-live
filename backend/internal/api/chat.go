@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
-	"time"
 	"unicode"
 	"unicode/utf8"
 
@@ -63,12 +62,7 @@ func (a *API) say(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	user := currentUser(r)
-	wait, err := a.ChatRate.Take(r.Context(), "chat:"+user.ID)
-	if err != nil {
-		slog.Warn("chat messages cannot be counted", "err", err)
-	}
-	if wait > 0 {
-		seconds := int((wait + time.Second - 1) / time.Second)
+	if seconds := tooFast(r.Context(), a.ChatRate, "chat:"+user.ID); seconds > 0 {
 		w.Header().Set("Retry-After", strconv.Itoa(seconds))
 		fail(w, http.StatusTooManyRequests, fmt.Sprintf("You can send %d messages every %d seconds. Try again in %ds.",
 			a.ChatRate.Max, int(a.ChatRate.Window.Seconds()), seconds))

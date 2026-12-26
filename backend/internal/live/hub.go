@@ -82,8 +82,8 @@ func (h *Hub) Serve(w http.ResponseWriter, r *http.Request, feed *Feed, since *i
 // follow is the whole live feed. seq is a bookmark: the last ball this fan was sent.
 // Send everything after the bookmark, wait for more, repeat. Catching up after a
 // drop and watching live are the same loop, so no ball can fall between the two. The
-// leaderboard and the chat have bookmarks too, but balls go first: after anything else
-// is sent, the loop looks for a new ball again.
+// leaderboard, the commentary and the chat have bookmarks too, but balls go first: after
+// anything else is sent, the loop looks for a new ball again.
 // It returns when ctx ends or the fan can no longer be reached.
 func (h *Hub) follow(ctx context.Context, conn *websocket.Conn, feed *Feed, since *int) {
 	seq := 0
@@ -100,7 +100,9 @@ func (h *Hub) follow(ctx context.Context, conn *websocket.Conn, feed *Feed, sinc
 
 	ping := time.NewTicker(pingEvery)
 	defer ping.Stop()
-	ready, shown, heard := false, 0, int64(-1)
+	ready, shown := false, 0
+	stories := bookmark{feed.Writing, -1, storyHistory}
+	chat := bookmark{feed.Chat, -1, chatHistory}
 	for ctx.Err() == nil {
 		balls, more, ok := feed.After(seq)
 		if !ok {
@@ -135,27 +137,24 @@ func (h *Hub) follow(ctx context.Context, conn *websocket.Conn, feed *Feed, sinc
 			shown = version
 			continue
 		}
-		messages, newChat := feed.Chat.After(heard)
-		switch {
-		case messages != nil && heard < 0: // just arrived: the end of the conversation in one go
-			if sendJSON(conn, newChatHistory(messages)) != nil {
-				return
-			}
-			heard = 0
-			if len(messages) > 0 {
-				heard = messages[len(messages)-1].id
-			}
+		sent, newStory, err := stories.send(conn)
+		if err != nil {
+			return
+		}
+		if sent {
 			continue
-		case len(messages) > 0:
-			if send(conn, messages[0].json) != nil {
-				return
-			}
-			heard = messages[0].id
+		}
+		sent, newChat, err := chat.send(conn)
+		if err != nil {
+			return
+		}
+		if sent {
 			continue
 		}
 		select {
 		case <-more:
 		case <-newBoard:
+		case <-newStory:
 		case <-newChat:
 		case <-ping.C:
 			go pingFan(conn)

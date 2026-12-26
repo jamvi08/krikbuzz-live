@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"log/slog"
+	"time"
 
 	"github.com/redis/go-redis/v9"
 
@@ -12,7 +13,10 @@ import (
 
 const (
 	ballChannel = "krikbuzz:balls"
-	chatChannel = "krikbuzz:chat" // carries only the id of the match that has a new message
+	// These carry only the id of the match that has something new.
+	chatChannel  = "krikbuzz:chat"
+	storyChannel = "krikbuzz:stories"
+	watchedKey   = "krikbuzz:watched"
 )
 
 // Redis carries news between servers. It is only a messenger: no ball or chat message is
@@ -28,10 +32,37 @@ func (r *Redis) ChatSaved(ctx context.Context, matchID string) error {
 	return r.Client.Publish(ctx, chatChannel, matchID).Err()
 }
 
-// Listen hands every published ball to its feed, and passes on news of the chat, until
+// StorySaved tells every server to look for new commentary.
+func (r *Redis) StorySaved(ctx context.Context, matchID string) error {
+	return r.Client.Publish(ctx, storyChannel, matchID).Err()
+}
+
+const watchedFor = 30 * time.Second
+
+// Watch keeps a note in Redis while this server has fans, until ctx ends.
+func (r *Redis) Watch(ctx context.Context, hub *Hub) {
+	for check := time.NewTicker(watchedFor / 15); ; {
+		if hub.Fans() > 0 {
+			r.Client.Set(ctx, watchedKey, "yes", watchedFor) // at worst, others spare the AI
+		}
+		select {
+		case <-check.C:
+		case <-ctx.Done():
+			check.Stop()
+			return
+		}
+	}
+}
+
+// Watched reports whether any server has had fans in the last half minute.
+func (r *Redis) Watched(ctx context.Context, hub *Hub) bool {
+	return hub.Fans() > 0 || r.Client.Exists(ctx, watchedKey).Val() > 0
+}
+
+// Listen hands every published ball to its feed, and passes on news of the rest, until
 // ctx ends. The library reconnects by itself if Redis goes away and comes back.
 func (r *Redis) Listen(ctx context.Context, feeds map[string]*Feed) {
-	sub := r.Client.Subscribe(ctx, ballChannel, chatChannel)
+	sub := r.Client.Subscribe(ctx, ballChannel, chatChannel, storyChannel)
 	defer sub.Close()
 	messages := sub.Channel()
 	for {
@@ -42,9 +73,11 @@ func (r *Redis) Listen(ctx context.Context, feeds map[string]*Feed) {
 			if !open {
 				return
 			}
-			if message.Channel == chatChannel {
-				if feed := feeds[message.Payload]; feed != nil {
+			if message.Channel != ballChannel {
+				if feed := feeds[message.Payload]; feed != nil && message.Channel == chatChannel {
 					feed.Chat.Nudge()
+				} else if feed != nil {
+					feed.Writing.Nudge()
 				}
 				continue
 			}

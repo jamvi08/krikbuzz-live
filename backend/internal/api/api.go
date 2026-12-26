@@ -12,6 +12,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 
+	"github.com/jamvi08/krikbuzz-live/backend/internal/ask"
 	"github.com/jamvi08/krikbuzz-live/backend/internal/auth"
 	"github.com/jamvi08/krikbuzz-live/backend/internal/cricket"
 	"github.com/jamvi08/krikbuzz-live/backend/internal/limit"
@@ -30,8 +31,13 @@ type API struct {
 	ChatRate  *limit.Rate
 	Moderator *moderation.Moderator
 	Messenger *live.Redis
+	// AskRate is how fast one fan may ask the Desk questions about the match.
+	AskRate *limit.Rate
+	Desk    *ask.Desk
 	// Runners are the simulators, by match id.
 	Runners map[string]*live.Runner
+
+	results results
 }
 
 func (a *API) Handler() http.Handler {
@@ -48,6 +54,7 @@ func (a *API) Handler() http.Handler {
 		r.Get("/matches/{id}/balls", a.balls)
 		r.Get("/matches/{id}/leaderboard", a.leaderboard)
 		r.Get("/matches/{id}/chat", a.chat)
+		r.Get("/matches/{id}/commentary", a.commentary)
 
 		r.Post("/auth/signup", a.signUp)
 		r.Post("/auth/login", a.login)
@@ -58,6 +65,7 @@ func (a *API) Handler() http.Handler {
 			r.Get("/matches/{id}/predictions", a.ownPredictions)
 			r.Post("/matches/{id}/predictions", a.predict)
 			r.Post("/matches/{id}/chat", a.say)
+			r.Post("/matches/{id}/ask", a.ask)
 			r.With(adminOnly).Post("/matches/{id}/simulate", a.simulate)
 		})
 	})

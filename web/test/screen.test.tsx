@@ -6,7 +6,7 @@ import { currentInnings } from '../src/scoring.ts';
 import type { Ball } from '../src/types.ts';
 import { playInGo } from './matches.ts';
 
-const EMPTY: LiveView = { status: 'live', match: null, state: null, balls: [], caughtUp: null, lastResult: null, leaderboard: null, chat: null, failures: 0 };
+const EMPTY: LiveView = { status: 'live', match: null, state: null, balls: [], lines: new Map(), summary: null, caughtUp: null, lastResult: null, leaderboard: null, chat: null, failures: 0 };
 
 /** What the screen says, without the tags. */
 const text = (view: Partial<LiveView>) =>

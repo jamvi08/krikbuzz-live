@@ -54,7 +54,7 @@ func NewLoop(m *Match, loop, seq int) *State {
 func startChase(m *Match, s *State) {
 	first := s.Innings[0]
 	target := first.Runs + 1
-	s.Innings = append(s.Innings, newInnings(2, m.team(first.Bowling), m.team(first.Batting), &target))
+	s.Innings = append(s.Innings, newInnings(2, m.Team(first.Bowling), m.Team(first.Batting), &target))
 }
 
 // readyForNextBall rolls into the chase, or into the next match, when one is due.
@@ -192,7 +192,7 @@ func Apply(m *Match, prev *State, b Ball) (*State, error) {
 		inn.FreeHit = false
 	}
 
-	allOut := inn.Wickets == len(m.team(inn.Batting).Players)-1
+	allOut := inn.Wickets == len(m.Team(inn.Batting).Players)-1
 	chased := inn.Target != nil && inn.Runs >= *inn.Target
 	overDone := b.Legal && inn.Balls%6 == 0
 	inn.Done = allOut || chased || inn.Balls == m.Overs*6
@@ -227,7 +227,7 @@ func (inn *Innings) fall(m *Match, b *Ball, bowler *BowlerLine) error {
 	inn.Partnership = Partnership{}
 
 	var next Maybe
-	if players := m.team(inn.Batting).Players; len(inn.Batters) < len(players) {
+	if players := m.Team(inn.Batting).Players; len(inn.Batters) < len(players) {
 		name := players[len(inn.Batters)].Name
 		inn.Batters = append(inn.Batters, BatterLine{Name: name})
 		next = Maybe(name)
@@ -240,23 +240,27 @@ func (inn *Innings) fall(m *Match, b *Ball, bowler *BowlerLine) error {
 	return nil
 }
 
-func plural(n int, word string) string {
+// Plural is "1 run" but "2 runs".
+func Plural(n int, word string) string { return PluralOf(n, word, word+"s") }
+
+// PluralOf is for words that do more than add an s, such as six and sixes.
+func PluralOf(n int, one, many string) string {
 	if n == 1 {
-		return fmt.Sprintf("%d %s", n, word)
+		return "1 " + one
 	}
-	return fmt.Sprintf("%d %ss", n, word)
+	return fmt.Sprintf("%d %s", n, many)
 }
 
 func resultText(m *Match, chase *Innings) string {
-	batting := m.team(chase.Batting)
+	batting := m.Team(chase.Batting)
 	short := *chase.Target - 1 - chase.Runs
 	switch {
 	case short < 0:
-		return batting.Name + " won by " + plural(len(batting.Players)-1-chase.Wickets, "wicket")
+		return batting.Name + " won by " + Plural(len(batting.Players)-1-chase.Wickets, "wicket")
 	case short == 0:
 		return "Match tied"
 	}
-	return m.team(chase.Bowling).Name + " won by " + plural(short, "run")
+	return m.Team(chase.Bowling).Name + " won by " + Plural(short, "run")
 }
 
 // ballSymbol is the short label in the "this over" strip: 0, 4, W, wd, 2wd, 4nb, 1b.
@@ -281,4 +285,20 @@ func ballSymbol(b *Ball) string {
 		return fmt.Sprintf("%dlb", b.Extras)
 	}
 	return fmt.Sprint(b.RunsBat)
+}
+
+// Replay works out the scoreboard from the balls of one repeat of the match.
+func Replay(m *Match, balls []Ball) (*State, error) {
+	if len(balls) == 0 {
+		return NewLoop(m, 1, 0), nil
+	}
+	state := NewLoop(m, balls[0].Loop, balls[0].Seq-1)
+	for _, b := range balls {
+		next, err := Apply(m, state, b)
+		if err != nil {
+			return nil, err
+		}
+		state = next
+	}
+	return state, nil
 }

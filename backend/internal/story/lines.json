@@ -1,0 +1,824 @@
+{
+	"bowled, back of a length": [
+		"Bowled! The back of a length delivery crashes in, and {batter} must go.",
+		"Back of a length and clean bowled, leaving {batter} completely helpless.",
+		"What a delivery! {batter} is bowled by a back of a length ball.",
+		"{batter} has been bowled off this back of a length delivery.",
+		"Straight through the defence! {batter} is bowled by a back of a length ball.",
+		"A back of a length delivery takes the stumps! {batter} is bowled."
+	],
+	"bowled, full": [
+		"Bowled! A full ball crashes into the stumps and {batter} is out.",
+		"Full delivery, and {batter} is clean bowled!",
+		"What a strike! {batter} is bowled by a full ball.",
+		"{batter} misses the full delivery and ends up bowled.",
+		"Clean bowled! A full ball destroys the stumps of {batter}.",
+		"A perfect full ball, and {batter} is bowled."
+	],
+	"bowled, good length": [
+		"Bowled! A good length ball hits the stumps and {batter} is out.",
+		"Good length delivery, and {batter} is clean bowled!",
+		"What a delivery! {batter} is bowled by a good length ball.",
+		"{batter} is completely beaten and bowled by a good length delivery.",
+		"Clean bowled! A good length ball takes the stumps of {batter}.",
+		"A good length ball shatters the stumps, sending {batter} packing, bowled."
+	],
+	"bye": [
+		"Sneaked past everyone, and they run a bye.",
+		"They snatch a bye as the ball goes through.",
+		"Byes taken! The batters scamper for a quick run.",
+		"No bat involved, but they scramble through for a bye.",
+		"A single added to the total as a bye.",
+		"Passing the bat, and that will be a bye."
+	],
+	"caught, lofted drive, long-off": [
+		"Lofted drive straight to long-off, and {fielder} takes the catch to remove {batter}.",
+		"{batter} goes for a lofted drive but finds {fielder} at long-off, caught!",
+		"Caught! A lofted drive to long-off is safely held by {fielder}, sending {batter} back.",
+		"{fielder} makes no mistake at long-off, taking the catch to dismiss {batter}.",
+		"A lofted drive down to long-off, where {fielder} completes the catch of {batter}.",
+		"Out! {batter} tries a lofted drive to long-off and is caught by {fielder}."
+	],
+	"caught, lofted drive, long-on": [
+		"Lofted drive to long-on, and {fielder} takes a simple catch to dismiss {batter}.",
+		"{batter} hits a lofted drive toward long-on, where {fielder} completes the catch.",
+		"Caught! A lofted drive to long-on is held securely by {fielder}, out goes {batter}.",
+		"{fielder} holds onto the catch at long-on, sending {batter} packing.",
+		"A lofted drive goes straight to long-on, and {fielder} takes the catch of {batter}.",
+		"Out! {batter} tries a lofted drive and is caught by {fielder} at long-on."
+	],
+	"caught, loose drive, backward point": [
+		"A loose drive to backward point, and {fielder} takes the catch to send {batter} back.",
+		"{batter} plays a loose drive straight to backward point, caught easily by {fielder}.",
+		"Caught! {fielder} at backward point holds the catch off a loose drive from {batter}.",
+		"{fielder} accepts the catch at backward point, dismissing {batter} off a loose drive.",
+		"A loose drive floats to backward point, where {fielder} takes the catch of {batter}.",
+		"Out! {batter} is caught by {fielder} at backward point after a loose drive."
+	],
+	"caught, loose drive, cover": [
+		"A loose drive to cover, and {fielder} takes a comfortable catch to dismiss {batter}.",
+		"{batter} plays a loose drive and is caught by {fielder} at cover.",
+		"Caught! A loose drive to cover is safely caught by {fielder}, ending the innings of {batter}.",
+		"A loose drive goes to cover, where {fielder} holds the catch of {batter}.",
+		"Out! {batter} tries a loose drive and is caught by {fielder} at cover.",
+		"Soft catch at cover! {fielder} catches {batter} off a loose drive."
+	],
+	"caught, miscued slog, cow corner": [
+		"{batter} attempts a miscued slog and is caught by {fielder} at cow corner.",
+		"Caught! A miscued slog to cow corner is safely taken by {fielder}, out goes {batter}.",
+		"{fielder} holds on at cow corner, taking the catch as {batter} miscues the slog.",
+		"A miscued slog goes high to cow corner, where {fielder} catches {batter}.",
+		"Out! {batter} is caught by {fielder} at cow corner after a miscued slog.",
+		"In the air to cow corner! {fielder} settles under it and catches {batter}."
+	],
+	"caught, miscued slog, long-on": [
+		"{batter} plays a miscued slog straight to long-on, caught easily by {fielder}.",
+		"Caught! A miscued slog to long-on is grabbed by {fielder}, dismissing {batter}.",
+		"A miscued slog flies to long-on, where {fielder} completes the catch of {batter}.",
+		"Out! {batter} is caught by {fielder} at long-on following a miscued slog.",
+		"High in the air to long-on! {fielder} takes the catch to dismiss {batter}.",
+		"Straight to long-on! {fielder} catches {batter} off the miscued slog."
+	],
+	"caught, mistimed pull, deep mid-wicket": [
+		"{batter} hits a mistimed pull to deep mid-wicket, caught safely by {fielder}.",
+		"Caught! A mistimed pull to deep mid-wicket is taken by {fielder}, out goes {batter}.",
+		"{fielder} holds onto the catch at deep mid-wicket as {batter} mistimes the pull.",
+		"A mistimed pull floats to deep mid-wicket, where {fielder} catches {batter}.",
+		"Out! {batter} is caught at deep mid-wicket by {fielder} off a mistimed pull.",
+		"In the air to deep mid-wicket! {fielder} catches {batter} off the mistimed pull."
+	],
+	"caught, mistimed pull, deep square leg": [
+		"{batter} plays a mistimed pull and is caught by {fielder} at deep square leg.",
+		"Caught! A mistimed pull to deep square leg is held by {fielder}, dismissing {batter}.",
+		"{fielder} makes no mistake at deep square leg, taking the catch of {batter}.",
+		"A mistimed pull goes high to deep square leg, where {fielder} catches {batter}.",
+		"Out! {batter} is caught by {fielder} at deep square leg off a mistimed pull.",
+		"High toward deep square leg! {fielder} settles under it and catches {batter}."
+	],
+	"four byes": [
+		"Past everyone and away to the boundary for four byes.",
+		"Four byes added to the total as it escapes past {batter}.",
+		"It beats the batter, and that flies away for four byes.",
+		"Straight past the batter and out of reach for four byes.",
+		"{batter} can only watch as it goes for four byes."
+	],
+	"four leg-byes": [
+		"Off the body and trickles away for four leg-byes.",
+		"{batter} misses the shot, but they collect four leg-byes.",
+		"Off the pad, and it races away for four leg-byes.",
+		"Glanced off the pads, and that will be four leg-byes.",
+		"It clips the batter and runs off for four leg-byes.",
+		"Swept off the body to collect four leg-byes."
+	],
+	"four, cover drive, cover": [
+		"Beautiful cover drive through cover for a glorious four!",
+		"{batter} leans into a cover drive, sending it to cover for four.",
+		"Driven hard through cover, and that races away for four.",
+		"Pure class from {batter}, driving to cover for four runs.",
+		"Cover drive executed perfectly by {batter} for four.",
+		"Sweeping cover drive to cover, and that is four runs!",
+		"To the boundary it goes, a brilliant cover drive to cover for four."
+	],
+	"four, cover drive, extra cover": [
+		"Superb cover drive out to extra cover, and that is four!",
+		"{batter} strikes a magnificent cover drive to extra cover for four.",
+		"Driven firmly to extra cover, and that races off for four.",
+		"Glorious cover drive from {batter} to extra cover for four.",
+		"Powerfully hit cover drive to extra cover for a boundary of four.",
+		"{bowler} gets punished as {batter} plays a cover drive to extra cover for four."
+	],
+	"four, flick, fine leg": [
+		"Flicked away neatly to fine leg, and that goes for four!",
+		"{batter} uses the wrist to flick it to fine leg for four.",
+		"Fine leg can only watch as the flick yields four runs.",
+		"Flick shot played brilliantly by {batter} for four runs.",
+		"Glanced off the blade, flicked to fine leg for four."
+	],
+	"four, flick, mid-wicket": [
+		"Flicked away with control to mid-wicket for four!",
+		"{batter} flicks it stylishly to mid-wicket for four runs.",
+		"Mid-wicket watches it race away, a flick for four.",
+		"Crisp flick to mid-wicket, and that brings four runs.",
+		"Powerfully flicked to mid-wicket by {batter} for four.",
+		"Flicked hard past mid-wicket and it goes for four.",
+		"Brilliant flick shot to mid-wicket for a four!"
+	],
+	"four, late cut, third man": [
+		"Late cut played delightfully to third man for four!",
+		"Third man has no chance as the late cut brings four.",
+		"Deft late cut by {batter} to third man for four.",
+		"{bowler} is steered away, late cut to third man for four.",
+		"Cleverly played late cut past third man for four.",
+		"Cut away late to third man, and that is four runs.",
+		"Delicate touch! A late cut to third man for four."
+	],
+	"four, pull, mid-wicket": [
+		"Pulled away powerfully to mid-wicket for four!",
+		"{batter} nails the pull shot to mid-wicket for four runs.",
+		"Mid-wicket gets beaten by a strong pull for four.",
+		"Shot! Pulled with authority to mid-wicket for four.",
+		"Hammered away to mid-wicket with a pull for four.",
+		"Pull shot played to perfection, racing to mid-wicket for four."
+	],
+	"four, pull, square leg": [
+		"Pulled hard to square leg for a clear four!",
+		"{batter} pulls it aggressively to square leg for four.",
+		"Square leg cannot stop that pull, it goes for four.",
+		"Mighty pull to square leg, and that is four runs!",
+		"{bowler} gets pulled past square leg for a four.",
+		"Terrific pull shot by {batter} to square leg for four.",
+		"Swung away to square leg with a pull for four."
+	],
+	"four, square cut, backward point": [
+		"Square cut played sharply to backward point for four!",
+		"{batter} flashes a square cut to backward point for four.",
+		"Backward point is beaten, a square cut for four runs.",
+		"Cut away square to backward point for a lovely four!",
+		"{bowler} is cut away past backward point for four.",
+		"Flawless square cut by {batter} to backward point for four.",
+		"Clipped away square to backward point for four runs."
+	],
+	"four, square cut, point": [
+		"Square cut through point, and it races away for four!",
+		"{batter} plays a magnificent square cut to point for four.",
+		"Cut hard to point, and that is four runs!",
+		"{bowler} gets carved away to point for four by {batter}.",
+		"Crisp square cut sent straight to point for four.",
+		"Slashed away with a square cut past point for four.",
+		"Shot! Square cut to point for a splendid four."
+	],
+	"four, straight drive, long-off": [
+		"Straight drive hit down to long-off for four!",
+		"{batter} drives straight to long-off for a glorious four.",
+		"Long-off can only watch the straight drive go for four.",
+		"Punched straight down to long-off for four runs!",
+		"{bowler} gets driven straight to long-off for four.",
+		"Glorious straight drive by {batter} to long-off for four.",
+		"Hammered straight past the stumps to long-off for four."
+	],
+	"four, straight drive, long-on": [
+		"Straight drive down to long-on, and that races away for four.",
+		"{batter} hits a straight drive to long-on for four.",
+		"Driven straight past the bowler down to long-on for four.",
+		"Four runs scored as the straight drive heads to long-on.",
+		"{bowler} watches as the straight drive goes to long-on for four.",
+		"Long-on cannot stop it, and the straight drive goes for four.",
+		"Glorious straight drive to long-on, yielding four runs."
+	],
+	"lbw, back of a length": [
+		"{batter} is trapped lbw off the back of a length ball!",
+		"Huge appeal, and {batter} is given out lbw off a back of a length ball.",
+		"Back of a length delivery hits the batter, and {batter} is out lbw!",
+		"That back of a length ball strikes {batter} right in front for lbw.",
+		"{bowler} gets the decision, and {batter} is out lbw!",
+		"Plumb in front! {batter} is gone lbw to a back of a length ball."
+	],
+	"lbw, full": [
+		"{batter} is struck on the pad by a full ball and given out lbw!",
+		"Full delivery hits {batter} in front, and that is lbw!",
+		"{bowler} appeals loudly, and {batter} is out lbw to a full ball.",
+		"The finger goes up, sending {batter} on the way lbw!",
+		"{batter} cannot get down to the full ball and is out lbw.",
+		"That full delivery traps {batter} right in front for lbw."
+	],
+	"lbw, good length": [
+		"Good length ball strikes {batter} in front, and that is out lbw!",
+		"{batter} is trapped lbw by a good length delivery!",
+		"Loud shout from {bowler}, and {batter} is given out lbw!",
+		"A good length delivery hits {batter} for a clear lbw!",
+		"{batter} fails to play the good length ball and is out lbw.",
+		"That good length ball catches {batter} right in front for lbw."
+	],
+	"leg-bye": [
+		"Off the body, and they scramble a single leg-bye.",
+		"{batter} misses, but they squeeze through for a leg-bye.",
+		"A leg-bye taken as the ball deflects away.",
+		"No bat involved, just a single leg-bye added.",
+		"They trot through to complete a quick leg-bye.",
+		"The ball trickles off the batter for a leg-bye."
+	],
+	"no run, beaten outside off, back of a length": [
+		"{batter} plays outside off on this back of a length ball and is beaten.",
+		"Back of a length ball outside off, completely beating {batter}.",
+		"Beaten outside off! A lovely back of a length delivery by {bowler}.",
+		"Nothing on that, as {batter} is beaten outside off.",
+		"{bowler} lands it back of a length, beating the batter outside off.",
+		"Outside off stump, the back of a length ball beats {batter}.",
+		"No run, as the back of a length delivery beats the batter outside off.",
+		"Back of a length outside off, leaving the batter well beaten."
+	],
+	"no run, beaten outside off, good length": [
+		"Good length ball outside off, and {batter} is completely beaten.",
+		"{batter} plays at a good length ball outside off and is beaten.",
+		"Beaten outside off by a tight good length delivery from {bowler}.",
+		"{bowler} hits a good length outside off, beating the batter.",
+		"Outside off on a good length, and {batter} misses it.",
+		"Good length delivery outside off stump, leaving the batter beaten.",
+		"No contact made outside off on that good length ball.",
+		"{batter} is beaten outside off by this good length delivery.",
+		"Lovely good length ball outside off, beating {batter} completely.",
+		"Dot ball recorded as the batter is beaten outside off."
+	],
+	"no run, defended, back of a length": [
+		"Defended neatly off a back of a length ball by {batter}.",
+		"Back of a length delivery, solid defence from the batter.",
+		"{batter} gets behind the back of a length ball to defend.",
+		"Defensive stroke played against the back of a length ball.",
+		"{bowler} delivers back of a length, safely defended by {batter}.",
+		"No run, as the back of a length ball is defended cleanly.",
+		"Solid in defence against a back of a length delivery.",
+		"{batter} blocks the back of a length ball back to {bowler}."
+	],
+	"no run, defended, full": [
+		"Full ball, pushed back safely by {batter}.",
+		"{batter} gets forward to defend the full delivery.",
+		"{bowler} bowls full, and the batter defends calmly.",
+		"No run added as the full delivery is defended.",
+		"Full delivery met with a firm defence from {batter}.",
+		"{batter} defends the full ball cleanly for no run.",
+		"A watchful defence to a full delivery from {bowler}.",
+		"Pushed back to the bowler off a full ball."
+	],
+	"no run, defended, good length": [
+		"Defended with a straight bat on a good length.",
+		"Good length delivery, blocked solidly by {batter}.",
+		"{bowler} bowls a good length, defended by the batter.",
+		"No run, as the good length ball is safely defended.",
+		"Watchful defence from {batter} to a good length delivery.",
+		"Good length ball, met with a firm defensive shot.",
+		"{batter} plays a simple defence to a good length ball.",
+		"Firmly defended on a good length for no run."
+	],
+	"no run, driven straight to the fielder, cover": [
+		"Driven straight to the cover fielder for no run.",
+		"{batter} drives hard but straight to cover.",
+		"Straight to cover! The drive finds the fielder.",
+		"{batter} hits the drive directly to the fielder at cover.",
+		"A nice drive, but it goes straight to cover.",
+		"{bowler} watches as the ball is driven to cover.",
+		"Driven well, but directly to cover for no run.",
+		"Firmly driven, straight to the cover fielder."
+	],
+	"no run, driven straight to the fielder, mid-off": [
+		"Driven straight to mid-off, no run there.",
+		"{batter} drives straight to the fielder at mid-off.",
+		"Straight to mid-off! A solid drive finds the fielder.",
+		"Mid-off fields it as the drive goes straight to the fielder.",
+		"{bowler} collects as the drive goes straight to mid-off.",
+		"No run scored, the drive goes straight to mid-off.",
+		"A crisp drive, but straight to the fielder at mid-off.",
+		"Mid-off cuts it off, no run off the drive.",
+		"Driven nicely, but straight to mid-off."
+	],
+	"no run, dug out, yorker": [
+		"{batter} manages to dig out the accurate yorker from {bowler}.",
+		"Dug out well by {batter} as that yorker comes in.",
+		"A fine yorker from {bowler}, and {batter} digs it out.",
+		"{bowler} nails the yorker, but the batter digs it out.",
+		"Dug out back to {bowler}, no run taken.",
+		"{batter} gets down to dig out a very good yorker.",
+		"Well dug out by {batter} to block the yorker.",
+		"{bowler} spears in a yorker, dug out in time.",
+		"A sharp yorker, dug out cleanly by {batter}.",
+		"{batter} squeezes out the yorker, no run.",
+		"Dug out towards the fielder, no run allowed.",
+		"{bowler} delivers a yorker, dug out by the batter."
+	],
+	"no run, left alone, back of a length": [
+		"Back of a length ball, left alone by {batter}.",
+		"Left alone by {batter} as {bowler} goes back of a length.",
+		"{batter} shoulders arms to a back of a length ball.",
+		"Easy leave for {batter} off that back of a length delivery.",
+		"{bowler} lands it back of a length, left alone.",
+		"No shot offered by {batter} to the back of a length ball.",
+		"{batter} lets the back of a length delivery pass.",
+		"Back of a length from {bowler}, no shot played.",
+		"A back of a length ball watched closely and left alone."
+	],
+	"no run, left alone, good length": [
+		"Good length ball, left alone by {batter}.",
+		"Left alone by {batter} as {bowler} hits a good length.",
+		"{batter} leaves that good length delivery alone.",
+		"Good length from {bowler}, and {batter} offers no stroke.",
+		"No shot offered to that good length ball.",
+		"{bowler} puts it on a good length, left alone.",
+		"Left alone safely by {batter}, no run.",
+		"A good length ball goes through, left alone.",
+		"{batter} watches the good length ball go by.",
+		"Left alone, as {bowler} bowls a good length."
+	],
+	"no-ball": [
+		"{bowler} oversteps, and that is called a no-ball.",
+		"No-ball called! {bowler} has overstepped the line.",
+		"{bowler} strays over the line, no-ball.",
+		"A free run added, it is a no-ball.",
+		"Over the front line, that is a no-ball."
+	],
+	"no-ball and a single": [
+		"{bowler} oversteps for a no-ball, and they scramble a single.",
+		"A single taken, and it is a no-ball as well.",
+		"No-ball called, and {batter} pushes off for a single.",
+		"They take a single off the no-ball from {bowler}.",
+		"{batter} picks up a single on the no-ball."
+	],
+	"no-ball hit for four": [
+		"Driven away for four, and it is a no-ball!",
+		"Four runs! {batter} punishes the no-ball from {bowler}.",
+		"{bowler} bowls a no-ball, and it is dispatched for four.",
+		"Smashed away for four on the no-ball.",
+		"Boundary hit! Four runs added to the no-ball.",
+		"{batter} cracks it for four on the no-ball."
+	],
+	"no-ball hit for six": [
+		"Dispatched over the ropes for six on a no-ball!",
+		"Six runs! {batter} clears the boundary on the no-ball.",
+		"What a shot, six runs off the no-ball!",
+		"Sent way back for six, and it is a no-ball.",
+		"{batter} launches it for six on the no-ball.",
+		"Six more to the total from a huge no-ball hit."
+	],
+	"run out": [
+		"{out} is run out! Excellent work by {fielder} to take the wicket.",
+		"A sharp throw from {fielder}, and {out} is run out!",
+		"{fielder} gathers quickly and {out} is run out.",
+		"Disaster! {out} is run out by {fielder}.",
+		"A disaster in the middle, and {out} is run out by {fielder}.",
+		"{fielder} collects and breaks the stumps to run out {out}."
+	],
+	"run out going for another run": [
+		"{out} is run out going for another run, great work from {fielder}!",
+		"Going for another run proves fatal, {out} is run out by {fielder}.",
+		"{out} pushes for another run and is run out by {fielder}.",
+		"Run out going for another run! {fielder} breaks the stumps to get {out}.",
+		"{out} tries for another run but is run out by {fielder}.",
+		"A risky choice to go for another run, {out} is run out by {fielder}."
+	],
+	"single, dab, backward point": [
+		"Dabbed away to backward point by {batter} for a single.",
+		"A single taken as {batter} dabs it to backward point.",
+		"{batter} dabs the ball to backward point to jog a single.",
+		"{bowler} sees {batter} dab it to backward point for one.",
+		"Dabbed towards backward point, and they take the single.",
+		"{batter} gets a single with a light dab to backward point.",
+		"Backward point fields as {batter} dabs for a single.",
+		"A quick single after {batter} dabs it to backward point.",
+		"Dabbed softly to backward point for a single.",
+		"{batter} plays a neat dab to backward point for a single."
+	],
+	"single, dab, third man": [
+		"Dabbed down to third man by {batter} for a single.",
+		"A single taken as {batter} dabs it towards third man.",
+		"{batter} dabs the delivery to third man to get a single.",
+		"{bowler} is dabbed to third man by {batter} for one.",
+		"Dabbed away to third man, and they rotate with a single.",
+		"{batter} picks up a single by dabbing to third man.",
+		"Third man cleans it up as {batter} dabs for a single.",
+		"A neat dab to third man brings a single for {batter}.",
+		"Dabbed down to third man, just a single taken.",
+		"{batter} guides the ball to third man for a single."
+	],
+	"single, drive, long-off": [
+		"Driven nicely to long-off by {batter} for a single.",
+		"A single added as {batter} drives down to long-off.",
+		"{batter} plays a drive to long-off for one run.",
+		"Driven down the ground to long-off for a single.",
+		"{bowler} is driven to long-off by {batter} for a single.",
+		"Driven out to long-off, and they take a single.",
+		"{batter} drives cleanly to long-off to pick up a single.",
+		"Long-off fields the drive, holding them to a single.",
+		"A crisp drive to long-off gets {batter} a single."
+	],
+	"single, drive, long-on": [
+		"{batter} drives down to long-on for a single.",
+		"Driven away to long-on, and they take a single.",
+		"{bowler} watches it driven down to long-on for one.",
+		"A clean drive to long-on brings a single.",
+		"Long-on collects the drive as they cross for a single.",
+		"Pushed down to long-on by {batter} for one run.",
+		"Single taken as the ball is driven to long-on.",
+		"{batter} places the drive to long-on for a single.",
+		"Driven nicely to long-on to pick up one run."
+	],
+	"single, drive, sweeper cover": [
+		"Driven to sweeper cover, and that will be a single.",
+		"{batter} drives out to sweeper cover for one run.",
+		"Sweeper cover fields the drive, holding it to a single.",
+		"One more added as {batter} drives to sweeper cover.",
+		"{bowler} gets driven out to sweeper cover for a single.",
+		"A smooth drive to sweeper cover collects one.",
+		"Pushed away to sweeper cover for an easy single.",
+		"Sweeper cover comes around to keep it to a single.",
+		"Driven nicely by {batter} to sweeper cover for one."
+	],
+	"single, pull, deep mid-wicket": [
+		"Pulled away to deep mid-wicket for a single.",
+		"{batter} pulls it out to deep mid-wicket for one.",
+		"Deep mid-wicket cleans up the pull for a single.",
+		"A single taken as {batter} pulls to deep mid-wicket.",
+		"Pulled out towards deep mid-wicket for a single.",
+		"Deep mid-wicket cuts it off, restricting them to a single.",
+		"{batter} plays the pull to deep mid-wicket for one run.",
+		"They jog a single after a pull to deep mid-wicket.",
+		"Just a single as the pull goes to deep mid-wicket."
+	],
+	"single, pull, deep square leg": [
+		"Pulled out to deep square leg for a single.",
+		"{batter} pulls this one to deep square leg for one.",
+		"Deep square leg fields the pull to keep it to a single.",
+		"A single picked up as the ball goes to deep square leg.",
+		"Pulled away neatly to deep square leg for a single.",
+		"Deep square leg gathers the pull, just a single.",
+		"{batter} turns the pull shot to deep square leg for one.",
+		"Only a single as the pull reaches deep square leg.",
+		"One run added as it is pulled to deep square leg."
+	],
+	"single, push, cover": [
+		"Pushed away to cover, and they take a single.",
+		"{batter} pushes the ball to cover for one run.",
+		"Cover fields the push, and they exchange a single.",
+		"A gentle push to cover is enough for a single.",
+		"Cover stops the push as the batters cross for a single.",
+		"{batter} finds cover with a push and gets one.",
+		"One run taken as the ball is pushed to cover.",
+		"They stroll through for a single after a push to cover.",
+		"Just a single as cover fields the push."
+	],
+	"single, push, mid-off": [
+		"Pushed down to mid-off for a quick single.",
+		"{batter} pushes it straight to mid-off for one.",
+		"Mid-off fields the push as they take a single.",
+		"A push to mid-off allows them a single.",
+		"{bowler} sees the ball pushed to mid-off for one.",
+		"Pushed away to mid-off to collect a single.",
+		"Mid-off stops it, but they still get a single.",
+		"{batter} gets a single with a push to mid-off.",
+		"Only a single after that push to mid-off."
+	],
+	"single, push, mid-on": [
+		"Pushed down to mid-on, and they jog a single.",
+		"{batter} pushes to mid-on for an easy single.",
+		"Mid-on cleans up the push as they take one.",
+		"A quiet push to mid-on yields a single.",
+		"{bowler} conceded a single as it is pushed to mid-on.",
+		"Pushed away to mid-on, picking up a single.",
+		"Mid-on fields the push, keeping it to a single.",
+		"{batter} works a push to mid-on for one.",
+		"Single taken as the push goes straight to mid-on."
+	],
+	"single, tuck, mid-wicket": [
+		"Tucked away to mid-wicket for an easy single.",
+		"{batter} tucks it to mid-wicket for one.",
+		"Mid-wicket fields the tuck, holding them to a single.",
+		"A single taken after a tuck to mid-wicket.",
+		"{bowler} sees the ball tucked to mid-wicket for one.",
+		"They get a single as it is tucked to mid-wicket.",
+		"{batter} plays a neat tuck to mid-wicket for one.",
+		"Mid-wicket comes in to limit the tuck to a single.",
+		"Just one run as the tuck goes to mid-wicket.",
+		"Tucked softly to mid-wicket for a single."
+	],
+	"single, tuck, square leg": [
+		"Tucked away to square leg for a single.",
+		"{batter} tucks the ball to square leg for one.",
+		"Square leg fields the tuck as they run a single.",
+		"A single picked up with a tuck to square leg.",
+		"Tucked nicely to square leg for a single.",
+		"Square leg collects, but they get the single.",
+		"{batter} gets one with a tuck to square leg.",
+		"Only a single resulting from the tuck to square leg.",
+		"They jog a single after a tuck to square leg."
+	],
+	"six, lofted drive, extra cover": [
+		"That is huge! Lofted drive over extra cover for six.",
+		"{batter} clears extra cover with a lofted drive for six!",
+		"Six runs! A magnificent lofted drive over extra cover.",
+		"Lofted drive hit brilliantly over extra cover for six.",
+		"{bowler} gets hit over extra cover for six!",
+		"What a hit! Lofted drive over extra cover for six."
+	],
+	"six, lofted drive, long-off": [
+		"Lofted drive over long-off, and that is six!",
+		"{batter} sends a lofted drive over long-off for six.",
+		"Six runs! High and long over long-off.",
+		"That has cleared long-off for a huge six!",
+		"Sailed over long-off for a grand six!"
+	],
+	"six, lofted drive, long-on": [
+		"{batter} lofts this high over long-on for a huge six!",
+		"Lofted straight down the ground, and that sails over long-on for six.",
+		"Six runs! A brilliant lofted drive takes it all the way over long-on.",
+		"What a hit! The lofted drive goes all the way over long-on for six.",
+		"Over long-on for six! That was a splendid lofted drive."
+	],
+	"six, pick-up flick, deep square leg": [
+		"A brilliant pick-up flick from {batter} sails over deep square leg for six.",
+		"Six runs! That pick-up flick clears deep square leg with ease.",
+		"{bowler} is picked away over deep square leg for a huge six!",
+		"Deep square leg can only watch as that pick-up flick goes for six.",
+		"{batter} plays the pick-up flick magnificently over deep square leg for six.",
+		"Up, up and away! The pick-up flick goes over deep square leg for six."
+	],
+	"six, pick-up flick, fine leg": [
+		"Flicked away brilliantly over fine leg for six!",
+		"{batter} plays a stylish pick-up flick over fine leg for a six.",
+		"Six runs! That pick-up flick sails all the way over fine leg.",
+		"{bowler} watched that pick-up flick fly over fine leg for six.",
+		"Fine leg can do nothing as the pick-up flick goes for six.",
+		"A maximum! The pick-up flick clears fine leg with total ease."
+	],
+	"six, pull, deep mid-wicket": [
+		"Pulled away with power over deep mid-wicket for six!",
+		"{batter} hits a tremendous pull shot over deep mid-wicket for six.",
+		"Six runs! A mighty pull goes all the way over deep mid-wicket.",
+		"{bowler} gets pulled over deep mid-wicket for a massive six!",
+		"Deep mid-wicket is cleared as that pull shot goes for six.",
+		"What a blow! {batter} pulls it over deep mid-wicket for six.",
+		"That pull is hit so well, sailing over deep mid-wicket for six."
+	],
+	"six, pull, deep square leg": [
+		"Pulled hard and high over deep square leg for six!",
+		"{batter} plays a powerful pull over deep square leg for a maximum.",
+		"Six runs! The pull shot sails comfortably over deep square leg.",
+		"Over deep square leg for six! That pull shot had some real power.",
+		"A massive hit! {batter} pulls it over deep square leg for six."
+	],
+	"six, slog sweep, cow corner": [
+		"Slog swept magnificently over cow corner for six!",
+		"Six runs! That slog sweep clears cow corner with absolute comfort.",
+		"{bowler} is launched over cow corner for a huge six!",
+		"What a strike! A powerful slog sweep over cow corner for six.",
+		"{batter} plays the slog sweep and it goes all the way for six!"
+	],
+	"six, slog sweep, deep mid-wicket": [
+		"Swept hard over deep mid-wicket, and that is six!",
+		"{batter} connects with a slog sweep over deep mid-wicket for six.",
+		"Six runs! The slog sweep sails all the way over deep mid-wicket.",
+		"{bowler} is slog swept over deep mid-wicket for a maximum!",
+		"Deep mid-wicket is cleared as the slog sweep goes for six.",
+		"Cracked away! A huge slog sweep over deep mid-wicket for six."
+	],
+	"stumped, back of a length": [
+		"{batter} steps out to a back of a length ball and is stumped by {fielder}!",
+		"Off the back of a length, {batter} misses and {fielder} completes the stumping!",
+		"{fielder} takes off the bails to dismiss {batter} stumped off a back of a length ball!",
+		"Disaster for {batter}, out stumped by {fielder} from a back of a length delivery.",
+		"{fielder} works quickly behind the stumps to get {batter} stumped!",
+		"Out! {batter} is stumped by {fielder} off a back of a length ball."
+	],
+	"stumped, full": [
+		"{batter} advances to a full ball, misses, and {fielder} effects the stumping!",
+		"{fielder} collects the full ball cleanly and has {batter} stumped!",
+		"Out! {batter} is stumped by {fielder} off a full delivery.",
+		"{batter} steps down the pitch to a full ball and is stumped by {fielder}!"
+	],
+	"stumped, good length": [
+		"{batter} strays out of the crease to a good length ball and is stumped by {fielder}!",
+		"Stumped! {fielder} dislodges the bails after a good length ball beats {batter}.",
+		"Good length delivery, {batter} misses it and {fielder} effects the stumping!",
+		"{fielder} whips the bails off cleanly to get {batter} stumped from a good length.",
+		"Out! {batter} is stumped by {fielder} off a good length ball."
+	],
+	"three runs, dab, backward point": [
+		"Dabbed to backward point, and they push hard to run three.",
+		"{batter} dabs it to backward point and they come back for three runs.",
+		"{bowler} sees the dab past backward point as the batters take three.",
+		"Backward point chases the dab while the batters complete three runs.",
+		"Smart cricket! A dab to backward point brings three runs."
+	],
+	"three runs, dab, third man": [
+		"Dabbed away to third man, and they run three runs.",
+		"{batter} dabs it down to third man for three runs.",
+		"Three runs! A gentle dab to third man yields three.",
+		"{bowler} watches as the dab to third man results in three runs.",
+		"Third man pursues the dab as the batters jog three.",
+		"Nicely dabbed! The ball goes to third man and they take three."
+	],
+	"three runs, drive, long-off": [
+		"A drive down to long-off, and they turn for three runs.",
+		"Driven towards long-off, allowing {batter} to push for three runs.",
+		"{bowler} is driven to long-off as the batters run three runs.",
+		"Three runs taken after a solid drive straight down to long-off.",
+		"Driven nicely to long-off, and that will yield three runs.",
+		"Off the drive to long-off, the batters come back for three runs."
+	],
+	"three runs, drive, long-on": [
+		"Driven away to long-on, and the batters complete three runs.",
+		"{batter} hits the drive down to long-on for three runs.",
+		"Straight to long-on off the drive, and they take three runs.",
+		"Three runs added as {bowler} is driven out to long-on.",
+		"Driven firmly to long-on, allowing time for three runs.",
+		"{bowler} yields three runs as the drive heads to long-on."
+	],
+	"three runs, drive, sweeper cover": [
+		"Driven out towards sweeper cover, and they pick up three runs.",
+		"{batter} drives to sweeper cover and completes three runs easily.",
+		"Sweeper cover cuts it off, but they still get three runs.",
+		"Three runs scored as the drive travels out to sweeper cover.",
+		"Driven square to sweeper cover, and the batters take three runs.",
+		"{bowler} is driven out to sweeper cover for three runs."
+	],
+	"three runs, pull, deep mid-wicket": [
+		"Pulled away to deep mid-wicket, and they manage three runs.",
+		"{batter} pulls out to deep mid-wicket for three runs.",
+		"Deep mid-wicket chases it down while they run three runs.",
+		"Three runs taken as the pull goes to deep mid-wicket.",
+		"Pulled hard to deep mid-wicket, allowing the batters three runs.",
+		"A pull shot to deep mid-wicket brings three runs here."
+	],
+	"three runs, pull, deep square leg": [
+		"Pulled round to deep square leg, and they run three runs.",
+		"{batter} hits a pull towards deep square leg for three runs.",
+		"Deep square leg fielded that, but they still take three runs.",
+		"Three runs added following a pull shot to deep square leg.",
+		"Pulled away to deep square leg, and that is three runs.",
+		"{bowler} sees the pull shot go to deep square leg for three runs."
+	],
+	"three runs, push, cover": [
+		"{batter} pushes towards cover and they sprint three runs.",
+		"Cover fields eventually, but they manage to get three runs.",
+		"Three runs taken after a soft push out towards cover.",
+		"Pushed gently past cover, allowing the batters three runs.",
+		"{bowler} is pushed out to cover as they collect three runs.",
+		"A push into the cover region yields three runs here."
+	],
+	"three runs, push, mid-off": [
+		"Pushed past mid-off, and the batters scamper three runs.",
+		"{batter} pushes the ball to mid-off for three runs.",
+		"Mid-off tracks it down while they turn for three runs.",
+		"Three runs the result as the push goes to mid-off.",
+		"Pushed neatly down to mid-off, and they get three runs.",
+		"{bowler} watches the push go to mid-off for three runs."
+	],
+	"three runs, push, mid-on": [
+		"Pushed down to mid-on, and they hustle for three runs.",
+		"{batter} pushes to mid-on and they manage three runs.",
+		"Mid-on moves across, but they still run three runs.",
+		"Three runs scored with a gentle push towards mid-on.",
+		"Pushed straight towards mid-on, and they run three runs.",
+		"{bowler} sees the ball pushed to mid-on for three runs."
+	],
+	"three runs, tuck, mid-wicket": [
+		"Tucked away towards mid-wicket, and they come back for three runs.",
+		"{batter} tucks the ball to mid-wicket for three runs.",
+		"Mid-wicket fields as the batters turn and run three runs.",
+		"Three runs taken as the tuck goes to mid-wicket.",
+		"Tucked softly to mid-wicket, allowing time for three runs.",
+		"{bowler} is tucked to mid-wicket for a quick three runs."
+	],
+	"three runs, tuck, square leg": [
+		"{batter} tucks it to square leg and completes three runs.",
+		"Square leg chases as the batters hurry through for three runs.",
+		"Three runs added after a neat tuck to square leg.",
+		"Tucked away to square leg, and that yields three runs.",
+		"{bowler} is tucked round to square leg for three runs.",
+		"A simple tuck to square leg results in three runs."
+	],
+	"two runs, dab, backward point": [
+		"Dabbed to backward point, and they turn for two runs.",
+		"{batter} dabs to backward point to collect two runs.",
+		"Backward point cleans it up, but they take two runs.",
+		"Two runs taken after a light dab to backward point.",
+		"Dabbed away to backward point for a couple of runs.",
+		"{bowler} is dabbed to backward point as they run two runs."
+	],
+	"two runs, dab, third man": [
+		"Dabbed fine to third man, and they push for two runs.",
+		"{batter} dabs down to third man for two runs.",
+		"Third man fields as the batters complete two runs.",
+		"Two runs the result off a dab to third man.",
+		"Dabbed away to third man, and they take two runs.",
+		"{bowler} is dabbed to third man for a quick two runs."
+	],
+	"two runs, drive, long-off": [
+		"Driven towards long-off, and they hurry back to complete two runs.",
+		"{batter} drives it down to long-off for a couple.",
+		"Long-off comes around as the batters take two runs off the drive.",
+		"Two runs taken as {batter} hits the drive down to long-off.",
+		"{bowler} is driven down to long-off for two runs.",
+		"A firm drive down to long-off brings two runs."
+	],
+	"two runs, drive, long-on": [
+		"Driven down to long-on, and they hustle back to take two.",
+		"Long-on collects as the batters complete two runs.",
+		"A comfortable drive down to long-on yields two more.",
+		"{bowler} is driven down to long-on for two runs.",
+		"Two runs taken as the drive goes towards long-on.",
+		"Straight drive down to long-on for two."
+	],
+	"two runs, drive, sweeper cover": [
+		"Driven out towards sweeper cover, and they will come back for two.",
+		"Sweeper cover fields the drive, but they manage two runs.",
+		"{batter} drives it out to sweeper cover for a couple.",
+		"Through to sweeper cover with a drive, and they collect two runs.",
+		"Two runs added as the drive travels to sweeper cover.",
+		"{bowler} yields two runs as the ball is driven to sweeper cover."
+	],
+	"two runs, pull, deep mid-wicket": [
+		"Pulled away to deep mid-wicket, and they sprint back for two.",
+		"Deep mid-wicket collects the pull as they take two runs.",
+		"{batter} pulls it hard to deep mid-wicket for two.",
+		"A strong pull shot towards deep mid-wicket yields two runs.",
+		"Two runs scored with a pull out to deep mid-wicket.",
+		"{batter} pulls it away to deep mid-wicket for two runs."
+	],
+	"two runs, pull, deep square leg": [
+		"Pulled away towards deep square leg, and they complete two runs.",
+		"Deep square leg cleans up the pull, but they get two.",
+		"{batter} pulls it behind square for a couple of runs.",
+		"A pull shot down to deep square leg earns them two runs.",
+		"Two runs added with a pull to deep square leg.",
+		"{bowler} sees the pull shot go to deep square leg for two."
+	],
+	"two runs, push, cover": [
+		"Pushed out towards cover, and they hurry back for two runs.",
+		"Cover fields the gentle push, but they manage two.",
+		"A soft push towards cover allows them to collect two runs.",
+		"Two runs taken as the ball is pushed into cover.",
+		"Good running yields two after a simple push to cover.",
+		"Pushed out towards cover, and they race back for two runs."
+	],
+	"two runs, push, mid-off": [
+		"Pushed past the bowler towards mid-off, and they turn for two.",
+		"Mid-off chases it down, but they comfortably get two runs.",
+		"{batter} pushes it down to mid-off for two.",
+		"A neat push towards mid-off brings them two runs.",
+		"Two runs scored off a gentle push to mid-off."
+	],
+	"two runs, push, mid-on": [
+		"Pushed away towards mid-on, and they scramble back for two.",
+		"Mid-on cleans it up as the batters collect two runs.",
+		"A gentle push to mid-on earns two runs.",
+		"Two runs taken with a simple push down to mid-on.",
+		"Down the ground to mid-on, and they run two."
+	],
+	"two runs, tuck, mid-wicket": [
+		"Mid-wicket chases as they hustle for two runs.",
+		"{batter} tucks it towards mid-wicket to get two.",
+		"A neat tuck to mid-wicket brings a couple of runs.",
+		"Two runs added as the ball is tucked to mid-wicket.",
+		"Into mid-wicket with a tuck, and they turn for two."
+	],
+	"two runs, tuck, square leg": [
+		"Square leg collects the tuck, but they take two.",
+		"{batter} tucks it behind square leg for two.",
+		"A subtle tuck to square leg brings two runs.",
+		"Two runs scored with a tuck to square leg.",
+		"Tucked away to square leg, and they hustle back for two runs."
+	],
+	"wide": [
+		"Straying too far off line, and that is called a wide.",
+		"Too wide for the batter to reach, wide called.",
+		"Unreachable delivery, and that is a wide.",
+		"{bowler} needs to adjust, wide called.",
+		"Left alone as it drifts wide.",
+		"Wide called as {bowler} strays from the line."
+	],
+	"wide with extra runs": [
+		"Wayward delivery, and they come through for extra runs on the wide.",
+		"{bowler} strays off line, wide with extra runs given.",
+		"{batter} watches it go wide, and they take extra runs.",
+		"Straying far wide, allowing extra runs to be taken.",
+		"Wide called, and they capitalize with extra runs.",
+		"Poor direction from {bowler}, resulting in a wide with extra runs."
+	]
+}

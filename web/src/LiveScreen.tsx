@@ -2,10 +2,10 @@ import { useEffect, useState } from 'react';
 import type { LiveView } from './live.ts';
 import { ballSymbol, currentInnings, describeBall, oversText, plural, runRate, symbolName, teamById } from './scoring.ts';
 import { Batters, Bowlers, Scorecard } from './Scorecard.tsx';
-import type { Ball, Innings, MatchInfo, MatchState } from './types.ts';
+import type { Ball, Innings, InningsSummary, MatchInfo, MatchState } from './types.ts';
 
 export function LiveScreen({ view, retry }: { view: LiveView; retry: () => void }) {
-  const { match, state, balls, lastResult } = view;
+  const { match, state, balls, lines, summary, lastResult } = view;
   if (match && state) {
     const inn = currentInnings(state);
     return (
@@ -14,9 +14,10 @@ export function LiveScreen({ view, retry }: { view: LiveView; retry: () => void 
           <Score match={match} state={state} lastResult={lastResult} />
           <ThisOver inn={inn} />
           <AtTheCrease inn={inn} />
+          {summary && <Summary summary={summary} loop={state.loop} />}
           <Scorecard match={match} state={state} />
         </div>
-        <Feed match={match} inn={inn} balls={balls} />
+        <Feed match={match} inn={inn} balls={balls} lines={lines} />
         <Announcer ball={balls[0]} />
       </div>
     );
@@ -146,10 +147,29 @@ function AtTheCrease({ inn }: { inn: Innings }) {
   );
 }
 
+/** About the last innings that ended, until the next one does. */
+function Summary({ summary, loop }: { summary: InningsSummary; loop: number }) {
+  return (
+    <section className="block" aria-labelledby="summary-title">
+      <h2 id="summary-title">{summary.loop !== loop ? 'Last match' : summary.innings === 1 ? 'First innings' : 'Match summary'}</h2>
+      <p className="summary__score">
+        {summary.team} <span>{summary.score}</span>
+      </p>
+      <p>{summary.text}</p>
+      <ol className="highlights" aria-label="Highlights">
+        {summary.highlights.map((text) => (
+          <li key={text}>{text}</li>
+        ))}
+      </ol>
+      {summary.by === 'ai' && <p className="note">Written by AI. Every number comes from the scorecard.</p>}
+    </section>
+  );
+}
+
 const PAGE = 30;
 const surname = (name: string) => name.slice(name.lastIndexOf(' ') + 1);
 
-function Feed({ match, inn, balls }: { match: MatchInfo; inn: Innings; balls: Ball[] }) {
+function Feed({ match, inn, balls, lines }: { match: MatchInfo; inn: Innings; balls: Ball[]; lines: LiveView['lines'] }) {
   const [count, setCount] = useState(PAGE);
 
   /** What finished with this ball, if anything. `newer` is the ball bowled after it. */
@@ -163,6 +183,7 @@ function Feed({ match, inn, balls }: { match: MatchInfo; inn: Innings; balls: Ba
   return (
     <section className="block" aria-labelledby="feed-title">
       <h2 id="feed-title">Ball by ball</h2>
+      {lines.size > 0 && <p className="note feed__by">Commentary by AI, from the ball data.</p>}
       {balls.length === 0 && <p className="note">The first ball is on its way.</p>}
       <ol className="feed">
         {balls.slice(0, count).map((ball, i) => {
@@ -186,7 +207,7 @@ function Feed({ match, inn, balls }: { match: MatchInfo; inn: Innings; balls: Ba
                     </span>{' '}
                     {surname(ball.bowler)} to {surname(ball.batter)}
                   </p>
-                  <p>{describeBall(ball)}</p>
+                  <p>{lines.get(ball.seq) ?? describeBall(ball)}</p>
                 </div>
               </div>
             </li>

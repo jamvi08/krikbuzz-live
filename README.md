@@ -2,7 +2,7 @@
 
 A live cricket match centre for phones. A fictional T20 match plays forever, one ball every 2.5 seconds, and every fan sees each ball as it is bowled. A phone that loses signal gets the balls it missed, in order, when it comes back.
 
-Built so far: the match engine, the live feed, accounts with roles, predictions with a live leaderboard, and a moderated fan chat. AI commentary and "Ask the match" come next.
+Built so far: the match engine, the live feed, accounts with roles, predictions with a live leaderboard, a moderated fan chat, AI commentary for every ball, AI innings summaries, and "Ask the match".
 
 ## Run it on a Mac
 
@@ -19,7 +19,7 @@ Open the address Vite prints, usually http://localhost:5173. To try it on a phon
 
 The first run writes a private `.env` file with random secrets and the admin login (`ADMIN_EMAIL` and `ADMIN_PASSWORD`). Everyone who signs up in the app is a fan.
 
-To have AI check the chat as well, add a free key from https://console.groq.com to `.env` as `GROQ_API_KEY` and restart. Without it, chat is checked by a word list only.
+For the AI, add two free keys to `.env` and restart: `GROQ_API_KEY` from https://console.groq.com and `GEMINI_API_KEY` from https://aistudio.google.com/apikey. Everything runs without them, but then commentary comes from a ready-made collection, chat is checked by a word list only, and "Ask the match" understands only the most common questions.
 
 ## Check it
 
@@ -27,6 +27,7 @@ To have AI check the chat as well, add a free key from https://console.groq.com 
 npm test             # Go and web tests, against real Postgres and Redis
 npm run check:live   # 50 fans watch a running server and report any missed or late ball
 npm run check:moderation   # sample messages against the real AI; uses some of the day's free requests
+npm run check:ai     # the same for commentary, summaries and tricky questions; takes a few minutes
 ```
 
 ## How predictions work
@@ -47,15 +48,27 @@ npm run check:moderation   # sample messages against the real AI; uses some of t
 - If no AI answers within 1.5 seconds, the word list decides alone. Chat never waits longer, and balls never wait for chat.
 - A message is saved before anyone sees it. A phone that comes back gets the latest 50.
 
+## How the AI is kept from making things up
+
+The AI never writes a number or a name. It writes blanks, and code fills them in from the balls in the database.
+
+- **Commentary.** The AI writes `{batter} has to go, for {runs} from {balls}.` A checker then looks at every word. A digit, a number in words that is not true, a name, or something that did not happen (a catch when nobody was out) throws the line away.
+- **Every ball gets a line, and no ball waits for one.** A ball is saved and sent first. Ordinary balls take a line from a collection of over 600 that an AI wrote for each kind of ball, checked by the same rules. Wickets, fours, sixes, fifties and hundreds get a fresh line, usually within a second or two. If the AI is slow, wrong or out of free requests, the collection steps in. When nobody is watching, the AI is not asked.
+- **Innings summaries.** When an innings ends, the AI writes two sentences and three highlights, again with blanks. If it breaks a rule twice, code writes a plain summary from the same facts, and the page does not say that an AI wrote it.
+- **Ask the match.** The AI only works out what is being asked, and picks it from a fixed list such as `top_scorer` or `wicket`. Code looks up the answer and writes the sentence. A question that nothing on the list fits is refused, so no trick in a question can put a number into an answer. The most common questions need no AI at all. A fan can ask 10 questions a minute.
+
 ## Where things are
 
 | Folder | What is in it |
 |---|---|
 | `backend/internal/cricket` | Scoring rules and the ball simulator |
 | `backend/internal/auth` | Passwords and login tokens |
-| `backend/internal/limit` | Limits on wrong passwords and on chat messages |
+| `backend/internal/limit` | Limits on wrong passwords, chat messages and questions |
 | `backend/internal/ai` | Talks to the AI models and switches when one is busy |
 | `backend/internal/moderation` | Decides whether a chat message is abusive |
+| `backend/internal/story` | Commentary and innings summaries, with the rules that keep them true |
+| `backend/internal/ask` | Reads a question and looks up the answer |
+| `backend/cmd/lines` | Asks an AI for more lines for the collection (`npm run write:lines`) |
 | `backend/internal/store` | Everything that talks to Postgres |
 | `backend/internal/live` | The live feed: bowling, WebSockets, catching up after a drop |
 | `backend/internal/api` | Which URL does what |
@@ -70,6 +83,7 @@ Environment variables for the Go server.
 | `JWT_SECRET` | None: the server will not start without one |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | None: no admin account |
 | `GROQ_API_KEY` | None: chat is checked by the word list only |
+| `GEMINI_API_KEY` | None: no live commentary lines |
 | `ADDR` | `localhost:8080` |
 | `DATABASE_URL` | `postgres://localhost:5432/krikbuzz` |
 | `REDIS_URL` | `redis://localhost:6379/0` |

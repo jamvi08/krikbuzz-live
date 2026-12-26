@@ -34,6 +34,8 @@ type reply struct {
 	User    struct{ ID, Email, Name, Role string }
 	Ball    cricket.Ball
 	Message store.ChatMessage
+	Answer  string
+	Refused bool
 	Header  http.Header `json:"-"`
 }
 

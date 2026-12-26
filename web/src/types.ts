@@ -131,8 +131,38 @@ export interface ChatMessage {
   ts: string;
 }
 
+/** One line about one ball. It comes after the ball: at once, or a few seconds later when the AI writes it live. */
+export interface CommentaryLine {
+  type: 'commentary';
+  matchId: string;
+  /** The ball it is about. */
+  seq: number;
+  text: string;
+  live: boolean;
+}
+
+export interface InningsSummary {
+  type: 'summary';
+  matchId: string;
+  /** The last ball of the innings. */
+  seq: number;
+  loop: number;
+  innings: 1 | 2;
+  team: string;
+  score: string;
+  text: string;
+  /** Always three. */
+  highlights: string[];
+  /** The AI, or the code if the AI could not. */
+  by: 'ai' | 'code';
+}
+
 export type ServerMessage =
   | Ball
+  /** What was written about the last balls and innings, oldest first, sent on joining. */
+  | { type: 'commentary-history'; lines: CommentaryLine[]; summaries: InningsSummary[] }
+  | CommentaryLine
+  | InningsSummary
   /** The top of the leaderboard, sent on joining and whenever it changes. */
   | { type: 'leaderboard'; matchId: string; leaderboard: Standing[] }
   /** The end of the conversation, oldest first, sent on joining. New messages follow one by one. */

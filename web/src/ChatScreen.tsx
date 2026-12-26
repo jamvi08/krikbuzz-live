@@ -1,8 +1,9 @@
-import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Composer, toBottom } from './Composer.tsx';
 import type { LiveView } from './live.ts';
 import { Waiting } from './LiveScreen.tsx';
 import { plural } from './scoring.ts';
-import { request, type ApiError, type User } from './session.ts';
+import { request, type User } from './session.ts';
 import type { ChatMessage } from './types.ts';
 
 interface Props {
@@ -15,13 +16,17 @@ interface Props {
 export function ChatScreen({ view, retry, user, onSent }: Props) {
   const { match, chat } = view;
   if (!match || !chat) return <Waiting failures={view.failures} retry={retry} what="the chat" />;
+  const send = async (text: string) => {
+    const { message } = await request<{ message: ChatMessage }>('POST', `/api/matches/${match.id}/chat`, { text });
+    onSent(message);
+  };
   return (
-    <div className="chat">
+    <div className="talk">
       <h1>Fan chat</h1>
       <Messages chat={chat} userId={user?.id} />
       <div className="composer">
         {user ? (
-          <Composer matchId={match.id} onSent={onSent} />
+          <Composer label="Message" max={280} action="Send" busyAction="Sending" empty="Write a message first." submit={send} />
         ) : (
           <a className="btn btn--primary" href="#account">
             Sign in to chat
@@ -31,8 +36,6 @@ export function ChatScreen({ view, retry, user, onSent }: Props) {
     </div>
   );
 }
-
-const toBottom = () => window.scrollTo(0, document.documentElement.scrollHeight);
 
 function Messages({ chat, userId }: { chat: ChatMessage[]; userId?: string }) {
   // Follow the conversation, unless the fan has scrolled up to read.
@@ -89,64 +92,5 @@ function Messages({ chat, userId }: { chat: ChatMessage[]; userId?: string }) {
         </button>
       )}
     </>
-  );
-}
-
-const MAX = 280;
-
-function Composer({ matchId, onSent }: { matchId: string; onSent: Props['onSent'] }) {
-  const [text, setText] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const input = useRef<HTMLInputElement>(null);
-
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
-    if (busy) return;
-    input.current!.focus(); // also after a tap on Send, so the keyboard stays open
-    if (!text.trim()) return setError('Write a message first.');
-    setBusy(true);
-    setError('');
-    try {
-      const { message } = await request<{ message: ChatMessage }>('POST', `/api/matches/${matchId}/chat`, { text });
-      setText('');
-      onSent(message);
-    } catch (err) {
-      setError((err as ApiError).message);
-    }
-    setBusy(false);
-  };
-
-  return (
-    <form onSubmit={submit} noValidate aria-busy={busy}>
-      <label htmlFor="message">
-        Message {text.length > MAX - 50 && <span className="composer__left">{plural(MAX - text.length, 'character')} left</span>}
-      </label>
-      <div className="composer__row">
-        <input
-          ref={input}
-          className="input"
-          id="message"
-          type="text"
-          autoComplete="off"
-          enterKeyHint="send"
-          maxLength={MAX}
-          value={text}
-          readOnly={busy}
-          aria-invalid={error ? true : undefined}
-          aria-describedby={error ? 'message-error' : undefined}
-          onChange={(event) => {
-            setText(event.target.value);
-            setError('');
-          }}
-        />
-        <button className="btn btn--primary" type="submit" aria-disabled={busy}>
-          {busy ? 'Sending' : 'Send'}
-        </button>
-      </div>
-      <p className="form__error" id="message-error" role="alert">
-        {error}
-      </p>
-    </form>
   );
 }

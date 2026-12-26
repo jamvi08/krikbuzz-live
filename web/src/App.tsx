@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type MouseEvent } from 'react';
 import { AccountScreen } from './AccountScreen.tsx';
+import { AskScreen } from './AskScreen.tsx';
 import { ChatScreen } from './ChatScreen.tsx';
 import type { LiveView } from './live.ts';
 import { LiveScreen } from './LiveScreen.tsx';
 import { usePicks } from './predictions.ts';
 import { PredictScreen } from './PredictScreen.tsx';
+import { useQuestions } from './questions.ts';
 import { currentInnings, oversText, teamById } from './scoring.ts';
 import { checkSession, useAccount, type User } from './session.ts';
 import { useLiveMatch } from './useLiveMatch.ts';
@@ -31,7 +33,7 @@ function useScreen(): Screen {
     () => SCREENS.find((id) => `#${id}` === location.hash) ?? 'live',
   );
   useEffect(() => {
-    if (screen !== 'chat') window.scrollTo(0, 0); // the chat opens at its end
+    if (screen !== 'chat' && screen !== 'ask') window.scrollTo(0, 0); // these open at their end
   }, [screen]);
   return screen;
 }
@@ -45,6 +47,7 @@ export function App() {
   useScoreInTitle(view);
   useEffect(() => void checkSession(), []);
   const picks = usePicks(view.match, view.state, user, screen === 'predict', say);
+  const { questions, ask } = useQuestions(view.match?.id, user);
 
   // After signing in, go back to the tab they came from.
   const lastTab = useRef<Tab>('live');
@@ -98,8 +101,8 @@ export function App() {
           <PredictScreen view={view} retry={retry} user={user} picks={picks} />
         ) : screen === 'chat' ? (
           <ChatScreen view={view} retry={retry} user={user} onSent={hear} />
-        ) : isTab(screen) ? (
-          <NotOpenYet screen={screen} />
+        ) : screen === 'ask' ? (
+          <AskScreen view={view} retry={retry} user={user} questions={questions} ask={ask} />
         ) : (
           <AccountScreen mode={screen} onSignedIn={signedIn} onSignedOut={() => main.current!.focus()} />
         )}
@@ -137,19 +140,4 @@ function useNotice() {
     timer.current = setTimeout(() => setText(''), 5000);
   }, []);
   return [text, say] as const;
-}
-
-const NOT_OPEN = {
-  ask: ['Ask the match', 'Ask about this match and get an answer from its scorecard.'],
-};
-
-/** Stands in for a tab until its feature is built. */
-function NotOpenYet({ screen }: { screen: keyof typeof NOT_OPEN }) {
-  const [title, text] = NOT_OPEN[screen];
-  return (
-    <section className="notice">
-      <h1>{title}</h1>
-      <p>{text} This tab opens soon.</p>
-    </section>
-  );
 }

@@ -120,10 +120,24 @@ export interface Standing {
   points: number;
 }
 
+export interface ChatMessage {
+  type: 'chat';
+  /** Goes up with every message, but can skip numbers. */
+  id: number;
+  matchId: string;
+  userId: string;
+  name: string;
+  text: string;
+  ts: string;
+}
+
 export type ServerMessage =
   | Ball
   /** The top of the leaderboard, sent on joining and whenever it changes. */
   | { type: 'leaderboard'; matchId: string; leaderboard: Standing[] }
+  /** The end of the conversation, oldest first, sent on joining. New messages follow one by one. */
+  | { type: 'chat-history'; messages: ChatMessage[] }
+  | ChatMessage
   | { type: 'snapshot'; match: MatchInfo; state: MatchState; recent: Ball[] }
   /** Replay is finished; everything after this is live. */
   | { type: 'ready'; seq: number };

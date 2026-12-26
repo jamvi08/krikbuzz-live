@@ -14,11 +14,13 @@ import (
 	"github.com/redis/go-redis/v9"
 	"golang.org/x/crypto/bcrypt"
 
+	"github.com/jamvi08/krikbuzz-live/backend/internal/ai"
 	"github.com/jamvi08/krikbuzz-live/backend/internal/api"
 	"github.com/jamvi08/krikbuzz-live/backend/internal/auth"
 	"github.com/jamvi08/krikbuzz-live/backend/internal/cricket"
 	"github.com/jamvi08/krikbuzz-live/backend/internal/limit"
 	"github.com/jamvi08/krikbuzz-live/backend/internal/live"
+	"github.com/jamvi08/krikbuzz-live/backend/internal/moderation"
 	"github.com/jamvi08/krikbuzz-live/backend/internal/store"
 )
 
@@ -30,6 +32,8 @@ type Config struct {
 	JWTSecret    string // signs login tokens; every server needs the same one
 	// The one admin account. Leave both empty to have none.
 	AdminEmail, AdminPassword string
+	// GroqKey is for the AI. Without one, the chat is checked by the word list only.
+	GroqKey string
 
 	// The rest have sensible defaults and are only changed by tests.
 	rng         cricket.Rng
@@ -37,6 +41,8 @@ type Config struct {
 	followEvery time.Duration
 	history     func(live.History) live.History
 	bcryptCost  int
+	aiURL       string
+	chatWindow  time.Duration
 }
 
 type App struct {
@@ -64,6 +70,12 @@ func Start(ctx context.Context, cfg Config) (*App, error) {
 	}
 	if cfg.bcryptCost == 0 {
 		cfg.bcryptCost = bcrypt.DefaultCost
+	}
+	if cfg.aiURL == "" {
+		cfg.aiURL = ai.GroqURL
+	}
+	if cfg.chatWindow == 0 {
+		cfg.chatWindow = 10 * time.Second
 	}
 
 	db, err := store.Open(ctx, cfg.DatabaseURL)
@@ -147,8 +159,14 @@ func (a *App) start(ctx context.Context, cfg Config) error {
 		Rng: cfg.rng, Interval: cfg.BallInterval, FollowEvery: cfg.followEvery,
 	})
 	web := &api.API{
-		Feeds: a.feeds, Order: order, Hub: a.hub, Auth: accounts, Store: a.store,
-		Runners: map[string]*live.Runner{demo.ID: runner},
+		Feeds: a.feeds, Order: order, Hub: a.hub, Auth: accounts, Store: a.store, Messenger: messenger,
+		ChatRate: &limit.Rate{Redis: a.redis, Max: 5, Window: cfg.chatWindow},
+		Runners:  map[string]*live.Runner{demo.ID: runner},
+	}
+	if cfg.GroqKey != "" {
+		web.Moderator = moderation.New(&ai.Client{
+			URL: cfg.aiURL, Key: cfg.GroqKey, PerTry: moderation.PerTry, Models: moderation.Models,
+		}, a.redis)
 	}
 
 	listener, err := net.Listen("tcp", cfg.Addr)
@@ -164,6 +182,10 @@ func (a *App) start(ctx context.Context, cfg Config) error {
 	a.background.Go(func() { runner.Run(work) })
 	for _, feed := range a.feeds {
 		a.background.Go(func() { feed.Board.Follow(work, feed, a.store) })
+		a.background.Go(func() { feed.Chat.Follow(work, feed.Match.ID, a.store) })
+	}
+	if web.Moderator != nil {
+		a.background.Go(func() { web.Moderator.Run(work) })
 	}
 	a.background.Go(func() {
 		if err := a.server.Serve(listener); !errors.Is(err, http.ErrServerClosed) {

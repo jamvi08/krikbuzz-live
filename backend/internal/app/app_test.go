@@ -163,12 +163,14 @@ func waitFor(t *testing.T, what string, done func() bool) {
 type fan struct {
 	conn *websocket.Conn
 
-	mu     sync.Mutex
-	seqs   []int
-	kinds  []string
-	delays []time.Duration
-	boards [][]store.Standing
-	closed websocket.StatusCode
+	mu      sync.Mutex
+	seqs    []int
+	kinds   []string
+	delays  []time.Duration
+	boards  [][]store.Standing
+	chat    []store.ChatMessage
+	history []store.ChatMessage // nil until it has come
+	closed  websocket.StatusCode
 }
 
 func join(t *testing.T, a *running, query string) *fan {
@@ -191,8 +193,13 @@ func join(t *testing.T, a *running, query string) *fan {
 			}
 			var b cricket.Ball
 			json.Unmarshal(data, &b)
-			if b.Type == "leaderboard" {
+			switch b.Type {
+			case "leaderboard":
 				f.boards = append(f.boards, decode[boardMessage](data).Leaderboard)
+			case "chat":
+				f.chat = append(f.chat, decode[store.ChatMessage](data))
+			case "chat-history":
+				f.history = decode[struct{ Messages []store.ChatMessage }](data).Messages
 			}
 			f.kinds = append(f.kinds, b.Type)
 			if b.Type == "ball" {
@@ -353,7 +360,7 @@ func TestNewFanGetsTheScoreboardFirst(t *testing.T) {
 		f.has(t, 3)
 		inOrder(t, "new fan", f.got(), f.got()[0]-1)
 		f.mu.Lock()
-		if !slices.Equal(f.kinds[:4], []string{"snapshot", "ready", "leaderboard", "ball"}) {
+		if !slices.Equal(f.kinds[:5], []string{"snapshot", "ready", "leaderboard", "chat-history", "ball"}) {
 			t.Errorf("new fan with %q was sent %v", query, f.kinds)
 		}
 		f.mu.Unlock()

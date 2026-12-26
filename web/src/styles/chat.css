@@ -1,0 +1,26 @@
+/* Fan chat: the page itself scrolls, and the message box stays in reach of the thumb. */
+.chat { display: flex; flex-direction: column; min-height: calc(100dvh - var(--bar-h) - var(--space-md) - var(--tabs-h) - var(--rule-bar) - env(safe-area-inset-top) - env(safe-area-inset-bottom)); margin-bottom: calc(var(--rule-bar) - var(--space-xl)); }
+.chat > [role="log"] { margin-top: var(--space-sm); }
+.msg { padding-block: var(--space-sm); overflow-wrap: anywhere; }
+.msg + .msg { border-top: var(--rule-hair) solid var(--color-rule); }
+.msg--you { margin-inline: calc(var(--space-md) * -1); padding-inline: var(--space-md); background: var(--color-paper-2); }
+.msg__who { font-size: var(--text-sm); font-weight: 500; }
+.msg time { margin-left: var(--space-2xs); color: var(--color-muted); font: 500 var(--text-sm)/1 var(--font-outlier); }
+
+.composer { position: sticky; bottom: calc(var(--tabs-h) + var(--rule-bar) + env(safe-area-inset-bottom)); margin: auto calc(var(--space-md) * -1) 0; padding: var(--space-sm) var(--space-md); border-top: var(--rule-bar) solid var(--color-rule-2); background: var(--color-paper); }
+.composer label { display: flex; justify-content: space-between; margin-bottom: var(--space-2xs); font-size: var(--text-sm); font-weight: 500; }
+.composer__left { color: var(--color-muted); font-weight: 400; }
+.composer__row { display: flex; gap: var(--space-xs); }
+.composer .input { flex: 1; min-width: 0; }
+.composer .btn { min-height: 44px; }
+.composer .form__error:not(:empty) { margin: var(--space-xs) 0 0; }
+.unread { position: sticky; bottom: calc(var(--tabs-h) + 7rem + env(safe-area-inset-bottom)); align-self: center; background: var(--color-paper); }
+
+/* The message box is where the strip would be, so on this screen it hangs from the bar. */
+.app[data-screen="chat"] .notice-strip { position: absolute; top: calc(100% + var(--rule-bar)); bottom: auto; }
+
+@media (min-width: 60rem) {
+  .chat { min-height: calc(100dvh - var(--bar-h) - var(--space-md) - var(--rule-bar)); max-width: 44rem; }
+  .composer { bottom: 0; }
+  .unread { bottom: 7rem; }
+}

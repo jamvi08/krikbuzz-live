@@ -9,7 +9,7 @@ import type { MatchState, OverId, Standing } from '../src/types.ts';
 import { playInGo } from './matches.ts';
 import { startServer, until } from './server.ts';
 
-const EMPTY: LiveView = { status: 'live', match: null, state: null, balls: [], caughtUp: null, lastResult: null, leaderboard: null, failures: 0 };
+const EMPTY: LiveView = { status: 'live', match: null, state: null, balls: [], caughtUp: null, lastResult: null, leaderboard: null, chat: null, failures: 0 };
 const user: User = { id: 'me', email: 'meera@example.com', name: 'Meera', role: 'fan' };
 const NONE: Picks = { mine: null, failed: false, reload: () => {}, save: async () => {} };
 

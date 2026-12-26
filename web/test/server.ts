@@ -31,6 +31,7 @@ export async function startServer() {
       REDIS_URL: 'redis://127.0.0.1:1', // nothing listens there; one server does not need Redis
       BALL_INTERVAL_MS: '40',
       JWT_SECRET: 'a secret that is only used in tests',
+      GROQ_API_KEY: '', // tests must not use up the free limit
       ADMIN_EMAIL: admin.email,
       ADMIN_PASSWORD: admin.password,
     },

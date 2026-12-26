@@ -40,9 +40,13 @@ func run() error {
 		JWTSecret:     os.Getenv("JWT_SECRET"),
 		AdminEmail:    os.Getenv("ADMIN_EMAIL"),
 		AdminPassword: os.Getenv("ADMIN_PASSWORD"),
+		GroqKey:       os.Getenv("GROQ_API_KEY"),
 	})
 	if err != nil {
 		return err
+	}
+	if os.Getenv("GROQ_API_KEY") == "" {
+		slog.Warn("GROQ_API_KEY is not set: chat is checked by a word list only")
 	}
 	slog.Info("Krikbuzz Live is up", "address", "http://"+server.Addr)
 	<-ctx.Done()

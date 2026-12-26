@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type MouseEvent } from 'react';
 import { AccountScreen } from './AccountScreen.tsx';
+import { ChatScreen } from './ChatScreen.tsx';
 import type { LiveView } from './live.ts';
 import { LiveScreen } from './LiveScreen.tsx';
 import { usePicks } from './predictions.ts';
@@ -30,14 +31,13 @@ function useScreen(): Screen {
     () => SCREENS.find((id) => `#${id}` === location.hash) ?? 'live',
   );
   useEffect(() => {
-    // The braces matter: newer browsers return a promise here, and React would try to call it.
-    window.scrollTo(0, 0);
+    if (screen !== 'chat') window.scrollTo(0, 0); // the chat opens at its end
   }, [screen]);
   return screen;
 }
 
 export function App() {
-  const { view, retry } = useLiveMatch('demo');
+  const { view, retry, hear } = useLiveMatch('demo');
   const screen = useScreen();
   const main = useRef<HTMLElement>(null);
   const { user } = useAccount();
@@ -68,7 +68,7 @@ export function App() {
   };
 
   return (
-    <div className="app">
+    <div className="app" data-screen={screen}>
       <a className="skip" href="#main" onClick={skip}>
         Skip to the {screen === 'live' ? 'score' : 'content'}
       </a>
@@ -96,6 +96,8 @@ export function App() {
           <LiveScreen view={view} retry={retry} />
         ) : screen === 'predict' ? (
           <PredictScreen view={view} retry={retry} user={user} picks={picks} />
+        ) : screen === 'chat' ? (
+          <ChatScreen view={view} retry={retry} user={user} onSent={hear} />
         ) : isTab(screen) ? (
           <NotOpenYet screen={screen} />
         ) : (
@@ -138,7 +140,6 @@ function useNotice() {
 }
 
 const NOT_OPEN = {
-  chat: ['Fan chat', 'Talk about the match with everyone who is watching.'],
   ask: ['Ask the match', 'Ask about this match and get an answer from its scorecard.'],
 };
 

@@ -18,7 +18,8 @@
     "test:go": "cd backend && go vet ./... && go test -race ./...",
     "test:web": "vitest run",
     "typecheck": "tsc --noEmit",
-    "check:live": "tsx scripts/check-live.ts"
+    "check:live": "tsx scripts/check-live.ts",
+    "check:moderation": "set -a && . ./.env && cd backend && CHECK_AI=1 go test -count=1 -v -run TestPolicyWithRealAI ./internal/moderation"
   },
   "dependencies": {
     "@fontsource/albert-sans": "^5.3.1",

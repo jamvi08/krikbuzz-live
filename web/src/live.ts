@@ -1,5 +1,5 @@
 import { applyBall } from './scoring.ts';
-import type { Ball, MatchInfo, MatchState, ServerMessage, Standing } from './types.ts';
+import type { Ball, ChatMessage, MatchInfo, MatchState, ServerMessage, Standing } from './types.ts';
 
 export interface LiveView {
   status: 'connecting' | 'live' | 'reconnecting';
@@ -13,6 +13,8 @@ export interface LiveView {
   lastResult: { loop: number; text: string } | null;
   /** The top ten. Null until the server has sent it. */
   leaderboard: Standing[] | null;
+  /** Oldest first. Null until the server has sent the conversation. */
+  chat: ChatMessage[] | null;
   /** Failed attempts in a row. */
   failures: number;
 }
@@ -26,6 +28,7 @@ export interface LiveOptions {
 }
 
 const KEEP_BALLS = 150;
+const KEEP_CHAT = 200;
 const MAX_BACKOFF_MS = 8000;
 
 /**
@@ -41,6 +44,7 @@ export class LiveMatch {
     caughtUp: null,
     lastResult: null,
     leaderboard: null,
+    chat: null,
     failures: 0,
   };
   private listeners = new Set<() => void>();
@@ -134,11 +138,31 @@ export class LiveMatch {
       case 'leaderboard':
         this.update({ leaderboard: message.leaderboard });
         break;
+      case 'chat-history':
+        this.receiveHistory(message.messages);
+        break;
+      case 'chat':
+        this.hear(message);
+        break;
       case 'ball':
         this.receiveBall(message);
         break;
     }
   }
+
+  /** After a reconnect, keeps the older messages we have if the new ones join up with them. */
+  private receiveHistory(messages: ChatMessage[]) {
+    const known = this.view.chat ?? [];
+    const joins = known.findIndex((m) => m.id === messages[0]?.id);
+    this.update({ chat: joins < 0 ? messages : [...known.slice(0, joins), ...messages] });
+  }
+
+  /** Adds a message in its place. Our own can come twice: as the answer to sending it, and live. */
+  hear = (message: ChatMessage) => {
+    const chat = this.view.chat ?? [];
+    if (chat.some((m) => m.id === message.id)) return;
+    this.update({ chat: [...chat, message].sort((a, b) => a.id - b.id).slice(-KEEP_CHAT) });
+  };
 
   private receiveBall(ball: Ball) {
     const { match, state, balls } = this.view;

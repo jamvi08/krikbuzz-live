@@ -2,7 +2,7 @@
 
 A live cricket match centre for phones. A fictional T20 match plays forever, one ball every 2.5 seconds, and every fan sees each ball as it is bowled. A phone that loses signal gets the balls it missed, in order, when it comes back.
 
-Built so far: the match engine, the live feed, accounts with roles, and predictions with a live leaderboard. Chat and AI come next.
+Built so far: the match engine, the live feed, accounts with roles, predictions with a live leaderboard, and a moderated fan chat. AI commentary and "Ask the match" come next.
 
 ## Run it on a Mac
 
@@ -19,11 +19,14 @@ Open the address Vite prints, usually http://localhost:5173. To try it on a phon
 
 The first run writes a private `.env` file with random secrets and the admin login (`ADMIN_EMAIL` and `ADMIN_PASSWORD`). Everyone who signs up in the app is a fan.
 
+To have AI check the chat as well, add a free key from https://console.groq.com to `.env` as `GROQ_API_KEY` and restart. Without it, chat is checked by a word list only.
+
 ## Check it
 
 ```sh
 npm test             # Go and web tests, against real Postgres and Redis
 npm run check:live   # 50 fans watch a running server and report any missed or late ball
+npm run check:moderation   # sample messages against the real AI; uses some of the day's free requests
 ```
 
 ## How predictions work
@@ -35,12 +38,24 @@ npm run check:live   # 50 fans watch a running server and report any missed or l
 - If an innings ends early, picks for the overs that never came get 0 points.
 - The leaderboard adds up every repeat of the match.
 
+## How chat works
+
+- Anyone can read. Signed-in fans can write, up to 280 characters and 5 messages every 10 seconds (then HTTP 429).
+- A list of abusive words in English and Hindi refuses the obvious cases at once (HTTP 422). It sees through tricks like `b1tch`.
+- What passes goes to an AI on Groq, which understands abuse without a bad word in it. It gets only the text, never who wrote it.
+- The free Groq plan allows few requests, so messages that arrive together share one, answers are remembered for a day, and there are two backup models.
+- If no AI answers within 1.5 seconds, the word list decides alone. Chat never waits longer, and balls never wait for chat.
+- A message is saved before anyone sees it. A phone that comes back gets the latest 50.
+
 ## Where things are
 
 | Folder | What is in it |
 |---|---|
 | `backend/internal/cricket` | Scoring rules and the ball simulator |
-| `backend/internal/auth` | Passwords, login tokens and the limit on wrong passwords |
+| `backend/internal/auth` | Passwords and login tokens |
+| `backend/internal/limit` | Limits on wrong passwords and on chat messages |
+| `backend/internal/ai` | Talks to the AI models and switches when one is busy |
+| `backend/internal/moderation` | Decides whether a chat message is abusive |
 | `backend/internal/store` | Everything that talks to Postgres |
 | `backend/internal/live` | The live feed: bowling, WebSockets, catching up after a drop |
 | `backend/internal/api` | Which URL does what |
@@ -54,6 +69,7 @@ Environment variables for the Go server.
 |---|---|
 | `JWT_SECRET` | None: the server will not start without one |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | None: no admin account |
+| `GROQ_API_KEY` | None: chat is checked by the word list only |
 | `ADDR` | `localhost:8080` |
 | `DATABASE_URL` | `postgres://localhost:5432/krikbuzz` |
 | `REDIS_URL` | `redis://localhost:6379/0` |

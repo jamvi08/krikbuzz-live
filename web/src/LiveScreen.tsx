@@ -25,11 +25,11 @@ export function LiveScreen({ view, retry }: { view: LiveView; retry: () => void 
 }
 
 /** What to show until the match has arrived. */
-export function Waiting({ failures, retry }: { failures: number; retry: () => void }) {
+export function Waiting({ failures, retry, what = 'the match' }: { failures: number; retry: () => void; what?: string }) {
   if (failures >= 3) {
     return (
       <section className="notice" role="alert">
-        <h1>We can’t reach the match</h1>
+        <h1>We can’t reach {what}</h1>
         <p>Check your connection. We keep trying in the background.</p>
         <button className="btn" type="button" onClick={retry}>
           Try again
@@ -39,7 +39,7 @@ export function Waiting({ failures, retry }: { failures: number; retry: () => vo
   }
   return (
     <div role="status">
-      <p className="visually-hidden">Loading the match</p>
+      <p className="visually-hidden">Loading {what}</p>
       <div className="skel skel--score" />
       <div className="skel skel--row" />
       <div className="skel skel--row" />

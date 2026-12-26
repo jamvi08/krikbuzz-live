@@ -17,6 +17,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/jamvi08/krikbuzz-live/backend/internal/cricket"
+	"github.com/jamvi08/krikbuzz-live/backend/internal/store"
 )
 
 const (
@@ -26,12 +27,14 @@ const (
 )
 
 type reply struct {
-	Status int
-	Raw    string
-	Token  string
-	Error  string
-	User   struct{ ID, Email, Name, Role string }
-	Ball   cricket.Ball
+	Status  int
+	Raw     string
+	Token   string
+	Error   string
+	User    struct{ ID, Email, Name, Role string }
+	Ball    cricket.Ball
+	Message store.ChatMessage
+	Header  http.Header `json:"-"`
 }
 
 func call(t *testing.T, a *running, method, path, token string, body any) reply {
@@ -57,7 +60,7 @@ func call(t *testing.T, a *running, method, path, token string, body any) reply 
 	}
 	defer res.Body.Close()
 	raw, _ := io.ReadAll(res.Body)
-	r := reply{Status: res.StatusCode, Raw: string(raw)}
+	r := reply{Status: res.StatusCode, Raw: string(raw), Header: res.Header}
 	if err := json.Unmarshal(raw, &r); err != nil {
 		t.Fatalf("%s %s answered %q", method, path, raw)
 	}

@@ -22,5 +22,5 @@ export function useLiveMatch(matchId: string) {
       document.removeEventListener('visibilitychange', wake);
     };
   }, [live]);
-  return { view: useSyncExternalStore(live.subscribe, live.getView), retry: live.retryNow };
+  return { view: useSyncExternalStore(live.subscribe, live.getView), retry: live.retryNow, hear: live.hear };
 }

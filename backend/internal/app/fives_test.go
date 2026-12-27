@@ -175,10 +175,12 @@ func TestFivesOverWholeMatches(t *testing.T) {
 	}
 	var entries []entry
 	for i, token := range tokens {
-		if servers[0].state().Loop > 1 {
-			break
-		}
 		a := servers[i%2]
+		// One every six balls, however fast they come, and the last four in the second match.
+		waitFor(t, "the ball for the next fan", func() bool {
+			now := a.state()
+			return now.Loop > 1 || i < len(tokens)-4 && now.Seq >= 6*i
+		})
 		seq := a.state().Seq
 		five := cricket.Rival(m, a.state(), a.state().NextOver(m), cricket.SecureRng)
 		r := call(t, a, "POST", fivePath, token, five)
@@ -186,7 +188,6 @@ func TestFivesOverWholeMatches(t *testing.T) {
 			t.Fatalf("fan %d: %d %s", i, r.Status, r.Raw)
 		}
 		entries = append(entries, entry{token, decode[struct{ Five fiveView }]([]byte(r.Raw)).Five, seq})
-		time.Sleep(60 * time.Millisecond)
 	}
 	waitFor(t, "the second match", func() bool { return servers[0].state().Loop >= 2 })
 	waitFor(t, "the third match", func() bool { return servers[0].state().Loop == 3 && servers[1].state().Loop == 3 })

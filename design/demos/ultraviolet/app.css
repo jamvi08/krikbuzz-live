@@ -1,0 +1,74 @@
+/* Hallmark · shape: app screen · genre: modern-minimal · theme: Ultraviolet (deal 3/3, seed krikbuzz-live-minimalist-mobile-first-85bb·d8e13375·2026-12-25·r0)
+ * nav: a top bar with the wordmark, the live state as a pill and sign in, and four pill tabs fixed at the foot · signature: the score as one light violet figure on a soft well · states: full, loading, error, empty · ultraviolet: lavender
+ * axes: light/geometric-sans/cool · posture: committed · contrast: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H4 E4 S3 R5 V4 · weakest: S, the lowercase voice reads like a music app; cricket's own marks, the over strip and the scorecard figures, carry the subject */
+/* Hallmark · dismissed 23 · that rule only tints a photograph in a slot, and these app screens hold no photograph */
+@import url("./tokens.css");
+@import url("./base.css");
+@import url("../layout.css");
+
+h2, h3 { font-weight: 500; text-transform: lowercase; }
+a:hover { text-decoration-color: var(--color-accent); }
+.wordmark { font: 500 var(--text-xl)/1 var(--font-display); letter-spacing: var(--tracking-display); text-transform: lowercase; }
+.status { padding: var(--space-2xs) var(--space-sm); border-radius: var(--radius-pill); box-shadow: inset 0 0 0 1.5px var(--color-rule-2); font-family: var(--font-display); font-weight: 500; text-transform: lowercase; }
+.status__dot { background: var(--color-accent); }
+.bar__link { font-family: var(--font-display); font-weight: 500; text-transform: lowercase; }
+
+.score { border-radius: var(--radius-card); background: var(--color-paper-2); }
+.score__venue, .score__team, .score__unit, .facts dt { color: var(--color-muted); }
+.score__team { font: 500 var(--text-xl)/1 var(--font-display); text-transform: lowercase; }
+.score__runs { font-family: var(--font-display); font-weight: 300; letter-spacing: var(--tracking-display); color: var(--color-accent); }
+.score__overs { font: 300 var(--text-2xl)/1 var(--font-display); }
+.score__unit { font: 500 var(--text-sm)/1 var(--font-display); }
+.facts { border-top: var(--rule-hair) solid var(--color-rule); }
+.facts dt { font-family: var(--font-display); font-weight: 500; text-transform: lowercase; }
+.facts dd { font-family: var(--font-display); font-size: var(--text-2xl); font-weight: 300; }
+
+.chip { border-radius: var(--radius-pill); box-shadow: inset 0 0 0 1.5px var(--color-rule-2); font: 500 var(--text-md)/1 var(--font-display); }
+.chip--dot, .chip--extra { color: var(--color-muted); }
+.chip--four, .chip--six { background: var(--color-accent-soft); box-shadow: none; }
+.chip--wicket { background: var(--color-accent); box-shadow: none; color: var(--color-accent-ink); }
+
+.table thead th { color: var(--color-muted); font-family: var(--font-display); font-weight: 500; text-transform: lowercase; }
+.table tbody > tr > * { border-top: var(--rule-hair) solid var(--color-rule); }
+.lead-fig { font-family: var(--font-display); font-weight: 500; }
+.is-you > *, .is-you + tr > * { border-top-color: transparent; }
+.is-you > * { background: var(--color-accent-soft); }
+.is-you > :first-child { border-radius: var(--radius-card) 0 0 var(--radius-card); }
+.is-you > :last-child { border-radius: 0 var(--radius-card) var(--radius-card) 0; }
+
+.ball + .ball { border-top: var(--rule-hair) solid var(--color-rule); }
+.ball__who { color: var(--color-muted); font-family: var(--font-display); font-weight: 500; text-transform: lowercase; }
+.over-end { margin-block: var(--space-xs); border-radius: var(--radius-card); background: var(--color-paper-2); font-family: var(--font-display); font-weight: 500; text-transform: lowercase; }
+
+.btn { border: 0; border-radius: var(--radius-pill); font: 500 var(--text-md)/1 var(--font-display); text-transform: lowercase; }
+.btn--primary { background: var(--color-accent); color: var(--color-accent-ink); }
+.btn--primary:hover { background: var(--color-accent-deep); }
+.btn--secondary { background: transparent; box-shadow: inset 0 0 0 1.5px currentColor; color: var(--color-ink); }
+.btn--secondary:hover { background: var(--color-paper-2); }
+.icon-btn { border: 0; border-radius: var(--radius-pill); background: transparent; box-shadow: inset 0 0 0 1.5px var(--color-ink); color: var(--color-ink); }
+.icon-btn:hover { background: var(--color-paper-2); }
+.input { padding-inline: var(--space-md); border-width: 1.5px; border-radius: var(--radius-pill); }
+.pill { border: 0; border-radius: var(--radius-pill); background: transparent; box-shadow: inset 0 0 0 1.5px var(--color-rule-2); color: var(--color-ink); font-family: var(--font-display); font-weight: 500; text-transform: lowercase; }
+.pill:hover { background: var(--color-paper-2); }
+.form label, .seg legend { font-family: var(--font-display); font-weight: 500; text-transform: lowercase; }
+
+.seg { gap: var(--space-xs); }
+.seg label { border-radius: var(--radius-pill); box-shadow: inset 0 0 0 1.5px var(--color-rule-2); font-family: var(--font-display); font-weight: 500; }
+.seg label:hover { background: var(--color-paper-2); }
+.seg input:checked + label { background: var(--color-accent-soft); box-shadow: inset 0 0 0 1.5px var(--color-accent); }
+
+.msg + .msg, .qa + .qa { border-top: var(--rule-hair) solid var(--color-rule); }
+.msg--you { padding-inline: var(--space-md); border-radius: var(--radius-card); background: var(--color-paper-2); }
+.msg.msg--you, .msg--you + .msg { border-top-color: transparent; }
+.msg__who, .qa__q, .notice__lead { font-family: var(--font-display); font-weight: 500; }
+.msg__who { text-transform: lowercase; }
+.qa--refused .qa__a { color: var(--color-muted); }
+.result { padding: var(--space-md); border-radius: var(--radius-card); background: var(--color-paper-2); }
+.composer { border-top: var(--rule-hair) solid var(--color-rule); }
+.skel { border-radius: var(--radius-card); }
+
+.tabs { gap: var(--space-2xs); padding: var(--space-xs); border-top: var(--rule-hair) solid var(--color-rule); }
+.tabs a { min-height: 40px; border-radius: var(--radius-pill); color: var(--color-muted); font-family: var(--font-display); font-weight: 500; text-transform: lowercase; }
+.tabs a:hover { background: var(--color-paper-2); }
+.tabs a[aria-current="page"] { background: var(--color-accent-soft); color: var(--color-ink); }

@@ -1,0 +1,77 @@
+/* Hallmark · shape: app screen · genre: modern-minimal · theme: Wayfind (deal 2/3, seed krikbuzz-live-minimalist-mobile-first-85bb·d8e13375·2026-12-25·r0)
+ * nav: a top bar with the wordmark, the live state and sign in, and four joined tab cells fixed at the foot · signature: the score as an amber figure on an ink plate, read like a departure board · states: full, loading, error, empty · wayfind: platform
+ * axes: light/mono/cool · posture: committed · contrast: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P5 H5 E4 S4 R4 V4 · weakest: E, a mono line runs wide on a phone; the ball number moved into the bowler line so commentary keeps its width */
+@import url("./tokens.css");
+@import url("./base.css");
+@import url("../layout.css");
+
+:root { --color-on-ink-2: oklch(84% 0.012 250); --color-accent-hover: oklch(44% 0.22 264); }
+
+body { font-variant-numeric: tabular-nums; }
+h2, h3 { font-weight: 800; }
+a:hover { color: var(--color-accent); }
+.wordmark { font: 800 var(--text-lg)/1 var(--font-display); letter-spacing: var(--tracking-display); }
+.bar { border-bottom: var(--rule-bar) solid var(--color-ink); }
+.status { color: var(--color-accent); font-weight: 500; }
+.bar__link { font-weight: 500; }
+
+.score { margin: calc(var(--space-md) * -1) calc(var(--space-md) * -1) 0; background: var(--color-ink); color: var(--color-paper); }
+.score__venue, .score__team, .score__unit, .facts dt { color: var(--color-on-ink-2); }
+.score__team { font-size: var(--text-xl); font-weight: 800; }
+.score__runs { font-weight: 800; letter-spacing: var(--tracking-display); color: var(--color-accent-2); }
+.score__overs { font-size: var(--text-xl); font-weight: 800; }
+.score__unit { font-size: var(--text-sm); font-weight: 500; }
+.score__need { font-weight: 500; }
+.facts { border-top: var(--rule-hair) solid var(--color-ink-rule); }
+.facts dd { font-weight: 800; }
+
+.over { gap: 0; }
+.over .chip + .chip { margin-left: calc(var(--rule-bar) * -1); }
+.chip { border: var(--rule-bar) solid var(--color-ink); font-weight: 800; }
+.chip--dot, .chip--extra { color: var(--color-muted); font-weight: 500; }
+.chip--four, .chip--six { background: var(--color-ink); color: var(--color-accent-2); }
+.chip--wicket { background: var(--color-accent-2); color: var(--color-ink); }
+
+.table thead th { border-bottom: var(--rule-bar) solid var(--color-ink); color: var(--color-muted); font-weight: 500; }
+.table tbody > tr > * { border-bottom: var(--rule-hair) solid var(--color-rule); }
+.table tbody th { font-weight: 500; }
+.lead-fig { font-weight: 800; }
+.is-you > * { border-bottom-color: var(--color-ink); background: var(--color-ink); color: var(--color-paper); }
+.is-you .lead-fig { color: var(--color-accent-2); }
+
+.ball { border-bottom: var(--rule-hair) solid var(--color-rule); }
+.ball__who { color: var(--color-muted); font-weight: 500; }
+.over-end { background: var(--color-ink); color: var(--color-paper); font-weight: 500; }
+
+.btn { border: var(--rule-bar) solid currentColor; border-radius: var(--radius-card); font: 800 var(--text-sm)/1 var(--font-body); transition: background-color var(--dur-micro) steps(1), transform var(--dur-micro) var(--ease-out); }
+.btn--primary { border-color: var(--color-accent); background: var(--color-accent); color: var(--color-accent-ink); }
+.btn--primary:hover { border-color: var(--color-accent-hover); background: var(--color-accent-hover); }
+.btn--secondary { border-color: var(--color-ink); background: transparent; color: var(--color-ink); }
+.btn--secondary:hover { background: var(--color-paper-2); }
+.icon-btn { border: var(--rule-bar) solid var(--color-ink); background: transparent; color: var(--color-ink); }
+.icon-btn:hover { background: var(--color-paper-2); }
+.input { border: var(--rule-bar) solid var(--color-ink); background: var(--color-paper-3); }
+.input:hover { background: var(--color-paper); }
+.pill { border: var(--rule-bar) solid var(--color-ink); border-radius: var(--radius-pill); background: transparent; color: var(--color-ink); font-weight: 500; }
+.pill:hover { background: var(--color-paper-2); }
+
+.seg label { border: var(--rule-bar) solid var(--color-ink); font-weight: 800; transition: background-color var(--dur-micro) steps(1); }
+.seg label ~ label { margin-left: calc(var(--rule-bar) * -1); }
+.seg label:hover { background: var(--color-paper-2); }
+.seg input:checked + label { background: var(--color-ink); color: var(--color-paper); }
+
+.msg, .qa { border-bottom: var(--rule-hair) solid var(--color-rule); }
+.msg__who, .qa__q, .notice__lead { font-weight: 800; }
+.msg time { font-weight: 500; }
+.qa--refused .qa__a { color: var(--color-muted); }
+.result { padding: var(--space-md); border: var(--rule-bar) solid var(--color-ink); background: var(--color-paper-3); }
+.composer { border-top: var(--rule-bar) solid var(--color-ink); }
+
+.tabs { border-top: var(--rule-bar) solid var(--color-ink); }
+.tabs a { font-weight: 500; transition: background-color var(--dur-micro) steps(1); }
+.tabs a + a { border-left: var(--rule-bar) solid var(--color-ink); }
+.tabs a:hover { background: var(--color-paper-2); }
+.tabs a[aria-current="page"] { background: var(--color-ink); color: var(--color-paper); }
+.tabs a:focus-visible { outline-offset: -4px; }
+.tabs a[aria-current="page"]:focus-visible { outline-color: var(--color-accent-2); }

@@ -4,7 +4,7 @@
 
 A live cricket match centre for phones. There can be many matches at once: some play by themselves, others are scored by hand, ball by ball, from the admin portal. A demo match plays forever, one ball every 2.5 seconds. Every fan sees each ball as it is bowled, and a phone that loses signal gets the balls it missed, in order, when it comes back.
 
-Built so far: the match engine, the live feed, many matches with an admin portal and moderators, accounts with roles, two prediction games with live leaderboards (the runs of the next over, and My Five against the computer), a moderated fan chat, AI commentary for every ball, AI innings summaries, voice commentary in ten languages, "Ask the match" by typing or by voice, the score on your lock screen, a night stadium with a cheer squad that celebrates (or suffers) with your team, and a scorecard that opens without a network.
+Built so far: the match engine, the live feed, many matches with an admin portal and moderators, accounts with roles, My Five (pick five players and play against the computer) with a live table, a prediction API with a leaderboard, a moderated fan chat, AI commentary for every ball, AI innings summaries, voice commentary in ten languages, "Ask the match" by typing or by voice, the score on your lock screen, a night stadium with a cheer squad that celebrates (or suffers) with your team, and a scorecard that opens without a network.
 
 ## Run it on a Mac
 
@@ -73,13 +73,14 @@ The calls are under `/api/admin` (`backend/internal/api/staff.go`).
 
 ## How predictions work
 
+These are calls of the API (`POST /api/matches/:id/predictions`, `GET /api/matches/:id/leaderboard`). The website does not show them: its game is My Five, below.
+
 - Before an over, a fan picks a range of runs for it: 0-5, 6-10 or 11+. The right range earns 10 points, the one beside it 3.
 - An over closes the moment its first ball is saved. Saving a ball and saving a prediction take turns on one database lock, so nothing can slip in between.
 - The database allows one prediction per fan per over.
 - Points are saved in the same step as the last ball of the over, so they cannot be lost or given twice.
 - If an innings ends early, picks for the overs that never came get 0 points.
 - The leaderboard adds up every repeat of the match.
-- While the over is bowled, a fan sees how close the runs are to the range they picked, and afterwards how many they have got right in a row.
 
 ## How My Five works
 

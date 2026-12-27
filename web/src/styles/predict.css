@@ -1,48 +1,5 @@
-/* The Predict screen: two games, the runs of the next over and My Five, each with its leaderboard. */
-.games { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: var(--space-lg); border: var(--rule-bar) solid var(--color-ink); border-radius: var(--radius); }
-.games a { display: flex; align-items: center; justify-content: center; gap: var(--space-xs); min-height: 44px; font: var(--display-weight) var(--text-lg)/1 var(--font-display); text-decoration: none; text-transform: uppercase; transition: background-color var(--dur-micro) var(--ease-out); }
-.games a:hover { background: var(--color-paper-2); }
-.games a[aria-current="page"] { background: var(--color-ink); color: var(--color-paper); }
-.games span { padding: var(--space-2xs) var(--space-xs); border-radius: var(--radius); background: var(--color-accent); color: var(--color-accent-ink); font: 500 var(--text-sm)/1 var(--font-outlier); }
-.free { margin-top: var(--space-xl); }
-
-/* Next over: three ways to call it, one tap each. */
-.bet { margin-top: var(--space-lg); }
-.bet__top { display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); }
-.countdown { display: flex; gap: var(--space-2xs); }
-.countdown i { width: 10px; height: 10px; border-radius: 50%; background: var(--color-accent-deep); transition: background-color var(--dur-short) var(--ease-out); }
-.countdown i[data-gone] { background: var(--color-paper-3); }
-.bet__ways { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-xs); margin-block: var(--space-sm); }
-.bet__ways button { display: grid; align-content: center; justify-items: center; gap: var(--space-2xs); min-height: 84px; padding: var(--space-xs); border: var(--rule-bar) solid var(--color-ink); border-radius: var(--radius); background: transparent; color: var(--color-ink); font: 500 var(--text-xl)/1 var(--font-outlier); white-space: nowrap; cursor: pointer; transition: background-color var(--dur-micro) var(--ease-out), transform var(--dur-micro) var(--ease-out); }
-.bet__ways button small { color: var(--color-muted); font: 500 var(--text-sm)/1.2 var(--font-body); }
-.bet__ways button:hover { background: var(--color-paper-2); }
-.bet__ways button:active { transform: translateY(2px); }
-.bet__ways button[data-busy] { background: var(--color-accent); }
-.bet .btn { margin-top: var(--space-md); }
-.bet[aria-busy="true"] button { cursor: progress; }
-
-/* The over they called, on its way. */
-.run { display: grid; gap: var(--space-md); margin-top: var(--space-lg); }
-.meter { padding: var(--space-md); background: var(--color-ink); color: var(--color-paper); }
-.meter strong { font: 500 1em/1 var(--font-outlier); }
-.meter__zones { position: relative; display: grid; grid-template-columns: 6fr 5fr 5fr; gap: 2px; margin-block: var(--space-md) var(--space-sm); }
-.meter__zones span { display: grid; place-items: center; min-height: 36px; background: var(--color-rule-2); color: var(--color-on-ink-2); font: 500 var(--text-sm)/1 var(--font-outlier); }
-.meter__zones [data-picked] { box-shadow: inset 0 0 0 2px var(--color-accent); color: var(--color-paper); }
-.meter__zones [data-picked][data-on] { background: var(--color-accent); color: var(--color-accent-ink); }
-.meter__zones i { position: absolute; top: -6px; bottom: -6px; width: 4px; border-radius: 2px; background: var(--color-paper); box-shadow: 0 0 0 2px var(--color-ink); transition: left var(--dur-long) var(--ease-out); }
-.meter__now { font-size: var(--text-sm); }
-.verdict { display: flex; align-items: center; gap: var(--space-xs); min-height: 48px; padding: var(--space-xs) var(--space-md); background: var(--color-paper-2); animation: verdict var(--dur-long) var(--ease-out); }
-.verdict strong { font: var(--display-weight) var(--text-lg)/1 var(--font-display); text-transform: uppercase; }
-.verdict span { margin-left: auto; font: 500 var(--text-lg)/1 var(--font-outlier); }
-.verdict[data-points="10"] { background: var(--color-accent); color: var(--color-accent-ink); }
-@keyframes verdict { from { opacity: 0; transform: translateY(12px) scale(0.98); } }
-.run__last { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs) var(--space-md); }
-.run__last .verdict { width: 100%; }
-.run__chips { display: flex; gap: var(--space-2xs); }
-.run__chips li { display: grid; place-items: center; min-width: 32px; height: 28px; border-radius: var(--radius); background: var(--color-paper-3); color: var(--color-muted); font: 500 var(--text-sm)/1 var(--font-outlier); }
-.run__chips [data-points="3"] { background: transparent; box-shadow: inset 0 0 0 2px var(--color-ink); color: var(--color-ink); }
-.run__chips [data-points="10"] { background: var(--color-ink); color: var(--color-paper); }
-.run__streak { font-weight: 500; }
+/* The Predict screen: My Five, picking it and playing it, and its table. */
+.no-money { margin-top: var(--space-xl); }
 
 /* My Five: you against the computer, on the one dark band. */
 .versus { margin-inline: calc(var(--space-md) * -1); padding: var(--space-lg) var(--space-md); background: var(--color-ink); color: var(--color-paper); }
@@ -58,6 +15,7 @@
 .versus__line { margin-top: var(--space-md); font-size: var(--text-lg); font-weight: 500; }
 .versus__rank { color: var(--color-on-ink-2); }
 .versus[data-won] .versus__line { width: fit-content; padding: var(--space-2xs) var(--space-xs); background: var(--color-accent); color: var(--color-accent-ink); animation: verdict var(--dur-long) var(--ease-out); }
+@keyframes verdict { from { opacity: 0; transform: translateY(12px) scale(0.98); } }
 
 .again { margin-top: var(--space-lg); }
 .again__ways { display: flex; flex-wrap: wrap; gap: var(--space-sm); margin-block: var(--space-sm); }
@@ -115,14 +73,9 @@
 .lead[aria-pressed="true"] { background: var(--color-accent); }
 .captain .hint { margin-top: var(--space-md); }
 
-.predict .lede + .btn { margin-top: var(--space-lg); }
 .hint { color: var(--color-muted); font-size: var(--text-sm); }
 
 .picked { margin-top: var(--space-lg); padding: var(--space-md); border-top: var(--rule-bar) solid var(--color-rule-2); background: var(--color-paper-2); }
-.picked strong { font: 500 1em/1 var(--font-outlier); }
-
-.table td.word { font: 500 var(--text-sm)/1.7 var(--font-body); color: var(--color-muted); }
-.won { box-shadow: inset 0 -2px 0 var(--color-accent-deep); }
 
 .table--board th:first-child, .table--board td:first-child { width: 4rem; padding-left: var(--space-sm); text-align: left; }
 .table--board th:nth-child(2) { text-align: left; }
@@ -134,7 +87,6 @@
 @media (min-width: 60rem) {
   .predict { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: var(--space-xl); }
   .predict > .block, .predict > div > .block:first-child { margin-top: 0; }
-  .games { max-width: 24rem; }
   .versus { margin-inline: 0; }
   .tray { bottom: 0; margin-inline: 0; }
 }

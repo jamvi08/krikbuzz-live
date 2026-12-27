@@ -3,7 +3,7 @@ import { afterAll, beforeAll, expect, it } from 'vitest';
 import { begun, doing, earned, fiveStart, gainsOf, PER_TEAM, place, RIVAL, sideOf, SIZE, standing, surprise, type Five, type Fives, type MyFive as Mine } from '../src/fives.ts';
 import { LiveMatch, type LiveView } from '../src/live.ts';
 import { bucketOf, nextOver, sameOver, soFar, streak, type Prediction } from '../src/predictions.ts';
-import { PredictScreen, type Game } from '../src/PredictScreen.tsx';
+import { PredictScreen } from '../src/PredictScreen.tsx';
 import { applyBall, newLoop } from '../src/scoring.ts';
 import type { User } from '../src/session.ts';
 import type { FiveTable, MatchInfo, MatchState, MatchStatus, OverId } from '../src/types.ts';
@@ -13,10 +13,9 @@ import { startServer, until } from './server.ts';
 const EMPTY: LiveView = { status: 'live', match: null, state: null, play: null, balls: [], lines: new Map(), summary: null, caughtUp: null, lastResult: null, leaderboard: null, fives: null, chat: null, failures: 0 };
 const user: User = { id: 'me', email: 'meera@example.com', name: 'Meera', role: 'fan' };
 const NONE: Fives = { mine: [], failed: false, reload: () => {}, save: async () => {}, gains: [], form: null };
-const picks = { mine: null, failed: false, reload: () => {}, save: async () => {} };
 
-const text = (view: Partial<LiveView>, fives: Partial<Fives> = {}, who: User | null = user, game: Game = 'five') =>
-  renderToStaticMarkup(<PredictScreen view={{ ...EMPTY, ...view }} retry={() => {}} user={who} picks={picks} fives={{ ...NONE, ...fives }} game={game} />)
+const text = (view: Partial<LiveView>, fives: Partial<Fives> = {}, who: User | null = user) =>
+  renderToStaticMarkup(<PredictScreen view={{ ...EMPTY, ...view }} retry={() => {}} user={who} fives={{ ...NONE, ...fives }} />)
     .replace(/<[^>]+>/g, ' ')
     .replace(/\s+/g, ' ');
 
@@ -96,6 +95,7 @@ it('covers signed out, loading, errors and a match without another over', async 
   const signedOut = text({ match, state }, { mine: null }, null);
   expect(signedOut).toContain('Pick your five');
   expect(signedOut).toContain('0 of 3');
+  expect(signedOut).not.toMatch(/Next over|0-5|6-10/); // the only game here
   expect(signedOut).toContain('No money, no prizes.');
   expect(text({ match, state }, { mine: null })).toContain('Loading your five');
   expect(text({ match, state }, { mine: null, failed: true })).toContain('We could not load your five');

@@ -102,7 +102,7 @@ function SignInForm(props: { joining: boolean; expired: boolean; onSignedIn: Pro
           ? 'It takes a name, an email and a password.'
           : expired
             ? 'Your last sign-in has ended. Sign in again to carry on.'
-            : 'Sign in to predict, chat and ask.'}
+            : 'Sign in to play My Five, chat and ask.'}
       </p>
       <form className="form" ref={form} onSubmit={submit} noValidate aria-busy={busy}>
         {joining && (

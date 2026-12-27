@@ -11,9 +11,8 @@ import type { LiveView } from './live.ts';
 import { Gone, LiveScreen } from './LiveScreen.tsx';
 import { fallBack, firstChoice, PHASES, refreshMatches, useMatches, useWatched, watchMatch } from './matches.ts';
 import { MatchesScreen } from './MatchesScreen.tsx';
-import { usePicks } from './predictions.ts';
 import { pointsNow } from './MyFive.tsx';
-import { PredictScreen, type Game } from './PredictScreen.tsx';
+import { PredictScreen } from './PredictScreen.tsx';
 import { useQuestions } from './questions.ts';
 import { useSavedMatch } from './saved.ts';
 import { currentInnings, oversText, teamById } from './scoring.ts';
@@ -51,18 +50,17 @@ const SCREENS: Screen[] = [...TABS.map(([id]) => id), 'matches', 'account', 'sig
 const isTab = (screen: Screen): screen is Tab => TABS.some(([id]) => id === screen);
 
 /** The open screen lives in the address (#chat), so Back, reload and shared links all work. */
-function useScreen(): { screen: Screen; game: Game } {
+function useScreen(): Screen {
   const follow = (changed: () => void) => {
     window.addEventListener('hashchange', changed);
     return () => window.removeEventListener('hashchange', changed);
   };
   // The portal has pages of its own: #admin/new.
   const screen = useSyncExternalStore(follow, () => SCREENS.find((id) => `#${id}` === location.hash.split('/')[0]) ?? 'live');
-  const game = useSyncExternalStore(follow, (): Game => (location.hash === '#predict/five' ? 'five' : 'over'));
   useEffect(() => {
     if (screen !== 'chat' && screen !== 'ask') window.scrollTo(0, 0); // these open at their end
-  }, [screen, game]);
-  return { screen, game };
+  }, [screen]);
+  return screen;
 }
 
 /** True when the phone itself says that it has no network. */
@@ -80,7 +78,7 @@ const useOffline = () =>
   );
 
 export function App() {
-  const { screen, game } = useScreen();
+  const screen = useScreen();
   const { id, asked } = useWatched();
   const { list, failed } = useMatches(screen === 'matches');
   const listed = !list || list.some((match) => match.id === id);
@@ -90,7 +88,7 @@ export function App() {
     if (instead) fallBack(instead);
   }, [instead]);
   // Nothing of one match may end up in the next, so each gets an app of its own.
-  return <MatchApp key={id} matchId={id} screen={screen} game={game} matches={list} failed={failed} gone={!listed} />;
+  return <MatchApp key={id} matchId={id} screen={screen} matches={list} failed={failed} gone={!listed} />;
 }
 
 /** The first one is there when the page opens. The others come after a tap, and take the focus. */
@@ -99,7 +97,6 @@ let opened = false;
 interface Props {
   matchId: string;
   screen: Screen;
-  game: Game;
   matches: MatchSummary[] | null;
   /** The list could not be loaded. */
   failed: boolean;
@@ -107,7 +104,7 @@ interface Props {
   gone: boolean;
 }
 
-function MatchApp({ matchId, screen, game, matches, failed, gone }: Props) {
+function MatchApp({ matchId, screen, matches, failed, gone }: Props) {
   const { view, retry, hear } = useLiveMatch(matchId);
   const main = useRef<HTMLElement>(null);
   const { user } = useAccount();
@@ -146,16 +143,15 @@ function MatchApp({ matchId, screen, game, matches, failed, gone }: Props) {
   }, [phase, lost]);
   const off = phase === 'off' || (gone && !view.play);
   const many = matches !== null && matches.length > 1;
-  const picks = usePicks(view.match, view.state, user, screen === 'predict', say);
-  const fives = useFives(view.match, view.state, view.play, view.balls[0], user, screen === 'predict' && game === 'five');
+  const fives = useFives(view.match, view.state, view.play, view.balls[0], user, screen === 'predict');
   const five = pointsNow(fives, view.state, view.play);
   const { questions, ask } = useQuestions(view.match?.id, user);
 
   // After signing in, go back to the tab they came from.
   const lastTab = useRef('live');
   useEffect(() => {
-    if (isTab(screen) || screen === 'admin') lastTab.current = screen === 'predict' && game === 'five' ? 'predict/five' : screen;
-  }, [screen, game]);
+    if (isTab(screen) || screen === 'admin') lastTab.current = screen;
+  }, [screen]);
   const [codeSent, setCodeSent] = useState(false);
   const signedIn = ({ name }: User, code = false) => {
     say(`Signed in as ${name}`);
@@ -201,7 +197,7 @@ function MatchApp({ matchId, screen, game, matches, failed, gone }: Props) {
         </a>
         <nav className="tabs" aria-label="Match">
           {TABS.map(([id, label]) => (
-            <a key={id} href={id === 'predict' && five !== null ? '#predict/five' : `#${id}`} aria-current={id === screen ? 'page' : undefined}>
+            <a key={id} href={`#${id}`} aria-current={id === screen ? 'page' : undefined}>
               {label}
               {id === 'predict' && five !== null && (
                 <span className="tabs__five">
@@ -248,7 +244,7 @@ function MatchApp({ matchId, screen, game, matches, failed, gone }: Props) {
         ) : screen === 'live' ? (
           <LiveScreen view={view} retry={retry} saved={saved} offline={offline} team={team} gains={fives.gains} />
         ) : screen === 'predict' ? (
-          <PredictScreen view={view} retry={retry} user={user} picks={picks} fives={fives} game={game} />
+          <PredictScreen view={view} retry={retry} user={user} fives={fives} />
         ) : screen === 'chat' ? (
           <ChatScreen view={view} retry={retry} user={user} onSent={hear} />
         ) : screen === 'ask' ? (

@@ -38,7 +38,7 @@ A fictional T20 match plays forever, one ball every 2.5 seconds. Build in this o
 | 2 | Live: score, run rate, this over, batters, bowler, ball by ball with commentary, full scorecard | `LiveScreen.tsx`, `Scorecard.tsx` |
 | 3 | Last scorecard shown at once on opening, also without a network, with "Score from 17:01" | `saved.ts` |
 | 4 | Account: sign up, sign in, confirm the email, forgot password, sign out | `AccountScreen.tsx`, `session.ts` |
-| 5 | Predict and leaderboard. Then the second game, My Five | `PredictScreen.tsx`, `predictions.ts`; `MyFive.tsx`, `fives.ts` |
+| 5 | Predict: My Five and its table. It is the only game: predicting the runs of the next over was taken off the website on 27 December, and only the server still has it | `MyFive.tsx`, `fives.ts` |
 | 6 | Chat, and Ask the match | `ChatScreen.tsx`, `AskScreen.tsx` |
 | 7 | Pick a team; fours, sixes and wickets play as good or bad news, with vibration | `Moment.tsx`, `moments.ts`, `stadium.ts`, `squad.ts` |
 | 8 | Crowd sound and voice commentary: 10 languages, 2 voices | `crowd.ts`, `commentary.ts`, `calls.ts` |

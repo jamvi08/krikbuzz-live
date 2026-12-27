@@ -233,7 +233,7 @@ The players are fictional on purpose. The AI knows nothing about them except wha
 
 ### Phase 7: Complete frontend (M7)
 
-- **Screens:** Live (scoreboard and ball feed), Predict (with leaderboard), Chat, Ask, Account. The design will be chosen from demo screens first.
+- **Screens:** Live (scoreboard and ball feed), Predict (My Five, with its table), Chat, Ask, Account. The design will be chosen from demo screens first.
 - **States:** a loading placeholder, a friendly empty state, an error with a retry button, and a "Reconnecting" notice.
 - **Accessibility:** everything works by keyboard, buttons have labels, wickets and boundaries are announced to screen readers, text has strong contrast, tap targets are large.
 - **Done when:** the app works on a 320-pixel-wide screen; every action can be done by keyboard; a screen reader can read the score.

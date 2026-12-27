@@ -110,8 +110,9 @@ func TestEveryBallGetsOneTrueLine(t *testing.T) {
 	waitFor(t, "a line for every ball on the first server", complete(near))
 	waitFor(t, "a line for every ball on the second server", complete(far))
 
-	balls, live := allBalls(t, a), 0
+	// The lines first: the match goes on, and a ball is always saved before its line is sent.
 	mine, theirs := bySeq(t, near), bySeq(t, far)
+	balls, live := allBalls(t, a), 0
 	for seq, l := range mine {
 		if other, ok := theirs[seq]; ok && other != l {
 			t.Errorf("ball %d: %+v on one server and %+v on the other", seq, l, other)

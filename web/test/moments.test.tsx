@@ -3,7 +3,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { MomentBand } from '../src/Moment.tsx';
 import { momentOf } from '../src/moments.ts';
-import { drawPaper, drawStadium, IMPACT, type Scene } from '../src/stadium.ts';
+import { drawShow, showLasts } from '../src/squad.ts';
+import { drawStadium, drawStands, IMPACT, type Scene } from '../src/stadium.ts';
 import { TeamRow } from '../src/TeamPicker.tsx';
 import { NEUTRAL } from '../src/team.ts';
 import { playInGo, type Step } from './matches.ts';
@@ -68,100 +69,162 @@ it('says which team a fan is with', () => {
 const SCENES = (['four', 'six', 'wicket'] as const).flatMap((kind) => (['happy', 'sad'] as const).map((mood): Scene => ({ kind, mood })));
 
 it('can draw every moment at any time and on any screen', () => {
-  const look = { ink: 'ink', paper: 'paper', accent: 'accent', accentDeep: 'deep', slate: 'slate', pale: 'pale', font: 'sans-serif' };
-  for (const scene of SCENES) {
-    for (const [width, height] of [[320, 248], [390, 258], [544, 258], [0, 0]] as const) {
-      for (let t = 0; t < 2.6; t += 0.05) {
+  const look = { ink: 'ink', paper: 'paper', accent: 'accent', accentDeep: 'deep', slate: 'slate', pale: 'pale', font: 'sans-serif', skins: ['a', 'b', 'c'], hairs: ['d', 'e', 'f'] };
+  // A small phone, a phone, a phone on its side, a computer; at the top of the page and scrolled down.
+  for (const [width, height, bottom] of [[320, 568, 400], [390, 844, 406], [390, 844, -300], [844, 390, 406], [1280, 800, 408], [0, 0, 0]] as const) {
+    const board = { left: 0, right: width / 2, top: bottom - 350, bottom, strip: bottom - 52 };
+    for (const scene of SCENES) {
+      for (let t = 0; t < showLasts(scene) + 0.1; t += 0.07) {
         const pen = strictPen();
-        drawStadium(pen.context, width, height, t, scene, look);
-        drawPaper(pen.context, width, 700, 366, t - IMPACT[scene.kind], 1.9, look);
+        drawStadium(pen.context, Math.min(width, 544), 298, t, scene, look);
+        drawStands(pen.context, Math.min(width, 544), 350, t, Math.sin(t) ** 2, look);
+        drawShow(pen.context, width, height, t, scene, board, look);
         expect(pen.open()).toBe(0);
       }
     }
   }
 });
 
-/** Refuses what a real canvas refuses, or would silently not draw. */
+it('never lets the show hide the score', () => {
+  const look = { ink: 'ink', paper: 'paper', accent: 'accent', accentDeep: 'deep', slate: 'slate', pale: 'pale', font: 'sans-serif', skins: ['a', 'b', 'c'], hairs: ['d', 'e', 'f'] };
+  const board = { left: 0, right: 390, top: 56, bottom: 406, strip: 354 };
+  for (const scene of SCENES) {
+    for (const [t, from] of [[1, 354], [2.6, 56]] as const) {
+      const pen = strictPen();
+      drawShow(pen.context, 390, 844, t, scene, board, look);
+      // The last thing that happens is that this part is wiped clean: first the strip with the new score, then the scoreboard.
+      expect(pen.last()).toEqual(['clearRect', 0, from, 390, 406 - from]);
+    }
+  }
+});
+
+/** Refuses what a real canvas refuses, or would silently not draw. It is asked a million times, so it checks by hand. */
 function strictPen() {
   let open = 0;
+  let last: unknown[] = [];
+  const need = (ok: boolean, name: string, value: unknown) => {
+    if (!ok) throw new Error(`${name}: ${String(value)}`);
+  };
   const methods: Record<string, (...args: number[]) => unknown> = {
     save: () => open++,
     restore: () => open--,
     measureText: () => ({ width: 60 }),
     createLinearGradient: () => ({ addColorStop() {} }),
     createRadialGradient: () => ({ addColorStop() {} }),
-    arc: (_x, _y, radius) => expect(radius).toBeGreaterThanOrEqual(0),
-    ellipse: (_x, _y, rx, ry) => expect(Math.min(rx!, ry!)).toBeGreaterThanOrEqual(0),
+    arc: (_x, _y, radius) => need(radius! >= 0, 'radius', radius),
+    ellipse: (_x, _y, rx, ry) => need(rx! >= 0 && ry! >= 0, 'radius', [rx, ry]),
   };
   const context = new Proxy({} as Record<string, unknown>, {
     get:
       (_, name: string) =>
       (...args: number[]) => {
-        for (const arg of args) if (typeof arg === 'number') expect(arg, name).toSatisfy(Number.isFinite);
+        last = [name, ...args];
+        for (const arg of args) need(typeof arg !== 'number' || Number.isFinite(arg), name, args);
         return methods[name]?.(...args);
       },
     set: (_, name: string, value) => {
-      if (name === 'globalAlpha') expect(value, name).toSatisfy((alpha: number) => alpha >= 0 && alpha <= 1);
-      if (typeof value === 'string') expect(value, name).not.toMatch(/undefined|NaN/);
+      if (name === 'globalAlpha') need(value >= 0 && value <= 1, name, value);
+      if (name === 'lineWidth') need(value > 0 || value === 0, name, value);
+      if (typeof value === 'string') need(!/undefined|NaN/.test(value), name, value);
       return true;
     },
   });
-  return { context: context as unknown as CanvasRenderingContext2D, open: () => open };
+  return { context: context as unknown as CanvasRenderingContext2D, open: () => open, last: () => last };
 }
 
 afterEach(() => vi.unstubAllGlobals());
 
 it('lets the crowd roar at good news and groan at bad news, but only when it may', async () => {
-  const played: { sound: string; at: number }[] = [];
+  const started: { sound: string; at: number; loop: boolean }[] = [];
+  let stopped = 0;
   const stored = new Map<string, string>();
+  const page = Object.assign(new EventTarget(), { hidden: false });
+  vi.stubGlobal('document', page);
+  vi.stubGlobal('Element', class {});
   vi.stubGlobal('localStorage', { getItem: (key: string) => stored.get(key) ?? null, setItem: (key: string, value: string) => stored.set(key, value) });
   vi.stubGlobal('fetch', async (path: string) => {
     const bytes = readFileSync(`web/public${path}`); // fails if the recording is not there
     return { ok: bytes.length > 10_000, arrayBuffer: async () => path };
   });
+  let touched = false;
+  class Source {
+    buffer = '';
+    loop = false;
+    connect() {}
+    start(at: number) {
+      started.push({ sound: this.buffer.replace(/^.crowd.(.*).mp3$/, '$1'), at, loop: this.loop });
+    }
+    stop() {
+      stopped++;
+    }
+  }
   vi.stubGlobal(
     'AudioContext',
     class {
       state = 'suspended';
       currentTime = 100;
-      resume = async () => void (this.state = 'running');
+      onstatechange = () => {};
+      resume = async () => {
+        if (!touched) return;
+        this.state = 'running';
+        this.onstatechange();
+      };
       decodeAudioData = async (path: string) => path;
-      createGain = () => ({ gain: { setTargetAtTime() {} } });
-      createBufferSource = () => ({
-        buffer: null,
-        connect: (to: unknown) => ({ connect: () => to }),
-        start(at: number) {
-          played.push({ sound: this.buffer!, at });
-        },
-        stop() {},
-      });
+      createGain = () => ({ gain: { value: 1, setTargetAtTime() {} }, connect() {} });
+      createBufferSource = () => new Source();
     },
   );
-  const { react, toggle, wake } = await import('../src/crowd.ts');
-  const heard = async (scene: Scene) => {
-    react(scene);
-    await new Promise((done) => setTimeout(done, 5));
-    return played.splice(0);
+  const { react, sit, toggle } = await import('../src/crowd.ts');
+  const settle = () => new Promise((done) => setTimeout(done, 5));
+  const heard = async (scene?: Scene) => {
+    if (scene) react(scene);
+    await settle();
+    return started.splice(0);
   };
+  const touch = () => page.dispatchEvent(new Event('click'));
+  const turn = (hidden: boolean) => {
+    page.hidden = hidden;
+    page.dispatchEvent(new Event('visibilitychange'));
+  };
+  const HUM = [{ sound: 'hum', at: 0, loop: true }];
 
+  const leave = sit(() => {});
   expect(await heard({ kind: 'six', mood: 'happy' })).toEqual([]); // nobody has touched the page yet
-  wake();
-  const sounds = [];
+  touched = true;
+  touch();
+  expect(await heard()).toEqual(HUM);
+  touch();
+  turn(false);
+  expect(await heard()).toEqual([]); // one hum is enough
+
+  const cheers = new Set<string>();
+  const groans = new Set<string>();
   for (const scene of SCENES) {
-    const [first, ...more] = await heard(scene);
-    expect(more).toEqual([]);
-    expect(first!.at).toBeCloseTo(100 + IMPACT[scene.kind]);
-    sounds.push([scene.mood, first!.sound] as const);
+    const sounds = await heard(scene);
+    for (const { at } of sounds) expect(at).toBeCloseTo(100 + IMPACT[scene.kind]);
+    const [crowd, ...more] = sounds.map(({ sound }) => sound);
+    expect(more).toEqual(scene.mood === 'happy' ? ['drums'] : []);
+    (scene.mood === 'happy' ? cheers : groans).add(crowd!);
   }
-  const cheers = new Set(sounds.filter(([mood]) => mood === 'happy').map(([, sound]) => sound));
-  const groans = new Set(sounds.filter(([mood]) => mood === 'sad').map(([, sound]) => sound));
   expect([cheers.size, groans.size]).toEqual([3, 2]);
   expect([...cheers].filter((sound) => groans.has(sound))).toEqual([]);
 
+  stopped = 0;
+  turn(true);
+  expect(stopped).toBeGreaterThan(0);
+  expect(await heard()).toEqual([]);
+  turn(false);
+  expect(await heard()).toEqual(HUM);
+
   toggle();
-  wake(); // another touch does not undo that
+  touch(); // another touch does not undo that
   expect(await heard({ kind: 'six', mood: 'happy' })).toEqual([]);
   expect(stored.get('krikbuzz.sound')).toBe('off');
   toggle();
-  expect(await heard({ kind: 'six', mood: 'happy' })).toHaveLength(1);
+  expect(await heard()).toEqual(HUM);
+  expect(await heard({ kind: 'six', mood: 'happy' })).toHaveLength(2);
+
+  stopped = 0;
+  leave();
+  expect(stopped).toBeGreaterThan(0);
 });

@@ -17,6 +17,14 @@
   --color-focus: oklch(58% 0.145 125);
   --color-error: oklch(52% 0.19 27);
 
+  /* Only for the people in the drawings */
+  --color-skin-1: oklch(80% 0.065 62);
+  --color-skin-2: oklch(68% 0.085 56);
+  --color-skin-3: oklch(54% 0.08 50);
+  --color-hair-1: oklch(30% 0.035 40);
+  --color-hair-2: oklch(42% 0.075 45);
+  --color-hair-3: oklch(24% 0.02 300);
+
   --font-display: "Saira Condensed", "Arial Narrow", sans-serif;
   --font-body: "Albert Sans", ui-sans-serif, sans-serif;
   --font-outlier: "JetBrains Mono", ui-monospace, monospace;
@@ -52,8 +60,9 @@
   --dur-short: 220ms;
   --dur-long: 420ms;
 
-  --z-paper: 200;
   --z-bar: 300;
+  --z-show: 400;
+  --z-ask: 450;
   --z-skip: 600;
 }
 

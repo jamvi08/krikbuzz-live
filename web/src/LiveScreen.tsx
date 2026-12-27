@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { useCrowd } from './crowd.ts';
+import { useCrowd, wake } from './crowd.ts';
 import type { LiveView } from './live.ts';
-import { MomentBand, useMoment } from './Moment.tsx';
+import { MomentBand, Show, Stands, useMoment } from './Moment.tsx';
 import type { Moment } from './moments.ts';
 import type { SavedMatch } from './saved.ts';
 import { ballSymbol, currentInnings, describeBall, oversText, plural, runRate, situation, surname, symbolName, teamById } from './scoring.ts';
@@ -29,7 +29,7 @@ export function LiveScreen({ view, retry, saved = null, offline = false, team = 
     return (
       <div className="live">
         <div>
-          <Score match={match} state={state} lastResult={lastResult} from={old ? balls[0]?.ts : undefined} moment={moment} />
+          <Score match={match} state={state} lastResult={lastResult} ball={balls[0]} old={old} moment={moment} />
           <ThisOver inn={inn} />
           <AtTheCrease inn={inn} />
           {!old && settings && <div className="settings">{settings}</div>}
@@ -38,6 +38,7 @@ export function LiveScreen({ view, retry, saved = null, offline = false, team = 
         </div>
         <Feed match={match} inn={inn} balls={balls} lines={lines} />
         {view.state && <Announcer ball={balls[0]} />}
+        {moment && <Show key={moment.seq} moment={moment} />}
       </div>
     );
   }
@@ -80,12 +81,14 @@ interface ScoreProps {
   match: MatchInfo;
   state: MatchState;
   lastResult: LiveView['lastResult'];
-  /** Set when this is not live: the time of the last ball we know of. */
-  from?: string;
+  /** The last ball we know of. */
+  ball: Ball | undefined;
+  /** This is not live. */
+  old: boolean;
   moment: Moment | null;
 }
 
-function Score({ match, state, lastResult, from, moment }: ScoreProps) {
+function Score({ match, state, lastResult, ball, old, moment }: ScoreProps) {
   const inn = currentInnings(state);
   const batting = teamById(match, inn.batting);
   const left = match.overs * 6 - inn.balls;
@@ -105,50 +108,67 @@ function Score({ match, state, lastResult, from, moment }: ScoreProps) {
 
   return (
     <section className="score" aria-labelledby="match-name">
-      <p className="score__old" role="status">
-        {from && `No connection. Score from ${when(from)}.`}
-      </p>
-      <h1 id="match-name">{match.title}</h1>
-      <p className="score__venue">
-        {match.venue}, {inn.number === 1 ? 'first' : 'second'} innings
-      </p>
-      <p className="score__line">
-        <span className="score__team">{batting.short}</span>{' '}
-        <span className="score__runs">
-          {inn.runs}/{inn.wickets}
-        </span>{' '}
-        <span className="score__overs">
-          {oversText(inn.balls)} <span>overs</span>
-        </span>
-      </p>
-      <p className="score__need">{situation(match, state)}</p>
-      {showLast && <p className="score__last">Last match: {lastResult!.text}</p>}
-      <dl className="facts">
-        {facts.map(([label, value]) => (
-          <div key={label}>
-            <dt>{label}</dt>
-            <dd>{value}</dd>
-          </div>
-        ))}
-      </dl>
+      <Stands ball={ball} />
+      <div className="score__text">
+        <p className="score__old" role="status">
+          {old && ball && `No connection. Score from ${when(ball.ts)}.`}
+        </p>
+        <h1 id="match-name">{match.title}</h1>
+        <p className="score__venue">
+          {match.venue}, {inn.number === 1 ? 'first' : 'second'} innings
+        </p>
+        <p className="score__line">
+          <span className="score__team">{batting.short}</span>{' '}
+          <span className="score__runs">
+            {inn.runs}/{inn.wickets}
+          </span>{' '}
+          <span className="score__overs">
+            {oversText(inn.balls)} <span>overs</span>
+          </span>
+        </p>
+        <p className="score__need">{situation(match, state)}</p>
+        {showLast && <p className="score__last">Last match: {lastResult!.text}</p>}
+        <dl className="facts">
+          {facts.map(([label, value]) => (
+            <div key={label}>
+              <dt>{label}</dt>
+              <dd>{value}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
       {moment && <MomentBand key={moment.seq} moment={moment} />}
       <SoundButton />
     </section>
   );
 }
 
-/** Crossed out as long as nothing can be heard, also when the browser still waits for the first touch. */
+/** Until the browser allows sound, a button that nobody can miss asks for the click it is waiting for. */
 function SoundButton() {
-  const { on, toggle } = useCrowd();
+  const { sound, toggle } = useCrowd();
+  const on = sound === 'on';
   return (
-    <button className="sound" type="button" data-on={on || undefined} aria-label={on ? 'Turn crowd sound off' : 'Turn crowd sound on'} onClick={toggle}>
-      <svg viewBox="0 0 24 24" aria-hidden="true">
-        <path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" />
-        <path d={on ? 'M15.5 9.2a4 4 0 0 1 0 5.6M18.3 6.6a7.6 7.6 0 0 1 0 10.8' : 'M16 9.5l5 5M21 9.5l-5 5'} />
-      </svg>
-    </button>
+    <>
+      <button className="sound" type="button" data-on={on || undefined} aria-label={on ? 'Turn stadium sound off' : 'Turn stadium sound on'} onClick={toggle}>
+        <Speaker on={on} />
+      </button>
+      {sound === 'waiting' && (
+        <button className="sound-ask" type="button" onClick={wake}>
+          <Speaker on />
+          <span className="sound-ask__tap">Tap for stadium sound</span>
+          <span className="sound-ask__click">Click for stadium sound</span>
+        </button>
+      )}
+    </>
   );
 }
+
+const Speaker = ({ on }: { on: boolean }) => (
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" />
+    <path d={on ? 'M15.5 9.2a4 4 0 0 1 0 5.6M18.3 6.6a7.6 7.6 0 0 1 0 10.8' : 'M16 9.5l5 5M21 9.5l-5 5'} />
+  </svg>
+);
 
 function Chip({ symbol }: { symbol: string }) {
   const kind =

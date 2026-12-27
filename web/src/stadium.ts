@@ -1,3 +1,4 @@
+import { chance, clamp, lit, mix, overshoot, part, slowDown, speedUp, TAU, type Look, type Pen } from './drawing.ts';
 import type { Moment } from './moments.ts';
 
 /**
@@ -9,38 +10,10 @@ import type { Moment } from './moments.ts';
 
 export type Scene = Pick<Moment, 'kind' | 'mood'>;
 
-/** The colours and the face, from styles/tokens.css. */
-export interface Look {
-  ink: string;
-  paper: string;
-  accent: string;
-  accentDeep: string;
-  slate: string;
-  pale: string;
-  font: string;
-}
-
 /** When the ball is hit, reaches the rope or breaks the stumps: the sound and the crowd wait for it. */
 export const IMPACT = { six: 0.5, four: 0.95, wicket: 0.42 };
 /** The picture to show when nothing may move. */
 export const STILL = 1.45;
-
-type Pen = CanvasRenderingContext2D;
-const TAU = Math.PI * 2;
-const clamp = (x: number) => Math.min(1, Math.max(0, x));
-/** How far t is from a to b, 0 to 1. */
-const part = (t: number, a: number, b: number) => clamp((t - a) / (b - a));
-const mix = (a: number, b: number, k: number) => a + (b - a) * k;
-const slowDown = (k: number) => 1 - (1 - k) ** 3;
-const speedUp = (k: number) => k ** 3;
-const overshoot = (k: number) => 1 + 2.7 * (k - 1) ** 3 + 1.7 * (k - 1) ** 2;
-/** A colour that has only this much light on it. */
-const lit = (colour: string, light: number, look: Look) => `color-mix(in oklab, ${colour} ${Math.round(clamp(light) * 100)}%, ${look.ink})`;
-/** Looks random, but is the same every time. */
-const chance = (i: number) => {
-  const x = Math.sin(i * 127.1 + 311.7) * 43758.5453;
-  return x - Math.floor(x);
-};
 
 export function drawStadium(pen: Pen, W: number, H: number, t: number, scene: Scene, look: Look) {
   const u = Math.min(W / 390, H / 260);
@@ -74,6 +47,31 @@ export function drawStadium(pen: Pen, W: number, H: number, t: number, scene: Sc
   pen.restore();
 }
 
+/**
+ * The same place between the big moments: the lamps are low, the crowd sits at the foot of the
+ * scoreboard, and `stir` (0 to 1) is how much the last ball moves them.
+ */
+export function drawStands(pen: Pen, W: number, H: number, t: number, stir: number, look: Look) {
+  const u = Math.min(W / 390, H / 350);
+  pen.fillStyle = look.ink;
+  pen.fillRect(0, 0, W, H);
+  pen.save();
+  sky(pen, W, H, look, false, [0.5, 0.5], false); // no lamps behind the text
+  pen.restore();
+  const s = 15 * u;
+  for (let row = 0; row < 2; row++) {
+    const y = H - (36 - row * 15) * u;
+    const gap = s * 1.32;
+    for (let i = -1; i * gap < W + gap; i++) {
+      const id = 300 + row * 100 + i;
+      const keen = stir * (chance(id + 5) > 0.45 ? 1 : 0.35);
+      const jump = Math.abs(Math.sin(t * 9 + chance(id) * TAU)) * s * 0.4 * keen;
+      pen.fillStyle = pen.strokeStyle = lit(chance(id + 11) > 0.78 ? look.accent : look.slate, 0.55 + row * 0.35, look);
+      fan(pen, (i + row / 2) * gap + (chance(id) - 0.5) * 5 * u, y - jump, s, keen > 0.5 ? clamp(stir * 1.6 - 0.4) : 0, 0);
+    }
+  }
+}
+
 /** How bright the left and the right mast are. When it goes wrong they give up one after the other. */
 function floodlights(t: number, { kind, mood }: Scene): [number, number] {
   if (mood === 'happy') {
@@ -86,7 +84,7 @@ function floodlights(t: number, { kind, mood }: Scene): [number, number] {
   return [fail(0.85), fail(1.2)];
 }
 
-function sky(pen: Pen, W: number, H: number, look: Look, happy: boolean, lights: [number, number]) {
+function sky(pen: Pen, W: number, H: number, look: Look, happy: boolean, lights: [number, number], masts = true) {
   const glow = pen.createLinearGradient(0, 0, 0, H * 0.75);
   glow.addColorStop(0, look.ink);
   glow.addColorStop(1, look.slate);
@@ -109,8 +107,9 @@ function sky(pen: Pen, W: number, H: number, look: Look, happy: boolean, lights:
     pen.lineTo(side ? W * 0.02 : W * 0.4, H * 0.95);
     pen.lineTo(side ? W * 0.6 : W * 0.98, H * 0.95);
     pen.fill();
-    // The mast and its lamps
     pen.globalCompositeOperation = 'source-over';
+    if (!masts) return;
+    // The mast and its lamps
     pen.globalAlpha = 1;
     pen.fillStyle = look.slate;
     pen.fillRect(x - W * 0.004, y, W * 0.008, H * 0.6);
@@ -563,7 +562,6 @@ function rain(pen: Pen, W: number, H: number, u: number, t: number, look: Look) 
 
 /** Paper from two cannons at the foot of the scoreboard (`from`), falling over the whole page. */
 export function drawPaper(pen: Pen, W: number, H: number, from: number, t: number, ends: number, look: Look) {
-  pen.clearRect(0, 0, W, H);
   const wide = Math.min(W, 1100);
   const colours = [look.accent, look.accentDeep, look.paper, look.accent, look.pale, look.accentDeep, look.accent, look.ink];
   for (let i = 0; i < 90; i++) {

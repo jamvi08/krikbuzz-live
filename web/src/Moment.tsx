@@ -2,10 +2,12 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { react } from './crowd.ts';
 import type { LiveView } from './live.ts';
 import { momentOf, type Moment } from './moments.ts';
-import { drawPaper, drawStadium, IMPACT, STILL, type Look } from './stadium.ts';
+import type { Look } from './drawing.ts';
+import { BAND, drawShow, showLasts } from './squad.ts';
+import { drawStadium, drawStands, STILL } from './stadium.ts';
+import type { Ball } from './types.ts';
 
-/** Shorter than the wait for the next ball. */
-const LASTS_MS = 2450;
+const wantsCalm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** The four, six or wicket that has just happened. Balls that were missed, or fell while the app was hidden, are not replayed. */
 export function useMoment({ match, state, balls, status }: LiveView, team: string | null): Moment | null {
@@ -25,51 +27,80 @@ export function useMoment({ match, state, balls, status }: LiveView, team: strin
   useEffect(() => {
     if (!moment) return;
     react(moment);
-    const timer = setTimeout(() => setMoment(null), LASTS_MS);
+    const timer = setTimeout(() => setMoment(null), (wantsCalm() ? BAND : showLasts(moment)) * 1000);
     return () => clearTimeout(timer);
   }, [moment]);
   return moment;
 }
 
+/** For the stylesheet. */
+const lasting = (seconds: number) => ({ '--lasts': `${seconds}s` }) as CSSProperties;
+
+/** Draws picture after picture, with the seconds since the first one, until `draw` says false. Returns how to stop. */
+function film(draw: (t: number) => boolean): () => void {
+  let start: number | undefined;
+  let frame = requestAnimationFrame(function next(now) {
+    if (draw((now - (start ??= now)) / 1000)) frame = requestAnimationFrame(next);
+  });
+  return () => cancelAnimationFrame(frame);
+}
+
 /** Covers the scoreboard for a moment. Screen readers get the same news from the Announcer. */
 export function MomentBand({ moment }: { moment: Moment }) {
   const { mood, text, score } = moment;
-  const stadium = useRef<HTMLCanvasElement>(null);
-  const paper = useRef<HTMLCanvasElement>(null);
-  useEffect(() => play(moment, stadium.current!, paper.current), []);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const look = lookOf(canvas.current!);
+    const { pen, width, height } = sized(canvas.current!, 2);
+    if (wantsCalm()) return drawStadium(pen, width, height, STILL, moment, look);
+    return film((t) => {
+      drawStadium(pen, width, height, t, moment, look);
+      return t < BAND;
+    });
+  }, []);
 
   return (
-    <>
-      <div className={`moment moment--${mood}`} style={{ '--lasts': `${LASTS_MS}ms` } as CSSProperties} aria-hidden="true">
-        <canvas ref={stadium} />
-        <p className="moment__line">
-          <span>{text}</span> <strong>{score}</strong>
-        </p>
-      </div>
-      {mood === 'happy' && <canvas ref={paper} className="moment-paper" aria-hidden="true" />}
-    </>
+    <div className={`moment moment--${mood}`} style={lasting(BAND)} aria-hidden="true">
+      <canvas ref={canvas} />
+      <p className="moment__line">
+        <span>{text}</span> <strong>{score}</strong>
+      </p>
+    </div>
   );
 }
 
-/** Draws until the moment is over. Returns how to stop. */
-function play(moment: Moment, stadium: HTMLCanvasElement, paper: HTMLCanvasElement | null): () => void {
-  const look = lookOf(stadium);
-  const band = sized(stadium, 2);
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    drawStadium(band.pen, band.width, band.height, STILL, moment, look);
-    return () => {};
-  }
+/** The stands around the page: the cheer squad and the fans in front of you. The page under it keeps working. */
+export function Show({ moment }: { moment: Moment }) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    if (wantsCalm()) return;
+    const look = lookOf(canvas.current!);
+    const { pen, width, height } = sized(canvas.current!, 1.5);
+    const [board, strip] = ['.score', '.moment__line'].map((name) => document.querySelector(name)!);
+    return film((t) => {
+      const { left, right, top, bottom } = board!.getBoundingClientRect(); // the page may be scrolled meanwhile
+      drawShow(pen, width, height, t, moment, { left, right, top, bottom, strip: strip!.getBoundingClientRect().top }, look);
+      return t < showLasts(moment);
+    });
+  }, []);
+  return <canvas ref={canvas} className="show" style={lasting(showLasts(moment))} aria-hidden="true" />;
+}
 
-  const page = paper && sized(paper, 1.5);
-  const cannons = paper ? stadium.getBoundingClientRect().bottom - paper.getBoundingClientRect().top : 0;
-  let start: number | undefined;
-  let frame = requestAnimationFrame(function draw(now) {
-    const t = (now - (start ??= now)) / 1000;
-    drawStadium(band.pen, band.width, band.height, t, moment, look);
-    if (page) drawPaper(page.pen, page.width, page.height, cannons, t - IMPACT[moment.kind], LASTS_MS / 1000 - IMPACT[moment.kind], look);
-    frame = requestAnimationFrame(draw);
-  });
-  return () => cancelAnimationFrame(frame);
+/** The stadium behind the score. It is quiet between the big moments, but every ball stirs it a little. */
+export function Stands({ ball }: { ball: Ball | undefined }) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const look = lookOf(canvas.current!);
+    const { pen, width, height } = sized(canvas.current!, 2);
+    const stir = !ball || wantsCalm() ? 0 : ball.runs ? 0.9 : 0.35;
+    if (!stir) return drawStands(pen, width, height, 0, 0, look);
+    return film((t) => {
+      const k = Math.min(1, t / 1.2);
+      drawStands(pen, width, height, t, stir * Math.sin(k * Math.PI), look);
+      return k < 1;
+    });
+  }, [ball?.seq]);
+  return <canvas ref={canvas} className="score__stands" aria-hidden="true" />;
 }
 
 /** Sharp on phones with a fine screen, but only up to a point: twice the detail is four times the work. */
@@ -94,5 +125,7 @@ function lookOf(element: Element): Look {
     slate: token('--color-rule-2'),
     pale: token('--color-on-ink-2'),
     font: token('--font-display'),
+    skins: [1, 2, 3].map((n) => token(`--color-skin-${n}`)),
+    hairs: [1, 2, 3].map((n) => token(`--color-hair-${n}`)),
   };
 }

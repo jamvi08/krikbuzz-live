@@ -3,38 +3,63 @@ import type { Moment } from './moments.ts';
 import { IMPACT } from './stadium.ts';
 
 /**
- * The crowd: real recordings, cut into short files in public/crowd (README, "Credits").
- * A browser stays silent until the page is touched for the first time, so any touch wakes the sound up.
+ * The sound of the stadium: a quiet hum all the time, and a roar, a groan and drums at the big
+ * moments (public/crowd; see README, "Credits"). Browsers stay silent until the page is
+ * touched, clicked or typed on for the first time. Scrolling with a mouse does not count.
  */
 
 const KEY = 'krikbuzz.sound';
 const FADE = 0.12;
+const HUM = { loud: 0.5, from: 0.5, long: 11 };
 
 const FILES = {
-  happy: { six: 'six', four: 'four', wicket: 'wicket' },
-  sad: { six: 'groan', four: 'groan', wicket: 'lost' },
+  happy: { six: ['six', 'drums'], four: ['four', 'drums'], wicket: ['wicket', 'drums'] },
+  sad: { six: ['groan'], four: ['groan'], wicket: ['lost'] },
 };
+
+/** `waiting`: the fan has not switched it off, but the browser still wants a click. */
+type Sound = 'on' | 'off' | 'waiting';
+
+interface Playing {
+  volume: GainNode;
+  sources: AudioBufferSourceNode[];
+}
 
 let wanted = read() !== 'off';
 let context: AudioContext | undefined;
-let playing: { source: AudioBufferSourceNode; volume: GainNode } | undefined;
+let reaction: Playing | undefined;
+let hum: Playing | undefined;
+/** Is the fan looking at the match? */
+let seated = false;
 const sounds = new Map<string, Promise<AudioBuffer>>();
 const listeners = new Set<() => void>();
-const tell = () => listeners.forEach((listener) => listener());
 
-/** Would a cheer be heard right now? */
-const audible = () => wanted && context?.state === 'running';
+const running = () => context?.state === 'running';
+const stateOf = (): Sound => (!wanted || typeof AudioContext === 'undefined' ? 'off' : running() ? 'on' : 'waiting');
 
-/** Call from a tap or a key press: at any other time the browser refuses. */
+/** After anything has changed: start or stop the hum, and tell the button. */
+function tend() {
+  const should = seated && stateOf() === 'on' && !document.hidden;
+  if (should && !hum) startHum();
+  if (!should && hum) {
+    fade(hum);
+    hum = undefined;
+  }
+  listeners.forEach((listener) => listener());
+}
+
+/** Works from a click, a touch or a key press. At any other time most browsers refuse, and we stay `waiting`. */
 export function wake() {
-  if (!wanted) return;
+  if (!wanted || typeof AudioContext === 'undefined') return;
   if (!context) {
     context = new AudioContext();
-    context.onstatechange = tell;
-    for (const file of new Set(Object.values(FILES).flatMap((kinds) => Object.values(kinds)))) void load(file).catch(() => {});
+    context.onstatechange = () => {
+      if (running()) for (const file of new Set(Object.values(FILES).flatMap((kinds) => Object.values(kinds).flat()))) void load(file).catch(() => {});
+      tend();
+    };
   }
   // Phones also stop the sound during a call or behind the lock screen.
-  if (context.state !== 'running') context.resume().catch(() => {});
+  if (!running()) context.resume().catch(() => {});
 }
 
 function load(file: string): Promise<AudioBuffer> {
@@ -49,37 +74,67 @@ function load(file: string): Promise<AudioBuffer> {
   return sound;
 }
 
-/** The stands answer when the ball is hit, reaches the rope or breaks the stumps. */
-export function react({ kind, mood }: Pick<Moment, 'kind' | 'mood'>) {
-  hush();
-  if (!context || !audible()) return;
-  const source = context.createBufferSource();
-  const volume = context.createGain();
-  source.connect(volume).connect(context.destination);
-  const mine = (playing = { source, volume });
-  const at = context.currentTime + IMPACT[kind];
-  load(FILES[mood][kind]).then(
+function player(loud: number): Playing {
+  const volume = context!.createGain();
+  volume.gain.value = loud;
+  volume.connect(context!.destination);
+  return { volume, sources: [] };
+}
+
+function startHum() {
+  const mine = (hum = player(0));
+  load('hum').then(
     (sound) => {
-      if (playing !== mine) return;
+      if (hum !== mine) return;
+      const source = context!.createBufferSource();
       source.buffer = sound;
-      source.start(at, Math.max(0, context!.currentTime - at));
+      source.loop = true;
+      source.loopStart = HUM.from;
+      source.loopEnd = HUM.from + HUM.long;
+      source.connect(mine.volume);
+      source.start(0, HUM.from);
+      mine.sources.push(source);
+      mine.volume.gain.setTargetAtTime(HUM.loud, context!.currentTime, 0.5);
     },
-    () => {}, // no sound is no reason to stop anything else
+    () => {
+      if (hum === mine) hum = undefined;
+    },
   );
 }
 
-/** Fades out what is playing. */
+/** The stands answer when the ball is hit, reaches the rope or breaks the stumps. */
+export function react({ kind, mood }: Pick<Moment, 'kind' | 'mood'>) {
+  hush();
+  if (stateOf() !== 'on') return;
+  const mine = (reaction = player(1));
+  const at = context!.currentTime + IMPACT[kind];
+  for (const file of FILES[mood][kind]) {
+    load(file).then(
+      (sound) => {
+        if (reaction !== mine) return;
+        const source = context!.createBufferSource();
+        source.buffer = sound;
+        source.connect(mine.volume);
+        source.start(at, Math.max(0, context!.currentTime - at));
+        mine.sources.push(source);
+      },
+      () => {}, // no sound is no reason to stop anything else
+    );
+  }
+}
+
+function fade({ volume, sources }: Playing) {
+  volume.gain.setTargetAtTime(0, context!.currentTime, FADE / 3);
+  for (const source of sources) source.stop(context!.currentTime + FADE);
+}
+
 function hush() {
-  if (!context || !playing) return;
-  const { source, volume } = playing;
-  playing = undefined;
-  if (!source.buffer) return;
-  volume.gain.setTargetAtTime(0, context.currentTime, FADE / 3);
-  source.stop(context.currentTime + FADE);
+  if (reaction) fade(reaction);
+  reaction = undefined;
 }
 
 export function toggle() {
-  wanted = !audible();
+  wanted = stateOf() !== 'on';
   try {
     localStorage.setItem(KEY, wanted ? 'on' : 'off');
   } catch {
@@ -87,7 +142,7 @@ export function toggle() {
   }
   if (wanted) wake();
   else hush();
-  tell();
+  tend();
 }
 
 function read(): string | null {
@@ -98,22 +153,31 @@ function read(): string | null {
   }
 }
 
-/** Listens for the first touch. Returns how to stop. */
-function listen(listener: () => void) {
+/** Takes a seat, and waits for the first touch. Returns how to leave. */
+export function sit(listener: () => void) {
   listeners.add(listener);
+  seated = true;
   const touched = (event: Event) => {
     // The sound button decides for itself.
     if (!(event.target instanceof Element && event.target.closest('.sound'))) wake();
   };
-  const turned = () => (document.hidden ? hush() : context && wake());
-  const touches = ['pointerup', 'touchend', 'click', 'keydown'];
+  const turned = () => {
+    if (document.hidden) hush();
+    else wake();
+    tend();
+  };
+  const touches = ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'];
   for (const name of touches) document.addEventListener(name, touched);
   document.addEventListener('visibilitychange', turned);
+  wake(); // some browsers allow it at once, for pages they know well
+  tend();
   return () => {
     listeners.delete(listener);
+    seated = listeners.size > 0;
     for (const name of touches) document.removeEventListener(name, touched);
     document.removeEventListener('visibilitychange', turned);
+    tend();
   };
 }
 
-export const useCrowd = () => ({ on: useSyncExternalStore(listen, audible, () => false), toggle });
+export const useCrowd = () => ({ sound: useSyncExternalStore(sit, stateOf, (): Sound => 'off'), toggle });

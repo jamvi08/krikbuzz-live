@@ -2,7 +2,7 @@
 
 A live cricket match centre for phones. A fictional T20 match plays forever, one ball every 2.5 seconds, and every fan sees each ball as it is bowled. A phone that loses signal gets the balls it missed, in order, when it comes back.
 
-Built so far: the match engine, the live feed, accounts with roles, predictions with a live leaderboard, a moderated fan chat, AI commentary for every ball, AI innings summaries, "Ask the match" by typing or by voice, the score on your lock screen, a night stadium that celebrates (or suffers) with your team, and a scorecard that opens without a network.
+Built so far: the match engine, the live feed, accounts with roles, predictions with a live leaderboard, a moderated fan chat, AI commentary for every ball, AI innings summaries, "Ask the match" by typing or by voice, the score on your lock screen, a night stadium with a cheer squad that celebrates (or suffers) with your team, and a scorecard that opens without a network.
 
 ## Run it on a Mac
 
@@ -63,9 +63,11 @@ The AI never writes a number or a name. It writes blanks, and code fills them in
 
 On the first visit the page asks which team the fan is with, and keeps the answer on the phone. Every four, six and wicket then plays on the scoreboard as good or bad news for that team: a six by the other side is not a celebration. The rule for what is good news is in `web/src/moments.ts`.
 
-- **The picture.** `web/src/stadium.ts` draws a night match on a canvas: crowd, floodlights, ball, stumps, and paper over the whole page. Every picture is worked out from the time alone, so there is nothing to load and nothing to get out of step. Phones set to reduce motion get one still picture.
-- **The crowd.** Real recordings from football stadiums: they roar for good news and groan for bad news, at the moment the ball is hit or the stumps break. Browsers allow sound only after the first touch. The speaker on the scoreboard turns it off, and the phone remembers that.
-- The new score stays readable all the time. Balls that were missed, or fell while the app was hidden, are not played.
+- **The stadium.** `web/src/stadium.ts` draws a night match on a canvas behind the score: stands that stir with every ball, and at the big moments floodlights, flags, ball and stumps.
+- **The show.** `web/src/squad.ts` puts you in the stands: a cheer squad dances over the whole screen behind the fans in front of you, with paper in the air. When your team suffers they stand in the rain with their pom-poms down. One looks and taps through all of it.
+- Every picture is worked out from the time alone, so there is nothing to load and nothing to get out of step. The squad dances to the beat of the drums. Phones set to reduce motion get one still picture and no show.
+- **The sound.** A quiet hum while you watch, a roar and drums for good news, a groan for bad news, at the moment the ball is hit or the stumps break. The crowd is real, from football stadiums. Browsers allow sound only after a first touch, click or key, and scrolling with a mouse does not count, so until then a button asks for it. The speaker on the scoreboard turns it off, and the phone remembers that.
+- The new score stays readable all the time: the squad dances behind it. Balls that were missed, or fell while the app was hidden, are not played.
 
 ## Offline, lock screen and voice
 
@@ -120,7 +122,7 @@ Environment variables for the Go server.
 
 ## Credits
 
-The crowd is cut from two recordings on Wikimedia Commons. We shortened them, faded them in and out, evened out the volume and, for the groans, took away the highest tones.
+The drums (`drums.mp3`) are our own: a bhangra beat made in code. The crowd is cut from two recordings on Wikimedia Commons. We shortened them, faded them in and out, evened out the volume and, for the groans, took away the highest tones.
 
-- [Football Austria vs. Sweden](https://commons.wikimedia.org/wiki/File:WWS_FootballAustriavs.Sweden.ogg) by Torsten Nilsson, Work With Sounds, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): `lost.mp3`, `groan.mp3` and part of `wicket.mp3`.
+- [Football Austria vs. Sweden](https://commons.wikimedia.org/wiki/File:WWS_FootballAustriavs.Sweden.ogg) by Torsten Nilsson, Work With Sounds, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): `hum.mp3`, `lost.mp3`, `groan.mp3` and part of `wicket.mp3`.
 - [Arrowhead Stadium crowd noise](https://commons.wikimedia.org/wiki/File:Arrowhead_Stadium_crowd_noise.wav) by Kj1595, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/): `six.mp3`, `four.mp3` and part of `wicket.mp3`. These three files are under the same licence.

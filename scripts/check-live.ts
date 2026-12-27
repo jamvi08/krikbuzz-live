@@ -10,20 +10,26 @@ const fanCount = Number(process.argv[3] ?? 50);
 const seconds = Number(process.argv[4] ?? 25);
 const problems: string[] = [];
 
-type Fan = { ws: WebSocket; seqs: number[]; at: number[]; delays: number[] };
+type Fan = { ws: WebSocket; seqs: number[]; at: number[]; delays: number[]; joining: number; joined: number };
 
 function join(since: number): Promise<Fan> {
   const ws = new WebSocket(`${site.replace(/^http/, 'ws')}/ws?matchId=demo&since=${since}`);
-  const fan: Fan = { ws, seqs: [], at: [], delays: [] };
+  const asked = performance.now();
+  const fan: Fan = { ws, seqs: [], at: [], delays: [], joining: 0, joined: Infinity };
   ws.onmessage = ({ data }) => {
     const message = JSON.parse(data);
     if (message.type !== 'ball') return;
     fan.seqs.push(message.seq);
     fan.at.push(performance.now());
-    fan.delays.push(Date.now() - Date.parse(message.ts));
+    // A ball from before they were connected is one they had missed. It is not a late one.
+    if (Date.parse(message.ts) >= fan.joined) fan.delays.push(Date.now() - Date.parse(message.ts));
   };
   return new Promise((ok, fail) => {
-    ws.onopen = () => ok(fan);
+    ws.onopen = () => {
+      fan.joining = performance.now() - asked;
+      fan.joined = Date.now();
+      ok(fan);
+    };
     ws.onerror = () => fail(new Error(`cannot connect to ${ws.url}`));
   });
 }
@@ -63,7 +69,9 @@ if (!delays.length) problems.push('no balls arrived');
 if (delays.at(-1)! > 1000) problems.push(`slowest delivery took ${delays.at(-1)}ms (relies on both clocks being right)`);
 if (Math.max(...gaps) > 3000) problems.push(`${Math.round(Math.max(...gaps))}ms passed between two balls`);
 
-console.log(`balls sent: ${sent - from}, deliveries: ${delays.length}`);
+const joining = fans.map((f) => f.joining).sort((a, b) => a - b);
+console.log(`connecting took: median ${Math.round(joining[Math.floor(fanCount / 2)]!)}ms, worst ${Math.round(joining.at(-1)!)}ms`);
+console.log(`balls sent: ${sent - from}, deliveries on time or late: ${delays.length}`);
 console.log(`delay from bowled to received: median ${pct(0.5)}ms, p95 ${pct(0.95)}ms, worst ${delays.at(-1)}ms`);
 console.log(`longest wait between balls: ${Math.round(Math.max(...gaps))}ms`);
 console.log(`returning fan: left at ${lastSeen}, received ${returned.seqs[0]} to ${returned.seqs.at(-1)}`);

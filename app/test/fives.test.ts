@@ -1,4 +1,4 @@
-import { beforeEach, expect, it, vi } from 'vitest';
+import { beforeEach, expect, it } from 'vitest';
 import type { Five, MyFive } from '@web/fives.ts';
 import { newLoop } from '@web/scoring.ts';
 import type { MatchState } from '@web/types.ts';

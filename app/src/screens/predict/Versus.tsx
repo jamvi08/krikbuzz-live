@@ -88,7 +88,7 @@ export function Again({ five, over, onAgain, onNew }: AgainProps) {
 export function Share({ five }: { five: MyFive }) {
   const title = useBoard((board) => board.match!.title);
   const share = () => {
-    const link = `${API}/?match=${encodeURIComponent(match.getBoard().id)}#predict/five`;
+    const link = `${API}/?match=${encodeURIComponent(match.getBoard().id)}#predict`;
     void Phone.share({ message: `My Five scored ${number(five.points)} points in ${title}. Can you beat me? ${link}` }).catch(() => {});
   };
   return (

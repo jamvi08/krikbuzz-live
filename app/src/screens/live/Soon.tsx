@@ -35,7 +35,7 @@ export function Soon() {
         {starts}
       </Text>
       <Text kind="note" style={[styles.pale, styles.hint]}>
-        It opens here by itself. You can already chat and predict the first over.
+        It opens here by itself. You can already chat and pick your five.
       </Text>
     </View>
   );

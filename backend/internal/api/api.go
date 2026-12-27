@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"log/slog"
+	"net"
 	"net/http"
 	"strconv"
 	"time"
@@ -39,6 +40,9 @@ type API struct {
 	Runners map[string]*live.Runner
 	// Alerts are the senders of wicket alerts, by match id. Empty without a key for them.
 	Alerts map[string]*alerts.Alerts
+	// ClientHeader is where the proxy in front of us writes a fan's own address. Empty means
+	// that there is no proxy: then a fan could write anything there, and we do not look.
+	ClientHeader string
 
 	results results
 }
@@ -48,7 +52,7 @@ func (a *API) Handler() http.Handler {
 	r.Use(middleware.Recoverer)
 	r.Get("/ws", a.watch)
 	r.Route("/api", func(r chi.Router) {
-		r.Use(middleware.Compress(5), middleware.SetHeader("Cache-Control", "no-store"))
+		r.Use(fromAnySite, middleware.Compress(5), middleware.SetHeader("Cache-Control", "no-store"))
 		r.Get("/health", func(w http.ResponseWriter, _ *http.Request) {
 			reply(w, http.StatusOK, map[string]string{"status": "ok"})
 		})
@@ -80,6 +84,35 @@ func (a *API) Handler() http.Handler {
 		fail(w, http.StatusMethodNotAllowed, "That method is not allowed here.")
 	})
 	return r
+}
+
+// fromAnySite lets pages on other addresses use the API (CORS). That is safe, because no cookie
+// is involved: a page can only do what the token it already has allows.
+func fromAnySite(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		h := w.Header()
+		h.Set("Access-Control-Allow-Origin", "*")
+		h.Set("Access-Control-Expose-Headers", "Retry-After")
+		if r.Method == http.MethodOptions { // the browser asks first
+			h.Set("Access-Control-Allow-Methods", "GET, POST, DELETE")
+			h.Set("Access-Control-Allow-Headers", "Authorization, Content-Type")
+			h.Set("Access-Control-Max-Age", "7200")
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+// client is the address a request came from.
+func (a *API) client(r *http.Request) string {
+	if a.ClientHeader != "" {
+		if ip := r.Header.Get(a.ClientHeader); ip != "" {
+			return ip
+		}
+	}
+	ip, _, _ := net.SplitHostPort(r.RemoteAddr)
+	return ip
 }
 
 type teamSummary struct {

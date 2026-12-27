@@ -1,0 +1,54 @@
+# Two Go servers that share the fans, with Postgres and Redis. Only the web server on the same
+# machine can reach them. The limits protect whatever else runs there.
+name: krikbuzz
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: 10m, max-file: "3" }
+
+x-api: &api
+  build: ../backend
+  image: krikbuzz-api
+  restart: unless-stopped
+  env_file: .env
+  environment:
+    ADDR: ":8080"
+    DATABASE_URL: postgres://krikbuzz:${POSTGRES_PASSWORD}@postgres:5432/krikbuzz
+    REDIS_URL: redis://redis:6379/0
+    CLIENT_IP_HEADER: X-Real-IP
+  depends_on:
+    postgres: { condition: service_healthy }
+    redis: { condition: service_healthy }
+  mem_limit: 512m
+  cpus: 1
+  logging: *logging
+
+services:
+  api1:
+    <<: *api
+    ports: ["127.0.0.1:8101:8080"]
+  api2:
+    <<: *api
+    ports: ["127.0.0.1:8102:8080"]
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: krikbuzz
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes: ["postgres:/var/lib/postgresql/data"]
+    healthcheck: { test: ["CMD", "pg_isready", "-U", "krikbuzz"], interval: 3s, retries: 20 }
+    mem_limit: 1g
+    cpus: 1
+    logging: *logging
+  redis:
+    image: redis:8-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "128mb"]
+    healthcheck: { test: ["CMD", "redis-cli", "ping"], interval: 3s, retries: 20 }
+    mem_limit: 256m
+    cpus: 0.5
+    logging: *logging
+
+volumes:
+  postgres:

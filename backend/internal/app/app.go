@@ -41,6 +41,8 @@ type Config struct {
 	// The private key for wicket alerts, and how the browser makers can reach us about them.
 	// Without a key there are no alerts.
 	AlertKey, AlertContact string
+	// ClientHeader is where our proxy writes a fan's own address, if there is a proxy.
+	ClientHeader string
 
 	// The rest have sensible defaults and are only changed by tests.
 	rng         cricket.Rng
@@ -206,6 +208,7 @@ func (a *App) start(ctx context.Context, cfg Config) error {
 		ChatRate: &limit.Rate{Redis: a.redis, Max: 5, Window: cfg.chatWindow},
 		AskRate:  &limit.Rate{Redis: a.redis, Max: 10, Window: time.Minute}, Desk: desk,
 		Runners: map[string]*live.Runner{demo.ID: runner}, Alerts: senders,
+		ClientHeader: cfg.ClientHeader,
 	}
 	if cfg.GroqKey != "" {
 		web.Moderator = moderation.New(&ai.Client{

@@ -16,6 +16,7 @@
     "dev:api": "node scripts/make-env.mjs && set -a && . ./.env && set +a && cd backend && go build -o ../dist/api ./cmd/server && exec ../dist/api",
     "dev:web": "vite",
     "build": "vite build",
+    "deploy": "deploy/deploy.sh",
     "test": "concurrently -n go,web -c green,cyan npm:test:go npm:test:web",
     "test:go": "cd backend && go vet ./... && go test -race ./...",
     "test:web": "vitest run",

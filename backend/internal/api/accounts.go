@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
-	"net"
 	"net/http"
 	"net/mail"
 	"strings"
@@ -82,8 +81,7 @@ func (a *API) login(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "Enter your email and password.")
 		return
 	}
-	from, _, _ := net.SplitHostPort(r.RemoteAddr)
-	user, token, err := a.Auth.Login(r.Context(), strings.ToLower(strings.TrimSpace(body.Email)), body.Password, from)
+	user, token, err := a.Auth.Login(r.Context(), strings.ToLower(strings.TrimSpace(body.Email)), body.Password, a.client(r))
 	switch {
 	case errors.Is(err, auth.ErrWrongLogin):
 		fail(w, http.StatusUnauthorized, "Wrong email or password.")

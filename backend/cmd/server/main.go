@@ -44,6 +44,7 @@ func run() error {
 		GeminiKey:     os.Getenv("GEMINI_API_KEY"),
 		AlertKey:      os.Getenv("VAPID_PRIVATE_KEY"),
 		AlertContact:  env("VAPID_CONTACT", "alerts@example.com"),
+		ClientHeader:  os.Getenv("CLIENT_IP_HEADER"),
 	})
 	if err != nil {
 		return err

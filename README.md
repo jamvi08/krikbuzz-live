@@ -108,12 +108,23 @@ A commentator calls every ball. There are phrase books for English, Hindi, Marat
 | `backend/internal/store` | Everything that talks to Postgres |
 | `backend/internal/live` | The live feed: bowling, WebSockets, catching up after a drop |
 | `backend/internal/api` | Which URL does what |
+| `deploy` | Docker, nginx and the script that put it online |
 | `web/src` | The React page |
 | `web/public/crowd` | The sounds of the crowd |
 | `web/public/voice` | The recordings of the commentators |
 | `voices` | What the commentators say in each language, and who they are |
 | `scripts/record-voices.ts` | Records them with ElevenLabs (`npm run record`) |
 | `web/sw.js` | The service worker: opens the app offline and shows alerts |
+
+## Putting it online
+
+Everything runs on one Linux server with Docker: nginx takes the visitors, and shares them between two Go servers that are connected through Redis.
+
+1. Point two names at the server, one for the website and one for the backend, and get a certificate: `sudo certbot certonly --webroot -w /var/www/html -d SITE -d BACKEND`.
+2. Copy `deploy/nginx.conf` to `/etc/nginx/sites-available/krikbuzz` with your names in the place of `SITE` and `BACKEND`, link it in `sites-enabled`, and run `sudo nginx -t && sudo systemctl reload nginx`. Make `/var/www/krikbuzz` and give it to your user.
+3. Write `~/krikbuzz/deploy/.env` on the server with the settings below that have no default, and a `POSTGRES_PASSWORD`. Then `chmod 600` it.
+4. `npm run deploy -- user@server`, now and after every change.
+5. `npm run check:live -- https://SITE` checks it with 50 fans.
 
 ## Settings
 
@@ -127,6 +138,7 @@ Environment variables for the Go server.
 | `GEMINI_API_KEY` | None: no live commentary lines |
 | `VAPID_PRIVATE_KEY` | None: nothing on the lock screen. `npm run dev` makes one. If it changes, phones get a new one the next time a signed-in fan opens the app |
 | `VAPID_CONTACT` | `alerts@example.com`. Use a real email or an https link once the app is online, so that the browser makers can reach you |
+| `CLIENT_IP_HEADER` | None. Behind a proxy: the header in which it writes a fan's own address |
 | `ADDR` | `localhost:8080` |
 | `DATABASE_URL` | `postgres://localhost:5432/krikbuzz` |
 | `REDIS_URL` | `redis://localhost:6379/0` |

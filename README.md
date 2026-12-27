@@ -166,11 +166,11 @@ The AI never writes a number or a name. It writes blanks, and code fills them in
 On the first visit the page asks which team the fan is with, and keeps the answer on the phone. In another match it only asks again if that team is not playing. It can be changed under Settings on the Account page, with or without an account. Every four, six and wicket then plays on the scoreboard as good or bad news for that team: a six by the other side is not a celebration. The rule for what is good news is in `web/src/moments.ts`.
 
 - **The stadium.** `web/src/stadium.ts` draws a night match on a canvas behind the score: stands that stir with every ball, and at the big moments floodlights, flags, ball and stumps.
-- **The show.** `web/src/squad.ts` puts you in the stands: a cheer squad dances over the whole screen behind the fans in front of you, with paper in the air. When your team suffers they stand in the rain with their pom-poms down. One looks and taps through all of it.
+- **The show.** `web/src/squad.ts` puts you in the stands: a cheer squad dances over the whole screen, in front of the scoreboard and behind the fans in the next row, with paper in the air. When your team suffers they stand in the rain with their pom-poms down. One looks and taps through all of it.
 - Every picture is worked out from the time alone, so there is nothing to load and nothing to get out of step. The squad dances to the beat of the drums. Phones set to reduce motion get one still picture and no show.
 - **The sound.** A quiet hum while you watch, a roar and drums for good news, a groan for bad news, at the moment the ball is hit or the stumps break. The crowd is real, from football stadiums. Browsers allow sound only after a first touch, click or key, and scrolling with a mouse does not count, so until then a button asks for it. The speaker on the scoreboard turns it off, and the phone remembers that. On the screens without a scoreboard it is in the bar at the top.
 - **It goes on in every tab.** The crowd and the commentator belong to the app, not to the Live tab, so a fan can chat, pick a five or read a player's page and still hear the match. Only an open microphone, or an answer that is read out, makes the stadium go quiet for a moment (`hold` in `web/src/crowd.ts`).
-- The new score stays readable all the time: the squad dances behind it. Balls that were missed, or fell while the app was hidden, are not played.
+- The scoreboard stays bright behind the squad, and they are gone after about four seconds. Balls that were missed, or fell while the app was hidden, are not played.
 
 ## Commentary in Indian languages
 

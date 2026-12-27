@@ -72,7 +72,7 @@ it('can draw every moment at any time and on any screen', () => {
   const look = { ink: 'ink', paper: 'paper', accent: 'accent', accentDeep: 'deep', slate: 'slate', pale: 'pale', font: 'sans-serif', skins: ['a', 'b', 'c'], hairs: ['d', 'e', 'f'] };
   // A small phone, a phone, a phone on its side, a computer; at the top of the page and scrolled down.
   for (const [width, height, bottom] of [[320, 568, 400], [390, 844, 406], [390, 844, -300], [844, 390, 406], [1280, 800, 408], [0, 0, 0]] as const) {
-    const board = { left: 0, right: width / 2, top: bottom - 350, bottom, strip: bottom - 52 };
+    const board = { left: 0, right: width / 2, top: bottom - 350, bottom };
     for (const scene of SCENES) {
       for (let t = 0; t < showLasts(scene) + 0.1; t += 0.07) {
         const pen = strictPen();
@@ -85,15 +85,15 @@ it('can draw every moment at any time and on any screen', () => {
   }
 });
 
-it('never lets the show hide the score', () => {
+it('lets the squad dance in front of the scoreboard, and keeps the night off it', () => {
   const look = { ink: 'ink', paper: 'paper', accent: 'accent', accentDeep: 'deep', slate: 'slate', pale: 'pale', font: 'sans-serif', skins: ['a', 'b', 'c'], hairs: ['d', 'e', 'f'] };
-  const board = { left: 0, right: 390, top: 56, bottom: 406, strip: 354 };
+  const board = { left: 0, right: 390, top: 56, bottom: 406 };
   for (const scene of SCENES) {
-    for (const [t, from] of [[1, 354], [2.6, 56]] as const) {
+    for (const t of [1, 2.6]) {
       const pen = strictPen();
       drawShow(pen.context, 390, 844, t, scene, board, look);
-      // The last thing that happens is that this part is wiped clean: first the strip with the new score, then the scoreboard.
-      expect(pen.last()).toEqual(['clearRect', 0, from, 390, 406 - from]);
+      // The scoreboard is wiped clean before the first of them is drawn, and never after that.
+      expect(pen.wiped()).toEqual([[0, 0, 390, 844, 'before'], [0, 56, 390, 350, 'before']]);
     }
   }
 });
@@ -101,7 +101,8 @@ it('never lets the show hide the score', () => {
 /** Refuses what a real canvas refuses, or would silently not draw. It is asked a million times, so it checks by hand. */
 function strictPen() {
   let open = 0;
-  let last: unknown[] = [];
+  let squad = false;
+  const wiped: unknown[][] = [];
   const need = (ok: boolean, name: string, value: unknown) => {
     if (!ok) throw new Error(`${name}: ${String(value)}`);
   };
@@ -112,13 +113,16 @@ function strictPen() {
     createLinearGradient: () => ({ addColorStop() {} }),
     createRadialGradient: () => ({ addColorStop() {} }),
     arc: (_x, _y, radius) => need(radius! >= 0, 'radius', radius),
-    ellipse: (_x, _y, rx, ry) => need(rx! >= 0 && ry! >= 0, 'radius', [rx, ry]),
+    ellipse: (_x, _y, rx, ry) => {
+      squad = true; // the shadow under the first of them
+      need(rx! >= 0 && ry! >= 0, 'radius', [rx, ry]);
+    },
+    clearRect: (...where) => wiped.push([...where, squad ? 'after' : 'before']),
   };
   const context = new Proxy({} as Record<string, unknown>, {
     get:
       (_, name: string) =>
       (...args: number[]) => {
-        last = [name, ...args];
         for (const arg of args) need(typeof arg !== 'number' || Number.isFinite(arg), name, args);
         return methods[name]?.(...args);
       },
@@ -129,7 +133,7 @@ function strictPen() {
       return true;
     },
   });
-  return { context: context as unknown as CanvasRenderingContext2D, open: () => open, last: () => last };
+  return { context: context as unknown as CanvasRenderingContext2D, open: () => open, wiped: () => wiped };
 }
 
 afterEach(() => vi.unstubAllGlobals());

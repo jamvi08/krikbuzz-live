@@ -17,13 +17,12 @@ const COUNTS = 8;
 /** How long the view stays, in seconds. */
 export const showLasts = ({ kind, mood }: Scene) => IMPACT[kind] + (mood === 'happy' ? COUNTS * COUNT + 0.35 : 2.6);
 
-/** What stays free: the scoreboard, and while the stadium covers that, only the strip with the news and the score. */
+/** Where the scoreboard is. The squad dances in front of it. */
 export interface Board {
   left: number;
   right: number;
   top: number;
   bottom: number;
-  strip: number;
 }
 
 export function drawShow(pen: Pen, W: number, H: number, t: number, scene: Scene, board: Board, look: Look) {
@@ -41,7 +40,7 @@ export function drawShow(pen: Pen, W: number, H: number, t: number, scene: Scene
   pen.fillRect(0, 0, W, H);
   if (happy) beams(pen, W, H, t, look);
 
-  // The scoreboard has its own lights.
+  // The scoreboard has its own lights, so it stays bright behind the squad.
   pen.clearRect(board.left, board.top, board.right - board.left, board.bottom - board.top);
 
   const places = formation(W, H, board.bottom);
@@ -56,8 +55,6 @@ export function drawShow(pen: Pen, W: number, H: number, t: number, scene: Scene
   if (!happy) rain(pen, W, H, t, look);
 
   if (happy) drawPaper(pen, W, Math.max(H * 0.3, board.bottom), t - hit, lasts - hit, look);
-  const free = mix(board.strip, board.top, part(t, BAND - 0.25, BAND));
-  pen.clearRect(board.left, free, board.right - board.left, board.bottom - free);
 }
 
 interface Place {

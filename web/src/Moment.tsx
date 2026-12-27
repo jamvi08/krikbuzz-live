@@ -92,10 +92,9 @@ export function Show({ moment }: { moment: Moment }) {
     if (wantsCalm()) return;
     const look = lookOf(canvas.current!);
     const { pen, width, height } = sized(canvas.current!, 1.5);
-    const [board, strip] = ['.score', '.moment__line'].map((name) => document.querySelector(name)!);
+    const board = document.querySelector('.score')!;
     return film((t) => {
-      const { left, right, top, bottom } = board!.getBoundingClientRect(); // the page may be scrolled meanwhile
-      drawShow(pen, width, height, t, moment, { left, right, top, bottom, strip: strip!.getBoundingClientRect().top }, look);
+      drawShow(pen, width, height, t, moment, board.getBoundingClientRect(), look); // the page may be scrolled meanwhile
       return t < showLasts(moment);
     });
   }, []);

@@ -18,7 +18,8 @@ function serviceWorker(): Plugin {
     },
     writeBundle({ dir }) {
       const files = readdirSync(dir!, { recursive: true, encoding: 'utf8' })
-        .filter((file) => file !== 'sw.js' && !file.endsWith('.woff') && statSync(join(dir!, file)).isFile()) // every browser that gets here reads woff2
+        // The commentators are too much for a phone to store: it fetches what it plays.
+        .filter((file) => file !== 'sw.js' && !file.startsWith('voice/') && !file.endsWith('.woff') && statSync(join(dir!, file)).isFile()) // every browser that gets here reads woff2
         .sort();
       const hash = createHash('sha256').update(readFileSync('web/sw.js'));
       for (const file of files) hash.update(file).update(readFileSync(join(dir!, file)));

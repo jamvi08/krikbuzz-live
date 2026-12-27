@@ -69,6 +69,15 @@ On the first visit the page asks which team the fan is with, and keeps the answe
 - **The sound.** A quiet hum while you watch, a roar and drums for good news, a groan for bad news, at the moment the ball is hit or the stumps break. The crowd is real, from football stadiums. Browsers allow sound only after a first touch, click or key, and scrolling with a mouse does not count, so until then a button asks for it. The speaker on the scoreboard turns it off, and the phone remembers that.
 - The new score stays readable all the time: the squad dances behind it. Balls that were missed, or fell while the app was hidden, are not played.
 
+## Commentary in Indian languages
+
+A commentator calls every ball. There are phrase books for English, Hindi, Marathi, Tamil, Telugu, Bengali, Gujarati, Kannada, Malayalam and Punjabi, and the app offers those that have been recorded. A fan picks the language and the voice under Settings on the Account page. Before that it is the language of the phone, or English.
+
+- **Recorded once, played forever.** Live AI speech for a ball every 2.5 seconds would cost money for every minute of the match. Instead ElevenLabs records a phrase book: 91 short lines for each voice and language, about 1,700 characters. After that a million fans cost nothing, there is no waiting, and no key is needed on any server.
+- **It cannot say what did not happen.** `web/src/calls.ts` picks the recordings from the ball itself: what it was, and which player. No AI decides anything while the match runs.
+- **It behaves like a commentator.** Big moments interrupt, and the crowd gets quieter while he speaks. If he is still busy when an ordinary ball is bowled, he leaves it out.
+- **To add a voice:** put `ELEVENLABS_API_KEY` in `.env`, add the voice to `voices/voices.json`, and run `npm run record` to see the price, then `npm run record -- --go`. It never records the same line twice, and the app only offers a language once it is complete. The words are in `voices/lines`.
+
 ## Offline, lock screen and voice
 
 - **Offline scorecard.** `web/sw.js` is a service worker: a small program the browser keeps even when no page is open. On the first visit it stores the app itself. The page saves the last scorecard, balls and commentary every 10 seconds and whenever it leaves the screen. Without a network the app opens as usual, and a label says from when the score is. A new version of the app is used at once, and the old one is thrown away.
@@ -101,6 +110,9 @@ On the first visit the page asks which team the fan is with, and keeps the answe
 | `backend/internal/api` | Which URL does what |
 | `web/src` | The React page |
 | `web/public/crowd` | The sounds of the crowd |
+| `web/public/voice` | The recordings of the commentators |
+| `voices` | What the commentators say in each language, and who they are |
+| `scripts/record-voices.ts` | Records them with ElevenLabs (`npm run record`) |
 | `web/sw.js` | The service worker: opens the app offline and shows alerts |
 
 ## Settings

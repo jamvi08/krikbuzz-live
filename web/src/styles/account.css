@@ -30,6 +30,7 @@
 .seg--words label span { min-height: 48px; font: 500 var(--text-md)/1 var(--font-body); }
 .setting + .setting { border-top: var(--rule-hair) solid var(--color-rule); }
 .setting__row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); }
+.setting__field { margin-top: var(--space-sm); }
 .block + .leave { margin-top: var(--space-lg); }
 
 .control p { max-width: 45ch; }

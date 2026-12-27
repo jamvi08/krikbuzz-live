@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { comment } from './commentary.ts';
 import { react } from './crowd.ts';
 import type { LiveView } from './live.ts';
 import { momentOf, type Moment } from './moments.ts';
@@ -20,6 +21,8 @@ export function useMoment({ match, state, balls, status }: LiveView, team: strin
     const next = seen.current !== undefined && ball.seq === seen.current + 1;
     seen.current = ball.seq;
     if (!next || status !== 'live' || document.hidden) return;
+    const inn = state.innings[ball.innings - 1];
+    if (inn) comment(ball, inn);
     const found = momentOf(match, state, ball, team);
     if (found) setMoment(found);
   }, [ball]);

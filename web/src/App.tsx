@@ -4,6 +4,7 @@ import { useAlerts } from './alerts.ts';
 import { AlertsSetting } from './AlertsSetting.tsx';
 import { AskScreen } from './AskScreen.tsx';
 import { ChatScreen } from './ChatScreen.tsx';
+import { CommentarySetting } from './CommentarySetting.tsx';
 import type { LiveView } from './live.ts';
 import { LiveScreen } from './LiveScreen.tsx';
 import { usePicks } from './predictions.ts';
@@ -152,6 +153,7 @@ export function App() {
               match && (
                 <>
                   <TeamRow match={match} team={team} onChange={() => setChoosing(true)} />
+                  <CommentarySetting />
                   <AlertsSetting alerts={alerts} signedIn={user !== null} />
                 </>
               )

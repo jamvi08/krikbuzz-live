@@ -1,0 +1,22 @@
+{
+  "names": {"Velkar": "Velkar", "Naik": "Naik", "Sawant": "Sawant", "Gokhale": "Gokhale", "Parab": "Parab", "Kadam": "Kadam", "Rane": "Rane", "Mhatre": "Mhatre", "Kazi": "Kazi", "Tandel": "Tandel", "Dalvi": "Dalvi", "Bodhan": "Bodhan", "Rathi": "Rathi", "Vemula": "Vemula", "Kolli": "Kolli", "Goud": "Goud", "Ansari": "Ansari", "Sagar": "Sagar", "Shaikh": "Shaikh", "Mudigonda": "Mudigonda", "Alluri": "Alluri", "Palnati": "Palnati"},
+  "dot": ["No run.", "Dot ball."],
+  "one": ["One run.", "They take a single."],
+  "two": ["Two runs.", "They come back for two."],
+  "three": ["Three runs!"],
+  "wide": ["Wide ball."],
+  "noball": ["No ball!"],
+  "bye": ["That goes down as an extra."],
+  "over": ["End of the over.", "And that is the over."],
+  "innings": ["And that is the end of the innings!"],
+  "four": ["Four runs!", "That races away for four!", "Found the boundary!"],
+  "six": ["Six! That is huge!", "It is out of here! Six!", "All the way for six!"],
+  "bowled": ["Bowled! The stumps are broken!"],
+  "caught": ["In the air, and taken!", "Caught! That is out!"],
+  "lbw": ["L B W! That is out!"],
+  "runout": ["Run out!"],
+  "stumped": ["Stumped!"],
+  "fourBy": ["Lovely shot from {name}!", "{name} finds the rope!"],
+  "sixBy": ["What a hit from {name}!", "{name} sends it into the crowd!"],
+  "outBy": ["{name} has to go!", "{name} is out!"]
+}

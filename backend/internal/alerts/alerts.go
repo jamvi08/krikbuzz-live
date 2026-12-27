@@ -244,7 +244,9 @@ func (a *Alerts) tell(ctx context.Context, p store.Phone, body []byte) error {
 		&webpush.Options{
 			HTTPClient: a.client, VAPIDPublicKey: a.PublicKey, VAPIDPrivateKey: a.private, Subscriber: a.contact,
 			TTL: int(worthwhile.Seconds()), Urgency: webpush.UrgencyHigh,
-			Topic: "score", // of those still waiting for a phone, it gets only the last
+			// Of those still waiting for a phone, it gets only the last. Apple refuses the whole
+			// message if this is not base64url: "score" is, by its length, not.
+			Topic: "latest-score",
 		})
 	if err != nil {
 		if inner := (*url.Error)(nil); errors.As(err, &inner) {

@@ -43,6 +43,8 @@ type phone struct {
 	auth []byte
 	t    *testing.T
 
+	overs bool // it wants the score after every over too
+
 	mu     sync.Mutex
 	got    []alerts.Message
 	heads  []http.Header
@@ -61,6 +63,13 @@ func startPhone(t *testing.T) *phone {
 		p.got, p.heads = append(p.got, message), append(p.heads, r.Header)
 		answer := p.answer
 		p.mu.Unlock()
+		// Apple refuses a topic that is not base64url, and then the phone gets nothing at all.
+		// Google does not mind, so "score" worked on Android and never reached an iPhone.
+		if topic := r.Header.Get("Topic"); !readable(topic) {
+			p.t.Errorf("Apple would refuse the topic %q", topic)
+			http.Error(w, `{"reason":"BadWebPushTopic"}`, http.StatusBadRequest)
+			return
+		}
 		if answer != nil {
 			answer(w)
 			return
@@ -69,6 +78,12 @@ func startPhone(t *testing.T) *phone {
 	}))
 	t.Cleanup(p.Close)
 	return p
+}
+
+// readable says whether Apple accepts this topic (RFC 8030: base64url, 32 characters at most).
+func readable(topic string) bool {
+	_, err := b64.DecodeString(topic)
+	return err == nil && len(topic) <= 32
 }
 
 // unlock does what the phone does with a message (RFC 8291 and RFC 8188).
@@ -98,7 +113,7 @@ func (p *phone) unlock(body []byte) (m alerts.Message) {
 }
 
 func (p *phone) subscription() fields {
-	return fields{"endpoint": p.URL + "/push", "expirationTime": nil,
+	return fields{"endpoint": p.URL + "/push", "expirationTime": nil, "overs": p.overs,
 		"keys": fields{"p256dh": b64.EncodeToString(p.key.PublicKey().Bytes()), "auth": b64.EncodeToString(p.auth)}}
 }
 
@@ -178,7 +193,7 @@ func TestEveryWicketIsAlertedOnce(t *testing.T) {
 	}
 
 	head := p.heads[0]
-	if head.Get("TTL") != "120" || head.Get("Urgency") != "high" || head.Get("Topic") != "score" {
+	if head.Get("TTL") != "120" || head.Get("Urgency") != "high" || head.Get("Topic") != "latest-score" {
 		t.Errorf("headers: %v", head)
 	}
 	// Google and the others only accept a message signed with the key the phone was given.
@@ -216,12 +231,9 @@ func TestTheScoreGoesToPhonesThatWantIt(t *testing.T) {
 	a := boot(t, Config{DatabaseURL: freshDatabase(t), AlertKey: alertKey(), anyService: true})
 	token := signUp(t, a, "meera@example.com").Token
 	both, wickets := startPhone(t), startPhone(t)
+	both.overs = true
 	wickets.on(t, a, token)
-	every := both.subscription()
-	every["overs"] = true
-	if r := call(t, a, "POST", alertsPath, token, every); r.Status != 200 {
-		t.Fatal(r.Raw)
-	}
+	both.on(t, a, token)
 	quiet := func(p *phone) (n int) {
 		for _, m := range p.alerted() {
 			if m.Quiet {
@@ -243,6 +255,7 @@ func TestTheScoreGoesToPhonesThatWantIt(t *testing.T) {
 		last = m.Seq
 	}
 	// Changing their mind.
+	both.overs = false
 	both.on(t, a, token)
 	time.Sleep(100 * time.Millisecond)
 	before, more := quiet(both), len(both.alerted())
@@ -287,6 +300,7 @@ func TestAlertsNeverHoldUpABall(t *testing.T) {
 	t.Parallel()
 	a := boot(t, Config{DatabaseURL: freshDatabase(t), AlertKey: alertKey(), anyService: true})
 	p := startPhone(t)
+	p.overs = true // an over always ends, a wicket may take long
 	p.answer = func(http.ResponseWriter) { time.Sleep(time.Second) }
 	p.on(t, a, signUp(t, a, "meera@example.com").Token)
 	f := join(t, a, "")

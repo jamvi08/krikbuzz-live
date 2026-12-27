@@ -20,11 +20,12 @@ export interface Alerts {
 
 /** The browser knows whether notifications are on, but not which ones. */
 const KEY = 'krikbuzz.alerts';
-const wantsOvers = () => {
+/** Phones that turned alerts on before there was a choice get the score too: it is what the lock screen is for. */
+export const remembered = (): Level => {
   try {
-    return localStorage.getItem(KEY) === 'overs';
+    return localStorage.getItem(KEY) === 'wickets' ? 'wickets' : 'overs';
   } catch {
-    return false;
+    return 'wickets';
   }
 };
 const remember = (level: Level) => {
@@ -80,7 +81,7 @@ export function useAlerts(matchId: string | undefined, user: User | null): Alert
       const { key } = await request<{ key: string }>('GET', path);
       const known = await (await pushManager()).getSubscription();
       setKey(key);
-      setLevel(!known ? 'off' : wantsOvers() ? 'overs' : 'wickets');
+      setLevel(known ? remembered() : 'off');
       setState(Notification.permission === 'denied' ? 'blocked' : 'ready');
     };
     find().catch(() => {}); // no alerts on this server, or no way to reach it: then there is nothing to offer

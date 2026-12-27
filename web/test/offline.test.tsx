@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeAll, beforeEach, expect, it, vi } from 'vitest';
-import { subscribe } from '../src/alerts.ts';
+import { remembered, subscribe } from '../src/alerts.ts';
 import type { LiveView } from '../src/live.ts';
 import { LiveScreen } from '../src/LiveScreen.tsx';
 import { loadMatch, saveMatch, type SavedMatch } from '../src/saved.ts';
@@ -12,11 +12,13 @@ import { playInGo } from './matches.ts';
 /** The scorecard without a network, the service worker, and how answers sound. */
 
 const storage = new Map<string, string>();
-vi.stubGlobal('localStorage', {
-  getItem: (key: string) => storage.get(key) ?? null,
-  setItem: (key: string, value: string) => storage.set(key, value),
+beforeEach(() => {
+  storage.clear();
+  vi.stubGlobal('localStorage', {
+    getItem: (key: string) => storage.get(key) ?? null,
+    setItem: (key: string, value: string) => storage.set(key, value),
+  });
 });
-beforeEach(() => storage.clear());
 
 const NOTHING: LiveView = { status: 'connecting', match: null, state: null, balls: [], lines: new Map(), summary: null, caughtUp: null, lastResult: null, leaderboard: null, chat: null, failures: 0 };
 let match: MatchInfo, state: MatchState, balls: Ball[] = [];
@@ -126,6 +128,14 @@ it.each([['Android', true], ['an iPhone', false]])('keeps one scoreboard on the 
   // A wicket takes its place too, and is heard.
   const wicket = await push({ title: 'Wicket!', body: 'Out.', quiet: false, seq: 38 });
   expect(wicket).toEqual([expect.objectContaining({ title: 'Wicket!', body: 'Out.', silent: false, renotify: true })]);
+});
+
+it('shows every over on phones that turned alerts on before there was a choice', () => {
+  expect(remembered()).toBe('overs');
+  for (const level of ['wickets', 'overs'] as const) {
+    localStorage.setItem('krikbuzz.alerts', level);
+    expect(remembered()).toBe(level);
+  }
 });
 
 it('tells the server what this phone wants on its lock screen, and where to send it', async () => {

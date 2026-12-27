@@ -2,24 +2,38 @@ import { useEffect, useState } from 'react';
 import { ApiError, request, type User } from './session.ts';
 
 /**
- * Wicket alerts on this phone. The browser gives us an address where its maker takes
- * messages for this phone, and our server sends every wicket there.
+ * The match on this phone's lock screen. The browser gives us an address where its maker
+ * takes messages for this phone, and our server sends every wicket there, or every over too.
  */
 
-export type AlertState =
-  | 'unavailable'
-  /** An iPhone only allows alerts from pages on its Home Screen. */
-  | 'install'
-  | 'blocked'
-  | 'off'
-  | 'on';
+/** What this phone is told about. */
+export type Level = 'off' | 'wickets' | 'overs';
 
 export interface Alerts {
-  state: AlertState;
+  /** `install`: an iPhone only allows notifications from pages on its Home Screen. */
+  state: 'unavailable' | 'install' | 'blocked' | 'ready';
+  level: Level;
   busy: boolean;
   problem: string;
-  toggle: () => Promise<void>;
+  choose: (level: Level) => Promise<void>;
 }
+
+/** The browser knows whether notifications are on, but not which ones. */
+const KEY = 'krikbuzz.alerts';
+const wantsOvers = () => {
+  try {
+    return localStorage.getItem(KEY) === 'overs';
+  } catch {
+    return false;
+  }
+};
+const remember = (level: Level) => {
+  try {
+    localStorage.setItem(KEY, level);
+  } catch {
+    // Storage is blocked: after a reload this phone goes back to wickets only.
+  }
+};
 
 const supported =
   typeof window !== 'undefined' && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
@@ -31,7 +45,7 @@ const TELL_EVERY_MS = 10 * 60_000;
 
 const pushManager = async () => (await navigator.serviceWorker.ready).pushManager;
 
-async function subscribe(path: string, key: string) {
+export async function subscribe(path: string, key: string, level: Level) {
   const push = await pushManager();
   const ask = () => push.subscribe({ userVisibleOnly: true, applicationServerKey: key });
   const subscription = await ask().catch(async (err: unknown) => {
@@ -41,7 +55,7 @@ async function subscribe(path: string, key: string) {
     await old.unsubscribe();
     return ask();
   });
-  await request('POST', path, subscription);
+  await request('POST', path, { ...subscription.toJSON(), overs: level === 'overs' });
 }
 
 async function unsubscribe(path: string) {
@@ -54,7 +68,8 @@ async function unsubscribe(path: string) {
 
 export function useAlerts(matchId: string | undefined, user: User | null): Alerts {
   const [key, setKey] = useState<string | null>(null);
-  const [state, setState] = useState<AlertState>(onHomeScreenOnly ? 'install' : 'unavailable');
+  const [state, setState] = useState<Alerts['state']>(onHomeScreenOnly ? 'install' : 'unavailable');
+  const [level, setLevel] = useState<Level>('off');
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
   const path = `/api/matches/${matchId}/alerts`;
@@ -65,19 +80,20 @@ export function useAlerts(matchId: string | undefined, user: User | null): Alert
       const { key } = await request<{ key: string }>('GET', path);
       const known = await (await pushManager()).getSubscription();
       setKey(key);
-      setState(Notification.permission === 'denied' ? 'blocked' : known ? 'on' : 'off');
+      setLevel(!known ? 'off' : wantsOvers() ? 'overs' : 'wickets');
+      setState(Notification.permission === 'denied' ? 'blocked' : 'ready');
     };
     find().catch(() => {}); // no alerts on this server, or no way to reach it: then there is nothing to offer
   }, [matchId, path]);
 
   const signedIn = user !== null;
   useEffect(() => {
-    if (state !== 'on' || !signedIn || !key) return;
+    if (state !== 'ready' || level === 'off' || !signedIn || !key) return;
     let last = 0;
     const tell = () => {
       if (document.visibilityState !== 'visible' || Date.now() - last < TELL_EVERY_MS) return;
       last = Date.now();
-      subscribe(path, key).catch(() => (last = 0));
+      subscribe(path, key, level).catch(() => (last = 0));
     };
     tell();
     const timer = setInterval(tell, 60_000);
@@ -86,29 +102,30 @@ export function useAlerts(matchId: string | undefined, user: User | null): Alert
       clearInterval(timer);
       document.removeEventListener('visibilitychange', tell);
     };
-  }, [state, signedIn, key, path]);
+  }, [state, level, signedIn, key, path]);
 
-  const toggle = async () => {
-    if (busy || !key) return;
+  const choose = async (next: Level) => {
+    if (busy || !key || next === level) return;
     setBusy(true);
     setProblem('');
     try {
-      if (state === 'on') {
+      if (next === 'off') {
         await unsubscribe(path);
-        setState('off');
+        setLevel('off');
       } else if ((await Notification.requestPermission()) === 'granted') {
-        await subscribe(path, key);
-        setState('on');
+        await subscribe(path, key, next);
+        remember(next);
+        setLevel(next);
       } else if (Notification.permission === 'denied') {
         setState('blocked');
       } else {
-        setProblem('Your browser needs your permission to show alerts.');
+        setProblem('Your browser needs your permission to show notifications.');
       }
     } catch (err) {
-      setProblem(err instanceof ApiError ? err.message : 'This browser did not turn on alerts. Check its notification settings.');
-      if (state === 'off') await unsubscribe(path).catch(() => {});
+      setProblem(err instanceof ApiError ? err.message : 'This browser did not turn this on. Check its notification settings.');
+      if (level === 'off') await unsubscribe(path).catch(() => {});
     }
     setBusy(false);
   };
-  return { state, busy, problem, toggle };
+  return { state, level, busy, problem, choose };
 }

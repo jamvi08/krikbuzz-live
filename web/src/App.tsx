@@ -1,13 +1,11 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type MouseEvent } from 'react';
 import { AccountScreen } from './AccountScreen.tsx';
 import { useAlerts } from './alerts.ts';
-import { AlertsRow } from './AlertsRow.tsx';
+import { AlertsSetting } from './AlertsSetting.tsx';
 import { AskScreen } from './AskScreen.tsx';
 import { ChatScreen } from './ChatScreen.tsx';
 import type { LiveView } from './live.ts';
 import { LiveScreen } from './LiveScreen.tsx';
-import { useLockScreen } from './lockscreen.ts';
-import { LockScreenRow } from './LockScreenRow.tsx';
 import { usePicks } from './predictions.ts';
 import { PredictScreen } from './PredictScreen.tsx';
 import { useQuestions } from './questions.ts';
@@ -70,7 +68,6 @@ export function App() {
   const [notice, say] = useNotice();
   const { team, choose } = useTeam();
   const [choosing, setChoosing] = useState(false);
-  const lockScreen = useLockScreen(view, team);
   useScoreInTitle(view);
   useEffect(() => void checkSession(), []);
   useEffect(() => {
@@ -146,8 +143,7 @@ export function App() {
             settings={
               <>
                 <TeamRow match={view.match} team={team} onChange={() => setChoosing(true)} />
-                <AlertsRow alerts={alerts} signedIn={user !== null} />
-                <LockScreenRow lockScreen={lockScreen} />
+                <AlertsSetting alerts={alerts} signedIn={user !== null} />
               </>
             }
           />

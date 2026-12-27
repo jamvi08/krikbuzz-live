@@ -2,7 +2,7 @@
 
 A live cricket match centre for phones. A fictional T20 match plays forever, one ball every 2.5 seconds, and every fan sees each ball as it is bowled. A phone that loses signal gets the balls it missed, in order, when it comes back.
 
-Built so far: the match engine, the live feed, accounts with roles, predictions with a live leaderboard, a moderated fan chat, AI commentary for every ball, AI innings summaries, "Ask the match" by typing or by voice, wicket alerts, and a scorecard that opens without a network.
+Built so far: the match engine, the live feed, accounts with roles, predictions with a live leaderboard, a moderated fan chat, AI commentary for every ball, AI innings summaries, "Ask the match" by typing or by voice, the score on your lock screen, a night stadium that celebrates (or suffers) with your team, and a scorecard that opens without a network.
 
 ## Run it on a Mac
 
@@ -59,19 +59,25 @@ The AI never writes a number or a name. It writes blanks, and code fills them in
 - **Innings summaries.** When an innings ends, the AI writes two sentences and three highlights, again with blanks. If it breaks a rule twice, code writes a plain summary from the same facts, and the page does not say that an AI wrote it.
 - **Ask the match.** The AI only works out what is being asked, and picks it from a fixed list such as `top_scorer` or `wicket`. Code looks up the answer and writes the sentence. A question that nothing on the list fits is refused, so no trick in a question can put a number into an answer. The most common questions need no AI at all. A fan can ask 10 questions a minute.
 
-## Your team
+## Your team, and the stadium
 
-On the first visit the page asks which team the fan is with, and keeps the answer on the phone. Every four, six and wicket then plays on the scoreboard as good or bad news for that team: a six by the other side is not a celebration. The new score stays readable all the time. Balls that were missed, or fell while the app was hidden, are not played, and phones set to reduce motion get a still version. The rule for what is good news is in `web/src/moments.ts`.
+On the first visit the page asks which team the fan is with, and keeps the answer on the phone. Every four, six and wicket then plays on the scoreboard as good or bad news for that team: a six by the other side is not a celebration. The rule for what is good news is in `web/src/moments.ts`.
 
-## Offline, alerts, lock screen and voice
+- **The picture.** `web/src/stadium.ts` draws a night match on a canvas: crowd, floodlights, ball, stumps, and paper over the whole page. Every picture is worked out from the time alone, so there is nothing to load and nothing to get out of step. Phones set to reduce motion get one still picture.
+- **The crowd.** Real recordings from football stadiums: they roar for good news and groan for bad news, at the moment the ball is hit or the stumps break. Browsers allow sound only after the first touch. The speaker on the scoreboard turns it off, and the phone remembers that.
+- The new score stays readable all the time. Balls that were missed, or fell while the app was hidden, are not played.
+
+## Offline, lock screen and voice
 
 - **Offline scorecard.** `web/sw.js` is a service worker: a small program the browser keeps even when no page is open. On the first visit it stores the app itself. The page saves the last scorecard, balls and commentary every 10 seconds and whenever it leaves the screen. Without a network the app opens as usual, and a label says from when the score is. A new version of the app is used at once, and the old one is thrown away.
-- **Wicket alerts.** A signed-in fan turns them on on the Live screen. The browser gives us an address at its maker (Google, Apple, Mozilla or Microsoft), and the server that bowls sends every wicket there. Messages are locked with a key only that phone has (RFC 8291) and signed with ours, so nobody else can send alerts to our fans.
-  - A new alert takes the place of the last one, and alerts pause an hour after the fan last opened the app. The demo match never ends, so anything else would be a nuisance.
+- **The score on the lock screen.** A signed-in fan chooses on the Live screen: every wicket, or also the score after every over. The browser gives us an address at its maker (Google, Apple, Mozilla or Microsoft), and the server that bowls sends the news there, so it works with the app closed. Messages are locked with a key only that phone has (RFC 8291) and signed with ours, so nobody else can send alerts to our fans.
+  - There is always one notification, not a pile: each score takes the place of the last. iPhones cannot replace a notification by themselves, so the service worker removes the older one.
+  - Wickets make a sound, scores after an over do not.
+  - They pause an hour after the fan last opened the app. The demo match never ends, so anything else would be a nuisance.
   - Phones tell us where to send alerts, so the server only accepts addresses of the four makers. Otherwise anyone could make it call any address.
   - Alerts are sent beside the match: a slow phone or a slow Google never delays a ball.
   - On an iPhone the page has to be on the Home Screen first. That is Apple's rule, and the page says so.
-- **Lock screen score.** Only native apps can put a box of their own on a locked phone. But any page can play sound, and phones show what is playing there. So while a fan has this on, the page plays a track nobody can hear and writes the score where the name of the song goes, after every ball. Playing sound also keeps the page awake, so the live connection stays open. If the connection drops, the card says so and gives the time of the score. It stops other music, and it ends by itself after three hours.
+  - A box that changes with every ball, like the ones of delivery apps, is only open to apps from the App Store, not to web pages.
 - **Voice Ask.** The browser turns speech into text and reads the answer out. Our server only sees the text, so the same rules against made-up numbers apply. In browsers that cannot listen, such as Firefox, there is no microphone button. Chrome and Safari may send the sound to Google or Apple to understand it.
 - Browsers allow the offline scorecard, alerts and voice only over HTTPS, and on `localhost`.
 
@@ -87,11 +93,12 @@ On the first visit the page asks which team the fan is with, and keeps the answe
 | `backend/internal/story` | Commentary and innings summaries, with the rules that keep them true |
 | `backend/internal/ask` | Reads a question and looks up the answer |
 | `backend/cmd/lines` | Asks an AI for more lines for the collection (`npm run write:lines`) |
-| `backend/internal/alerts` | Sends wicket alerts to phones |
+| `backend/internal/alerts` | Sends wickets and scores to lock screens |
 | `backend/internal/store` | Everything that talks to Postgres |
 | `backend/internal/live` | The live feed: bowling, WebSockets, catching up after a drop |
 | `backend/internal/api` | Which URL does what |
 | `web/src` | The React page |
+| `web/public/crowd` | The sounds of the crowd |
 | `web/sw.js` | The service worker: opens the app offline and shows alerts |
 
 ## Settings
@@ -104,9 +111,16 @@ Environment variables for the Go server.
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | None: no admin account |
 | `GROQ_API_KEY` | None: chat is checked by the word list only |
 | `GEMINI_API_KEY` | None: no live commentary lines |
-| `VAPID_PRIVATE_KEY` | None: no wicket alerts. `npm run dev` makes one. If it changes, phones get a new one the next time a signed-in fan opens the app |
+| `VAPID_PRIVATE_KEY` | None: nothing on the lock screen. `npm run dev` makes one. If it changes, phones get a new one the next time a signed-in fan opens the app |
 | `VAPID_CONTACT` | `alerts@example.com`. Use a real email or an https link once the app is online, so that the browser makers can reach you |
 | `ADDR` | `localhost:8080` |
 | `DATABASE_URL` | `postgres://localhost:5432/krikbuzz` |
 | `REDIS_URL` | `redis://localhost:6379/0` |
 | `BALL_INTERVAL_MS` | `2500` |
+
+## Credits
+
+The crowd is cut from two recordings on Wikimedia Commons. We shortened them, faded them in and out, evened out the volume and, for the groans, took away the highest tones.
+
+- [Football Austria vs. Sweden](https://commons.wikimedia.org/wiki/File:WWS_FootballAustriavs.Sweden.ogg) by Torsten Nilsson, Work With Sounds, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): `lost.mp3`, `groan.mp3` and part of `wicket.mp3`.
+- [Arrowhead Stadium crowd noise](https://commons.wikimedia.org/wiki/File:Arrowhead_Stadium_crowd_noise.wav) by Kj1595, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/): `six.mp3`, `four.mp3` and part of `wicket.mp3`. These three files are under the same licence.

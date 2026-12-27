@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import { useCrowd } from './crowd.ts';
 import type { LiveView } from './live.ts';
 import { MomentBand, useMoment } from './Moment.tsx';
 import type { Moment } from './moments.ts';
@@ -15,7 +16,7 @@ interface Props {
   offline?: boolean;
   /** The team this fan is with, which decides what is good news. */
   team?: string | null;
-  /** Their team, wicket alerts and the lock screen. */
+  /** Their team, and what they get on their lock screen. */
   settings?: ReactNode;
 }
 
@@ -131,7 +132,21 @@ function Score({ match, state, lastResult, from, moment }: ScoreProps) {
         ))}
       </dl>
       {moment && <MomentBand key={moment.seq} moment={moment} />}
+      <SoundButton />
     </section>
+  );
+}
+
+/** Crossed out as long as nothing can be heard, also when the browser still waits for the first touch. */
+function SoundButton() {
+  const { on, toggle } = useCrowd();
+  return (
+    <button className="sound" type="button" data-on={on || undefined} aria-label={on ? 'Turn crowd sound off' : 'Turn crowd sound on'} onClick={toggle}>
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" />
+        <path d={on ? 'M15.5 9.2a4 4 0 0 1 0 5.6M18.3 6.6a7.6 7.6 0 0 1 0 10.8' : 'M16 9.5l5 5M21 9.5l-5 5'} />
+      </svg>
+    </button>
   );
 }
 

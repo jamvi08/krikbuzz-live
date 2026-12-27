@@ -1,6 +1,6 @@
 /*
  * The service worker: a small program the browser keeps even when no page is open. It opens
- * the app without a network, and shows wicket alerts.
+ * the app without a network, and shows the wickets and scores our server sends.
  *
  * vite.config.ts puts two lines on top of it: FILES, everything the app is made of, and
  * VERSION, which changes when any of them does. The scores are not its business: the page
@@ -50,16 +50,23 @@ async function file(request, pathname) {
 }
 
 self.addEventListener('push', (event) => {
-  const { title, body } = event.data.json();
+  const { title, body, quiet, seq } = event.data.json();
   const options = {
     body,
     icon: '/icon-192.png',
     badge: '/badge.png',
-    // A new alert takes the place of the last one instead of piling up, and still makes a sound.
-    tag: 'wicket',
-    renotify: true,
+    data: { seq },
+    // There is one scoreboard on the lock screen: the new one takes the place of the last.
+    tag: 'score',
+    silent: quiet,
+    renotify: !quiet,
   };
-  event.waitUntil(self.registration.showNotification(title, options));
+  const show = async () => {
+    await self.registration.showNotification(title, options);
+    // iPhones do not know tags and would pile them up, so we clear the older ones ourselves.
+    for (const shown of await self.registration.getNotifications()) if (shown.data?.seq !== seq) shown.close();
+  };
+  event.waitUntil(show());
 });
 
 self.addEventListener('notificationclick', (event) => {

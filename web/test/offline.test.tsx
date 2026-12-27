@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeAll, beforeEach, expect, it, vi } from 'vitest';
+import { subscribe } from '../src/alerts.ts';
 import type { LiveView } from '../src/live.ts';
 import { LiveScreen } from '../src/LiveScreen.tsx';
 import { loadMatch, saveMatch, type SavedMatch } from '../src/saved.ts';
@@ -72,10 +73,18 @@ it('says that a score is old only when it is', () => {
 });
 
 /** Runs web/sw.js as a browser would, with these files stored. */
-function startWorker(files: string[], fetch: (request: Request) => Promise<unknown>) {
+function startWorker(files: string[], fetch: (request: Request) => Promise<unknown>, tags = true) {
   const on: Record<string, (event: unknown) => void> = {};
-  const showNotification = vi.fn();
-  const self = { addEventListener: (type: string, listener: (event: unknown) => void) => (on[type] = listener), registration: { showNotification } };
+  /** What is on the lock screen. `tags: false` behaves like an iPhone, which never replaces anything itself. */
+  let shown: { title: string; tag: string; silent: boolean; renotify: boolean; data: { seq: number }; close: () => void }[] = [];
+  const registration = {
+    showNotification: async (title: string, options: Omit<(typeof shown)[number], 'title' | 'close'>) => {
+      const next = { ...options, title, close: () => void (shown = shown.filter((n) => n !== next)) };
+      shown = [...shown.filter(({ tag }) => !tags || tag !== next.tag), next];
+    },
+    getNotifications: async () => shown,
+  };
+  const self = { addEventListener: (type: string, listener: (event: unknown) => void) => (on[type] = listener), registration };
   const caches = { match: async (path: string) => (files.includes(path) ? `stored ${path}` : undefined) };
   new Function('FILES', 'VERSION', 'self', 'caches', 'fetch', 'location', readFileSync('web/sw.js', 'utf8'))(
     files, 'test', self, caches, fetch, { origin: 'https://app.test' },
@@ -85,7 +94,13 @@ function startWorker(files: string[], fetch: (request: Request) => Promise<unkno
     on.fetch!({ request: { url: new URL(url, 'https://app.test').href, method }, respondWith: (response: unknown) => (answer = response) });
     return answer;
   };
-  return { on, get, showNotification };
+  const push = async (message: object) => {
+    let done: unknown;
+    on.push!({ data: { json: () => message }, waitUntil: (work: unknown) => (done = work) });
+    await done;
+    return shown;
+  };
+  return { get, push };
 }
 
 it('opens the app without a network, and leaves everything else alone', async () => {
@@ -103,10 +118,26 @@ it('opens the app without a network, and leaves everything else alone', async ()
   expect(startWorker([], async () => 'x').get('/')).toBe('not touched');
 });
 
-it('shows a wicket alert in place of the one before it', () => {
-  const { on, showNotification } = startWorker(['/'], async () => null);
-  on.push!({ data: { json: () => ({ title: 'Wicket!', body: 'Out.' }) }, waitUntil: () => {} });
-  expect(showNotification).toHaveBeenCalledWith('Wicket!', expect.objectContaining({ body: 'Out.', tag: 'wicket', renotify: true }));
+it.each([['Android', true], ['an iPhone', false]])('keeps one scoreboard on the lock screen of %s', async (_, tags) => {
+  const { push } = startWorker(['/'], async () => null, tags);
+  await push({ title: 'KOK 40/2 (5.0)', body: 'Run rate 8.00', quiet: true, seq: 30 });
+  const over = await push({ title: 'KOK 46/2 (6.0)', body: 'Run rate 7.67', quiet: true, seq: 36 });
+  expect(over).toEqual([expect.objectContaining({ title: 'KOK 46/2 (6.0)', silent: true, renotify: false })]);
+  // A wicket takes its place too, and is heard.
+  const wicket = await push({ title: 'Wicket!', body: 'Out.', quiet: false, seq: 38 });
+  expect(wicket).toEqual([expect.objectContaining({ title: 'Wicket!', body: 'Out.', silent: false, renotify: true })]);
+});
+
+it('tells the server what this phone wants on its lock screen, and where to send it', async () => {
+  const sent: unknown[] = [];
+  const subscription = { toJSON: () => ({ endpoint: 'https://phone.example/1', keys: { p256dh: 'p', auth: 'a' } }) };
+  vi.stubGlobal('navigator', { serviceWorker: { ready: Promise.resolve({ pushManager: { subscribe: async () => subscription } }) } });
+  vi.stubGlobal('fetch', async (path: string, { method, body }: { method: string; body: string }) => {
+    sent.push([method, path, JSON.parse(body)]);
+    return new Response('{}');
+  });
+  for (const level of ['wickets', 'overs'] as const) await subscribe('/api/matches/demo/alerts', 'key', level);
+  expect(sent).toEqual([false, true].map((overs) => ['POST', '/api/matches/demo/alerts', { ...subscription.toJSON(), overs }]));
 });
 
 it('reads scores the way fans say them', () => {

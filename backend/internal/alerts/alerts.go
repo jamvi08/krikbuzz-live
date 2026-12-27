@@ -1,6 +1,7 @@
-// Package alerts tells phones that a wicket has fallen, even when the app is closed. The
-// message goes through the maker of the browser (Google, Apple, Mozilla or Microsoft),
-// locked with a key that only the phone has, so they cannot read it.
+// Package alerts tells phones that a wicket has fallen, and keeps the score on their lock
+// screen after every over, even when the app is closed. The message goes through the maker
+// of the browser (Google, Apple, Mozilla or Microsoft), locked with a key that only the
+// phone has, so they cannot read it.
 package alerts
 
 import (
@@ -45,7 +46,7 @@ var services = []string{
 
 // Directory knows which phones want alerts: Postgres in real life.
 type Directory interface {
-	Phones(ctx context.Context, matchID string) ([]store.Phone, error)
+	Phones(ctx context.Context, matchID string, oversOnly bool) ([]store.Phone, error)
 	RemovePhone(ctx context.Context, matchID, endpoint string) error
 }
 
@@ -53,6 +54,10 @@ type Directory interface {
 type Message struct {
 	Title string `json:"title"`
 	Body  string `json:"body"`
+	// Quiet is for the score after an over: no sound, and only for phones that want it.
+	Quiet bool `json:"quiet"`
+	// Seq is the ball it is about. The phone uses it to clear away what is older.
+	Seq int `json:"seq"`
 }
 
 type Alerts struct {
@@ -121,11 +126,17 @@ func known(address *url.URL) bool {
 // Bowled is told about every ball bowled by this server. It never waits. Only the server
 // that bowls hears of a wicket this way, so nobody is alerted twice.
 func (a *Alerts) Bowled(b *cricket.Ball, after *cricket.State) {
-	if b.Wicket == nil {
+	var m Message
+	switch {
+	case b.Wicket != nil:
+		m = wicket(a.match, b, after)
+	case after.OverEnded():
+		m = over(a.match, b, after)
+	default:
 		return
 	}
 	select {
-	case a.queue <- wicket(a.match, b, after):
+	case a.queue <- m:
 	default:
 		slog.Warn("too many alerts are waiting, one was left out", "seq", b.Seq)
 	}
@@ -143,11 +154,46 @@ func wicket(m *cricket.Match, b *cricket.Ball, after *cricket.State) Message {
 		Title: fmt.Sprintf("Wicket! %s is out for %d", out.Name, out.Runs),
 		Body: fmt.Sprintf("%s %d/%d after %s overs. %s was %s.",
 			m.Team(inn.Batting).Name, b.Score.Runs, b.Score.Wickets, b.Score.Overs, out.Name, out.Out),
+		Seq: b.Seq,
 	}
 	if after.Result != "" {
 		message.Body += fmt.Sprintf(" %s.", after.Result)
 	}
 	return message
+}
+
+// over is the scoreboard after an over, in the few lines a lock screen has room for.
+func over(m *cricket.Match, b *cricket.Ball, after *cricket.State) Message {
+	inn := after.Current()
+	lines := []string{standing(m, after)}
+	if !inn.Done {
+		var batting []string
+		for _, line := range inn.Batters {
+			if line.Out == nil {
+				batting = append(batting, fmt.Sprintf("%s %d (%d)", line.Name, line.Runs, line.Balls))
+			}
+		}
+		lines = append(lines, strings.Join(batting, ", "))
+	}
+	lines = append(lines, fmt.Sprintf("Over %d: %s", inn.Over.Number, strings.Join(inn.Over.Balls, " ")))
+	return Message{
+		Title: fmt.Sprintf("%s %d/%d (%s)", m.Team(inn.Batting).Short, b.Score.Runs, b.Score.Wickets, b.Score.Overs),
+		Body:  strings.Join(lines, "\n"), Quiet: true, Seq: b.Seq,
+	}
+}
+
+// standing says where the match is, in a few words.
+func standing(m *cricket.Match, s *cricket.State) string {
+	inn := s.Current()
+	switch {
+	case s.Result != "":
+		return string(s.Result)
+	case inn.Target != nil:
+		return fmt.Sprintf("Need %d from %s", *inn.Target-inn.Runs, cricket.Plural(m.Overs*6-inn.Balls, "ball"))
+	case inn.Done:
+		return fmt.Sprintf("%s need %d to win", m.Team(inn.Bowling).Name, inn.Runs+1)
+	}
+	return fmt.Sprintf("Run rate %.2f", cricket.RunRate(inn.Runs, inn.Balls))
 }
 
 // Run sends alerts until ctx ends.
@@ -163,7 +209,7 @@ func (a *Alerts) Run(ctx context.Context) {
 }
 
 func (a *Alerts) send(ctx context.Context, m Message) {
-	phones, err := a.phones.Phones(ctx, a.match.ID)
+	phones, err := a.phones.Phones(ctx, a.match.ID, m.Quiet)
 	if err != nil {
 		slog.Error("no alerts sent: the phones could not be read", "err", err)
 		return
@@ -198,7 +244,7 @@ func (a *Alerts) tell(ctx context.Context, p store.Phone, body []byte) error {
 		&webpush.Options{
 			HTTPClient: a.client, VAPIDPublicKey: a.PublicKey, VAPIDPrivateKey: a.private, Subscriber: a.contact,
 			TTL: int(worthwhile.Seconds()), Urgency: webpush.UrgencyHigh,
-			Topic: "wicket", // of those still waiting for a phone, it gets only the last
+			Topic: "score", // of those still waiting for a phone, it gets only the last
 		})
 	if err != nil {
 		if inner := (*url.Error)(nil); errors.As(err, &inner) {

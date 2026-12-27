@@ -178,7 +178,7 @@ func TestEveryWicketIsAlertedOnce(t *testing.T) {
 	}
 
 	head := p.heads[0]
-	if head.Get("TTL") != "120" || head.Get("Urgency") != "high" || head.Get("Topic") != "wicket" {
+	if head.Get("TTL") != "120" || head.Get("Urgency") != "high" || head.Get("Topic") != "score" {
 		t.Errorf("headers: %v", head)
 	}
 	// Google and the others only accept a message signed with the key the phone was given.
@@ -207,6 +207,48 @@ func TestEveryWicketIsAlertedOnce(t *testing.T) {
 	time.Sleep(100 * time.Millisecond)
 	if now := len(p.alerted()); now != atOff {
 		t.Errorf("%d alerts after turning them off", now-atOff)
+	}
+}
+
+// The lock screen shows every over, but only on the phones that asked for it.
+func TestTheScoreGoesToPhonesThatWantIt(t *testing.T) {
+	t.Parallel()
+	a := boot(t, Config{DatabaseURL: freshDatabase(t), AlertKey: alertKey(), anyService: true})
+	token := signUp(t, a, "meera@example.com").Token
+	both, wickets := startPhone(t), startPhone(t)
+	wickets.on(t, a, token)
+	every := both.subscription()
+	every["overs"] = true
+	if r := call(t, a, "POST", alertsPath, token, every); r.Status != 200 {
+		t.Fatal(r.Raw)
+	}
+	quiet := func(p *phone) (n int) {
+		for _, m := range p.alerted() {
+			if m.Quiet {
+				n++
+			}
+		}
+		return n
+	}
+	waitFor(t, "4 overs and 2 wickets", func() bool { return quiet(both) >= 4 && len(wickets.alerted()) >= 2 })
+	if n := quiet(wickets); n > 0 {
+		t.Errorf("%d overs went to a phone that only wants wickets", n)
+	}
+	last := 0
+	for _, m := range both.alerted() {
+		b := allBalls(t, a)[m.Seq]
+		if m.Seq <= last || m.Quiet == (b.Wicket != nil) || !strings.Contains(m.Title+m.Body, fmt.Sprintf("%d/%d", b.Score.Runs, b.Score.Wickets)) {
+			t.Errorf("after %d: %+v", last, m)
+		}
+		last = m.Seq
+	}
+	// Changing their mind.
+	both.on(t, a, token)
+	time.Sleep(100 * time.Millisecond)
+	before, more := quiet(both), len(both.alerted())
+	waitFor(t, "2 more wickets", func() bool { return len(both.alerted()) >= more+2 })
+	if n := quiet(both); n != before {
+		t.Errorf("%d overs after asking for wickets only", n-before)
 	}
 }
 

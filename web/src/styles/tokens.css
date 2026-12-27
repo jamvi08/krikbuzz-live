@@ -52,6 +52,7 @@
   --dur-short: 220ms;
   --dur-long: 420ms;
 
+  --z-paper: 200;
   --z-bar: 300;
   --z-skip: 600;
 }

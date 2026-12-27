@@ -26,7 +26,8 @@ func (a *API) alertKey(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// alertsOn takes what the browser's PushSubscription turns into as JSON.
+// alertsOn takes what the browser's PushSubscription turns into as JSON, and whether the fan
+// wants the score after every over too.
 func (a *API) alertsOn(w http.ResponseWriter, r *http.Request) {
 	sender := a.alerts(w, r)
 	if sender == nil {
@@ -35,11 +36,12 @@ func (a *API) alertsOn(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Endpoint string
 		Keys     struct{ P256dh, Auth string }
+		Overs    bool
 	}
 	if !read(w, r, &body) {
 		return
 	}
-	phone := store.Phone{Endpoint: body.Endpoint, P256dh: body.Keys.P256dh, Auth: body.Keys.Auth}
+	phone := store.Phone{Endpoint: body.Endpoint, P256dh: body.Keys.P256dh, Auth: body.Keys.Auth, Overs: body.Overs}
 	if err := sender.Check(phone); err != nil {
 		fail(w, http.StatusBadRequest, "Sorry, "+err.Error()+".")
 		return

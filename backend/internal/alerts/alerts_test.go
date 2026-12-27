@@ -129,6 +129,63 @@ func TestWhatAnAlertSays(t *testing.T) {
 	}
 }
 
+// The lock screen gets one message for every over and every wicket, and never two for a ball.
+func TestTheScoreAfterEveryOver(t *testing.T) {
+	a := newAlerts(t)
+	m := a.match
+	state, seen := cricket.NewLoop(m, 1, 0), map[string]bool{}
+	rng := random.New(random.NewPCG(7, 0)).Float64
+	for state.Loop < 12 {
+		ball, after, err := cricket.Simulate(m, state, rng, time.Now())
+		if err != nil {
+			t.Fatal(err)
+		}
+		state = after
+		a.Bowled(&ball, after)
+		inn := after.Current()
+		lastOfOver := ball.Legal && ball.Ball == 6 || inn.Done
+		if sent := len(a.queue) == 1; sent != (ball.Wicket != nil || lastOfOver) {
+			t.Fatalf("seq %d: sent %v, wicket %v, last of the over %v", ball.Seq, sent, ball.Wicket != nil, lastOfOver)
+		} else if !sent {
+			continue
+		}
+		got := <-a.queue
+		if got.Seq != ball.Seq || got.Quiet != (ball.Wicket == nil) {
+			t.Fatalf("seq %d: %+v", ball.Seq, got)
+		}
+		if !got.Quiet {
+			continue
+		}
+		if want := fmt.Sprintf("%s %d/%d (%s)", m.Team(inn.Batting).Short, inn.Runs, inn.Wickets, cricket.OversText(inn.Balls)); got.Title != want {
+			t.Errorf("title %q, want %q", got.Title, want)
+		}
+		if strings.ContainsAny(got.Body, "%<>{}") || !strings.HasSuffix(got.Body, strings.Join(inn.Over.Balls, " ")) || len(got.Body) > 160 {
+			t.Errorf("%q", got.Body)
+		}
+		first, _, _ := strings.Cut(got.Body, "\n")
+		switch {
+		case after.Result != "":
+			seen["result"] = first == string(after.Result)
+		case inn.Target != nil:
+			seen["chase"] = first == fmt.Sprintf("Need %d from %s", *inn.Target-inn.Runs, cricket.Plural(m.Overs*6-inn.Balls, "ball"))
+		case inn.Done:
+			seen["break"] = strings.HasSuffix(first, fmt.Sprintf(" need %d to win", inn.Runs+1))
+		default:
+			seen["first innings"] = strings.HasPrefix(first, "Run rate ")
+			for _, line := range inn.Batters {
+				if there := strings.Contains(got.Body, line.Name+" "); there != (line.Out == nil) {
+					t.Errorf("%s, out %v: %q", line.Name, line.Out != nil, got.Body)
+				}
+			}
+		}
+	}
+	for _, moment := range []string{"first innings", "break", "chase", "result"} {
+		if !seen[moment] {
+			t.Errorf("%s: never seen, or wrong", moment)
+		}
+	}
+}
+
 // Whatever happens to the alerts, whoever bowls must be able to go on.
 func TestTheBowlerNeverWaits(t *testing.T) {
 	a, m := newAlerts(t), cricket.DemoMatch()

@@ -6,6 +6,38 @@ A live cricket match centre, made for phones first and laid out for tablets, lap
 
 Built so far: the match engine, the live feed, many matches with an admin portal and moderators, teams with owners who look after them, a page for every team and every player with photos and history, accounts with roles, My Five (pick five players and play against the other fans) with a live table, a prediction API with a leaderboard, a moderated fan chat, AI commentary for every ball, AI innings summaries, voice commentary in ten languages, "Ask the match" by typing or by voice, the score on your lock screen, a night stadium with a cheer squad that celebrates (or suffers) with your team, and a scorecard that opens without a network.
 
+## Test logins
+
+| Where | Who | Email | Password |
+|---|---|---|---|
+| https://hyperfluid.live | Fan | `judge@example.com` | `howzat-2026` |
+| On your own computer | Admin | `ADMIN_EMAIL` in `.env` | `ADMIN_PASSWORD` in `.env` |
+
+- An account of your own takes ten seconds: a name, an email and a password. Nothing has to be confirmed, and any address that ends in `@example.com` will do.
+- Whoever shares the login above also shares its picks: there is one prediction per over and one five per match for each account.
+- The admin login of the live site is not written here. This repository is public, and that login can stop the match everybody watches.
+
+## Feature status
+
+Everything in the brief is built and runs on the live site.
+
+| | Asked for | Status | Where to see it |
+|---|---|---|---|
+| M1 | Sign up, log in, roles checked on the server | Done | Account. Roles: fan, team owner, moderator and admin |
+| M2 | Every ball stored with a number, a scoreboard that is right to the ball | Done | Live |
+| M3 | Every ball to every fan within a second, and missed balls in order | Done | `npm run check:live -- https://hyperfluid.live`. On 27 December: 50 fans, half of the balls within 41 ms, the slowest after 576 ms |
+| M4 | Predict the runs of the next over, with a live leaderboard | Done, on the API only | `POST /api/matches/demo/predictions` and `GET /api/matches/demo/leaderboard`. The website shows a game of our own instead, My Five, with a live table |
+| M5 | Fan chat with a rate limit and AI moderation | Done | Chat |
+| M6 | A line of AI commentary for every ball, and Ask the match | Done | Live and Ask |
+| M7 | Phone first, loading, empty and error states, keyboard and screen reader | Done | Everywhere |
+| G1 | Two servers connected through Redis | Done | `deploy/compose.yaml` |
+| G2 | AI summary with three highlights after an innings | Done | Live, when an innings ends |
+| Bonus | Wicket alerts, an offline scorecard, and asking by voice | Done | Settings on the Account page, the installed page without a network, and the microphone in Ask |
+| Extra | Many matches with an admin portal, pages for teams and players, voice commentary in ten languages, a night stadium | Done | Matches, the scorecard, and Settings |
+| Extra | A phone app for Android and iPhone | Built, not in a store yet | [app/README.md](app/README.md) |
+
+What we know is not perfect: nobody who speaks each of the ten languages has checked the commentary yet, and opening the live connection takes one to three seconds on the live site (the score itself comes sooner).
+
 ## Run it on a Mac
 
 You need Go 1.27, Node 22 or newer, Postgres and Redis:
@@ -21,7 +53,7 @@ Open the address Vite prints, usually http://localhost:5173. To try it on a phon
 
 `npm run dev` is for working on the code. To use the app the way fans get it, with the offline scorecard, run `npm start` instead and open http://localhost:4173.
 
-The first run writes a private `.env` file with random secrets and the admin login (`ADMIN_EMAIL` and `ADMIN_PASSWORD`). Everyone who signs up in the app is a fan. To run the matches, sign in as the admin and tap **Manage matches** on the Account page.
+The first run writes a private `.env` file with random secrets and the admin login (`ADMIN_EMAIL` and `ADMIN_PASSWORD`). Every setting there is, with what it is for, is in [.env.example](.env.example). Everyone who signs up in the app is a fan. To run the matches, sign in as the admin and tap **Manage matches** on the Account page.
 
 For the AI, add two free keys to `.env` and restart: `GROQ_API_KEY` from https://console.groq.com and `GEMINI_API_KEY` from https://aistudio.google.com/apikey. Everything runs without them, but then commentary comes from a ready-made collection, chat is checked by a word list only, and "Ask the match" understands only the most common questions.
 
@@ -182,6 +214,8 @@ A commentator calls every ball. Liam speaks ten languages: English, Hindi, Marat
 
 ## Where things are
 
+How the parts work together, the data model and the trade-offs are in [ARCHITECTURE.md](ARCHITECTURE.md).
+
 | Folder | What is in it |
 |---|---|
 | `backend/internal/cricket` | Scoring rules and the ball simulator |
@@ -251,6 +285,34 @@ Environment variables for the Go server.
 | `DATABASE_URL` | `postgres://localhost:5432/krikbuzz` |
 | `REDIS_URL` | `redis://localhost:6379/0` |
 | `BALL_INTERVAL_MS` | `2500` |
+
+## AI usage log
+
+### To build it
+
+Nearly all of the code, the tests and the documents were written by an AI, [Claude Code](https://claude.com/claude-code) by Anthropic, with the models Claude Opus 5.6 and, for the plan and the first designs, Claude Fable 5.2. The author decided what to build, in which order and with which tools, chose between proposals, tried the app on a phone and sent back what was not good enough.
+
+| Day | Asked of the AI | Decided by the author |
+|---|---|---|
+| 24 Dec | Go through the brief, propose an architecture, build the match engine and the live updates | To work alone, without spending money, and to finish everything mandatory first |
+| 25 Dec | A plan in simple words ([PLAN.md](PLAN.md)), three designs to choose from, the engine and the live feed again in Go, the Live screen, accounts and roles | Go, Vite, Postgres and Redis in place of the first version in TypeScript. The design called Sport |
+| 26 Dec | Predictions, chat with moderation, commentary, summaries, Ask, and the bonus features | The order, one feature at a time |
+| 27 Dec | A better lock screen, the stadium with its sound, recorded voices, putting it online, emails, the admin portal, My Five, pages for teams and players, all screen sizes, and the phone app | Tried it on an iPhone and asked for each of these. Took the prediction of the next over off the website for My Five, and later the computer player |
+
+How we kept it right: tests with a real Postgres and Redis on every push, a test that compares the two versions of the scoring rules over hundreds of matches, and 50 fans on the live site after every deploy. The AI wrote those tests too, so trying it by hand mattered.
+
+### Inside the app
+
+| Job | Model | If it does not answer |
+|---|---|---|
+| Lines for big moments | Gemini 3.1 Flash-Lite, then 3.5 Flash-Lite | A line from the collection |
+| The collection of over 600 lines | Gemini 3.6 Flash, written once with `npm run write:lines` | It is in the repository |
+| Innings summaries | Gemini 3.5 Flash-Lite, then 3.1 Flash-Lite, then gpt-oss-120b on Groq | Code writes a plain summary |
+| Understanding a question | gpt-oss-120b on Groq, then the two Gemini models | The most common questions need no AI |
+| Chat moderation | gpt-oss-safeguard-20b, then Qwen 3.8 27B, then gpt-oss-20b, all on Groq | A list of words |
+| The commentators' voices | ElevenLabs, recorded once | They are files in the repository |
+
+What the models may and may not do is under [How the AI is kept from making things up](#how-the-ai-is-kept-from-making-things-up).
 
 ## Credits
 

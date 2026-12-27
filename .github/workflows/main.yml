@@ -20,9 +20,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: # the page tests start the real server too
+        include:
           - { name: Go tests, run: npm run test:go }
-          - { name: Page tests, run: npm run typecheck && npm run test:web }
+          # These start the real server too. Building it first keeps them from waiting for it.
+          - { name: Page tests, run: npm run typecheck && go build -C backend ./cmd/... && npm run test:web }
     services:
       postgres:
         image: postgres:16-alpine

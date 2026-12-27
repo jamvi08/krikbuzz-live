@@ -1,8 +1,10 @@
 import * as Haptics from 'expo-haptics';
+import { signed } from '@web/fives.ts';
 import type { Moment } from '@web/moments.ts';
 import { match } from '@/live/match.ts';
 import { watchBalls } from '@/live/moments.ts';
 import { teamOf } from '@/live/team.ts';
+import { gainOf } from '@/predict/mine.ts';
 import { comment, react, sit } from '@/sound/sound.ts';
 import { stadium } from '../../../modules/stadium';
 
@@ -20,7 +22,8 @@ export function watch() {
     onMoment: (moment) => {
       if (teamOf(match.getBoard().match) === null) return; // the question which team they are with is open
       react(moment);
-      void stadium.play(moment.kind, moment.mood === 'happy', moment.text, moment.score);
+      const gain = gainOf(moment.seq);
+      void stadium.play(moment.kind, moment.mood === 'happy', moment.text + (gain ? `\n${signed(gain)} for your five` : ''), moment.score);
       clearTimeout(blow);
       blow = setTimeout(shake, stadium.hits[moment.kind] * 1000, moment);
     },

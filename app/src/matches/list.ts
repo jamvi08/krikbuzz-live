@@ -2,6 +2,7 @@ import type { MatchSummary } from '@web/types.ts';
 import { useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 import { request } from '../account/account.ts';
+import { Choice } from '../choice.ts';
 import { match, useBoard, watchMatch } from '../live/match.ts';
 import type { Board } from '../live/store.ts';
 import { firstChoice } from './words.ts';
@@ -22,6 +23,10 @@ const subscribe = (listener: () => void) => {
   return () => void listeners.delete(listener);
 };
 
+/** How many there were the last time, so that the way to the others is there from the first moment on. */
+const many = new Choice('matches', 0);
+export const useMany = many.useValue;
+
 export const useMatches = () => useSyncExternalStore(subscribe, () => matches);
 
 /** The fan chose their match since they opened the app. */
@@ -31,6 +36,7 @@ export async function refreshMatches() {
   try {
     const { matches: list } = await request<{ matches: MatchSummary[] }>('GET', '/api/matches');
     matches = { list, failed: false };
+    many.set(list.length);
     // They only opened the app, and the match from last time is not there any more: take another.
     const board = match.getBoard();
     const other = firstChoice(list);

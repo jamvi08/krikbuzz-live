@@ -11,7 +11,8 @@ import { Text } from '@/ui/Text.tsx';
 export default function Account() {
   const { user, expired } = useAccount();
   return (
-    <Page>
+    // Whoever comes or goes starts at the top.
+    <Page key={user?.id ?? ''}>
       {user ? (
         <Profile user={user} />
       ) : (

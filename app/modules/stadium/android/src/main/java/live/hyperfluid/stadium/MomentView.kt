@@ -148,10 +148,15 @@ internal class MomentView(context: Context, private val scene: Scene, private va
     val figures = ink.measureText(score)
     canvas.drawText(score, W - EDGE - figures, middle(H), ink)
     ink.typeface = faces.body
-    ink.textSize = 18 * textScale
-    // A long name makes the words a little smaller.
-    ink.textSize *= min(1f, (W - 3 * EDGE - figures) / ink.measureText(news))
-    canvas.drawText(news, EDGE, middle(H), ink)
+    // What it brought their five goes under the news.
+    val lines = news.split('\n')
+    val size = if (lines.size > 1) 16 * min(textScale, 1.1f) else 18 * textScale
+    for ((i, line) in lines.withIndex()) {
+      ink.textSize = size
+      // A long name makes the words a little smaller.
+      ink.textSize *= min(1f, (W - 3 * EDGE - figures) / ink.measureText(line))
+      canvas.drawText(line, EDGE, middle(H) + (i - (lines.size - 1) / 2f) * size * 1.3f, ink)
+    }
   }
 
   private fun middle(H: Float) = H - STRIP / 2 - (ink.ascent() + ink.descent()) / 2

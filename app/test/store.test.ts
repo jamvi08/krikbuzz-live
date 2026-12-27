@@ -31,6 +31,36 @@ it('shows the saved scoreboard until the live one is there', () => {
   expect(statusText(store.getBoard())).toBe('Live');
 });
 
+it('shows the score of this moment while the connection still opens', async () => {
+  server.bowl(1, 4);
+  const saved = copyOf(server);
+  server.bowl(6, 6);
+  let answer: (now: SavedMatch) => void = () => {};
+  const quick = vi.fn(() => new Promise<SavedMatch>((resolve) => (answer = resolve)));
+  const store = new MatchStore({ matchId: 'demo', url, WebSocket: server.WebSocket, saved, quick });
+  store.setAwake(true);
+  expect(store.getBoard()).toMatchObject({ saved: true, state: { seq: 2 } });
+  answer(copyOf(server));
+  await vi.advanceTimersByTimeAsync(0);
+  expect(store.getBoard()).toMatchObject({ saved: false, linked: false, state: { seq: 4 } });
+  expect(isOld(store.getBoard())).toBe(false);
+  expect(server.last.url).not.toContain('since'); // it still needs all that a snapshot brings
+
+  server.bowl(1);
+  server.welcome();
+  expect(store.getBoard()).toMatchObject({ linked: true, state: { seq: 5 } });
+
+  // An answer that is late, or for another match, changes nothing.
+  store.watch('other');
+  const late = answer;
+  store.watch('demo');
+  server.welcome();
+  late(copyOf(server));
+  await vi.advanceTimersByTimeAsync(0);
+  expect(store.getBoard()).toMatchObject({ linked: true, state: { seq: 5 } });
+  expect(quick).toHaveBeenCalledTimes(3);
+});
+
 it('has no connection and no timers in the background, and catches up in one step', () => {
   const store = open();
   store.setAwake(true);

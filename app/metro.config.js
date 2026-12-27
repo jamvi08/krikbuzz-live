@@ -15,6 +15,8 @@ config.resolver.resolveRequest = (context, name, platform) => {
   // Jetpack Compose, and a font of 1 MB with thousands of symbols.
   if (name.startsWith('@expo/ui') || name === 'expo-symbols') return { type: 'sourceFile', filePath: path.join(__dirname, 'no-toolbar.js') };
   const fromWeb = context.originModulePath.startsWith(web + path.sep);
+  // The rules of the games ask the server through the session. Here that is this app's own.
+  if (fromWeb && name === './session.ts') return { type: 'sourceFile', filePath: path.join(__dirname, 'src/account/account.ts') };
   if (fromWeb && !name.startsWith('.')) return context.resolveRequest({ ...context, originModulePath: own }, name, platform);
   return context.resolveRequest(context, name, platform);
 };

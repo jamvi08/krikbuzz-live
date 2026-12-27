@@ -2,18 +2,40 @@ import { addNetworkStateListener, getNetworkStateAsync, type NetworkState } from
 import { useState, useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 import { plural } from '@web/scoring.ts';
+import type { Ball, MatchInfo, MatchState, MatchStatus } from '@web/types.ts';
+import { request } from '../account/account.ts';
 import { Choice } from '../choice.ts';
 import { socketUrl } from '../config.ts';
 import { DEMO } from '../matches/words.ts';
 import { say } from '../ui/notice.ts';
 import { storage } from '../storage.ts';
 import { keeper, loadMatch } from './saved.ts';
-import { MatchStore, remember, shallow, type Board } from './store.ts';
+import { MatchStore, remember, shallow, type Board, type SavedMatch } from './store.ts';
 
 const watched = new Choice('match', DEMO);
 
+/** As many balls as a snapshot has. */
+const RECENT = 30;
+
+async function quick(matchId: string): Promise<SavedMatch> {
+  const path = `/api/matches/${encodeURIComponent(matchId)}`;
+  const { match, state, status } = await request<{ match: MatchInfo; state: MatchState; status: MatchStatus }>('GET', path);
+  const { balls } = await request<{ balls: Ball[] }>('GET', `${path}/balls?since=${Math.max(0, state.seq - RECENT)}`);
+  const { phase, startsAt, note, repeats } = status;
+  const known = loadMatch(storage, matchId);
+  return {
+    match,
+    state,
+    play: { phase, startsAt, note, repeats },
+    balls: balls.filter(({ seq }) => seq <= state.seq).reverse(),
+    lines: known?.lines ?? new Map(),
+    summary: known?.summary ?? null,
+    lastResult: state.result ? { loop: state.loop, text: state.result } : (known?.lastResult ?? null),
+  };
+}
+
 /** The match, wired to this phone. */
-export const match = new MatchStore({ matchId: watched.get(), url: socketUrl, WebSocket, saved: loadMatch(storage, watched.get()) });
+export const match = new MatchStore({ matchId: watched.get(), url: socketUrl, WebSocket, quick, saved: loadMatch(storage, watched.get()) });
 const copy = keeper(storage);
 
 /** From now on, everything in the app is about this match. */
@@ -56,13 +78,19 @@ export function follow() {
 }
 
 /**
- * Reads a small piece of the scoreboard. The component is only drawn again when that piece says
- * something new. `select` is fixed when the component appears.
+ * Reads a small piece of what a store knows. The component is only drawn again when that piece says
+ * something new. `select` is fixed until `on`, whatever else it depends on, changes.
  */
-export function useBoard<T>(select: (board: Board) => T): T {
-  const [read] = useState(() => {
+export function usePiece<S, T>(subscribe: (listener: () => void) => () => void, get: () => S, select: (from: S) => T, on?: unknown): T {
+  const fresh = () => {
     const pick = remember(select, shallow);
-    return () => pick(match.getBoard());
-  });
-  return useSyncExternalStore(match.subscribe, read);
+    return { on, read: () => pick(get()) };
+  };
+  const [known, setKnown] = useState(fresh);
+  let piece = known;
+  if (!Object.is(known.on, on)) setKnown((piece = fresh()));
+  return useSyncExternalStore(subscribe, piece.read);
 }
+
+/** Reads a small piece of the scoreboard. */
+export const useBoard = <T>(select: (board: Board) => T, on?: unknown): T => usePiece(match.subscribe, match.getBoard, select, on);

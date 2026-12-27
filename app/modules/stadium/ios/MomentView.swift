@@ -184,11 +184,16 @@ final class MomentView: UIView {
     pen.font(Faces.figure, 24 * textScale)
     let figures = pen.measure(score)
     pen.text(score, W - EDGE - figures, H - STRIP / 2 + pen.middle())
-    pen.font(Faces.body, 18 * textScale)
-    // A long name makes the words a little smaller.
-    let fits = (W - 3 * EDGE - figures) / pen.measure(news)
-    if fits < 1 { pen.font(Faces.body, 18 * textScale * fits) }
-    pen.text(news, EDGE, H - STRIP / 2 + pen.middle())
+    // What it brought their five goes under the news.
+    let lines = news.components(separatedBy: "\n")
+    let size = lines.count > 1 ? 16 * min(textScale, 1.1) : 18 * textScale
+    for (i, line) in lines.enumerated() {
+      pen.font(Faces.body, size)
+      // A long name makes the words a little smaller.
+      let fits = (W - 3 * EDGE - figures) / pen.measure(line)
+      if fits < 1 { pen.font(Faces.body, size * fits) }
+      pen.text(line, EDGE, H - STRIP / 2 + pen.middle() + (F(i) - F(lines.count - 1) / 2) * size * 1.3)
+    }
   }
 }
 

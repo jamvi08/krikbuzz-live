@@ -1,4 +1,6 @@
-import type { MatchInfo } from '@web/types.ts';
+import type { MatchInfo, Player } from '@web/types.ts';
+
+export const ROLES: Record<Player['role'], string> = { bat: 'Batter', wk: 'Wicket-keeper', all: 'All-rounder', bowl: 'Bowler' };
 
 /** For fans who are only here to watch. */
 export const NEUTRAL = 'none';

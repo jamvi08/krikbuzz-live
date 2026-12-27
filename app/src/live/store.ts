@@ -25,6 +25,11 @@ export interface StoreOptions {
   url: (matchId: string, since: number | null) => string;
   WebSocket: typeof WebSocket;
   saved?: SavedMatch | null;
+  /**
+   * The scoreboard of this moment from a plain request, which is there well before a new WebSocket:
+   * Cloudflare takes a second or two to open one.
+   */
+  quick?: (matchId: string) => Promise<SavedMatch>;
   staleMs?: number;
   backoffMs?: number;
 }
@@ -44,6 +49,8 @@ export class MatchStore {
   private linked = false;
   private matchId: string;
   private saved: SavedMatch | null;
+  /** `saved` has just come from the server. */
+  private fresh = false;
   private unfollow = () => {};
 
   constructor(private opts: StoreOptions) {
@@ -77,7 +84,7 @@ export class MatchStore {
     this.live.stop();
     this.matchId = matchId;
     this.saved = saved;
-    this.running = this.linked = false;
+    this.running = this.linked = this.fresh = false;
     this.live = this.follow();
     if (this.awake && this.online) this.tend();
     else this.changed();
@@ -114,10 +121,26 @@ export class MatchStore {
     const should = this.awake && this.online;
     if (should === this.running) return;
     this.running = should;
-    this.linked = false;
-    if (should) this.live.start(); // goes on from the last ball it knows
+    this.linked = this.fresh = false;
+    if (should) {
+      this.live.start(); // goes on from the last ball it knows
+      if (!this.live.getView().state) void this.headStart();
+    }
     else this.live.stop();
     this.changed();
+  }
+
+  private async headStart() {
+    const { live } = this;
+    try {
+      const now = await this.opts.quick?.(this.matchId);
+      if (!now || live !== this.live || live.getView().state) return;
+      this.saved = now;
+      this.fresh = true;
+      this.changed();
+    } catch {
+      // The WebSocket will tell.
+    }
   }
 
   private look(): Board {
@@ -128,7 +151,7 @@ export class MatchStore {
       ...saved,
       play: view.play ?? saved?.play ?? null,
       id: this.matchId,
-      saved: saved !== null,
+      saved: saved !== null && !this.fresh,
       offline: !this.online,
       linked: this.linked && view.status === 'live',
     };

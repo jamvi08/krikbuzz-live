@@ -1,7 +1,7 @@
 import { plural } from '@web/scoring.ts';
-import type { Player } from '@web/types.ts';
 import { StyleSheet, View } from 'react-native';
 import { useBoard } from '@/live/match.ts';
+import { ROLES } from '@/live/teams.ts';
 import { when } from '@/matches/words.ts';
 import { color, font, HAIR, space, type } from '@/theme.ts';
 import { Block } from '@/ui/Block.tsx';
@@ -40,8 +40,6 @@ export function Soon() {
     </View>
   );
 }
-
-const ROLES: Record<Player['role'], string> = { bat: 'Batter', wk: 'Wicket-keeper', all: 'All-rounder', bowl: 'Bowler' };
 
 export function LineUps() {
   const teams = useBoard((board) => board.match?.teams);

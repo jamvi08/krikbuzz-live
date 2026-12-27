@@ -1,9 +1,10 @@
 import { beforeEach, expect, it, vi } from 'vitest';
+import { nextOver, overName, whenItStarts, type Prediction } from '@web/predictions.ts';
 import { newLoop } from '@web/scoring.ts';
 import type { MatchState, MatchStatus } from '@web/types.ts';
 import type { User } from '@/account/session.ts';
 import { MatchStore, type Board } from '@/live/store.ts';
-import { nextOver, outcome, overName, Picks, whenItStarts, whichInnings, type Mine, type Prediction } from '@/predict/picks.ts';
+import { outcome, Picks, whichInnings, type Mine } from '@/predict/picks.ts';
 import { info, nextBall, type Kind } from './play.ts';
 
 const asha: User = { id: '1', email: 'a@example.com', name: 'Asha', role: 'fan' };

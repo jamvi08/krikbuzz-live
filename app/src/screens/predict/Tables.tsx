@@ -1,14 +1,15 @@
-import type { Standing } from '@web/types.ts';
+import type { Prediction } from '@web/predictions.ts';
 import { StyleSheet, View } from 'react-native';
 import { useAccount } from '@/account/account.ts';
 import { useBoard } from '@/live/match.ts';
 import { picks, usePicks } from '@/predict/mine.ts';
-import { outcome, whichInnings, type Prediction } from '@/predict/picks.ts';
-import { BAR, color, HAIR, space } from '@/theme.ts';
+import { outcome, whichInnings } from '@/predict/picks.ts';
+import { color, space } from '@/theme.ts';
 import { Block } from '@/ui/Block.tsx';
 import { Button } from '@/ui/Button.tsx';
 import { Table, TableRow, type Column } from '@/ui/Table.tsx';
 import { Text } from '@/ui/Text.tsx';
+import { Places } from './Places.tsx';
 
 const SHOWN = 5;
 const PICKS: readonly Column[] = [['Pick', 'pick', 56], ['Runs', 'runs', 52], ['Points', 'points', 84]];
@@ -60,23 +61,7 @@ export function Leaderboard() {
         <Text kind="note">Nobody has predicted yet. The first pick takes the lead.</Text>
       ) : (
         <>
-          <View style={styles.board}>
-            <View style={styles.head} importantForAccessibility="no-hide-descendants">
-              <Text kind="label" style={[styles.rank, styles.quiet]}>
-                Rank
-              </Text>
-              <Text kind="label" style={[styles.fan, styles.quiet]}>
-                Fan
-              </Text>
-              <Text kind="label" style={styles.quiet}>
-                Points
-              </Text>
-            </View>
-            {top.map((line, i) => (
-              <Place key={line.userId} line={line} you={line.userId === user?.id} first={i === 0} />
-            ))}
-            {me && !listed && <Place line={me} you first={top.length === 0} />}
-          </View>
+          <Places lines={me && !listed ? [...top, me] : top} userId={user?.id} />
           <Text kind="note" style={styles.note}>
             Updates after every over.
           </Text>
@@ -86,34 +71,8 @@ export function Leaderboard() {
   );
 }
 
-function Place({ line, you, first }: { line: Standing; you: boolean; first: boolean }) {
-  return (
-    <View style={[styles.place, !first && styles.ruled, you && styles.you]} accessible accessibilityLabel={`Rank ${line.rank}, ${line.name}${you ? ', you' : ''}, ${line.points} points`}>
-      <Text kind="figure" style={styles.rank}>
-        {line.rank}
-      </Text>
-      <View style={styles.fan}>
-        <Text kind="strong">{line.name}</Text>
-        {you && <Text kind="note">You</Text>}
-      </View>
-      <View style={you && styles.points}>
-        <Text kind="figure">{line.points}</Text>
-      </View>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   failed: { gap: space.sm },
   skeleton: { height: 48, marginBottom: space.sm, backgroundColor: color.paper2 },
-  board: { borderBottomWidth: BAR, borderColor: color.rule2 },
-  head: { flexDirection: 'row', paddingHorizontal: space.sm, paddingVertical: space.xs, borderBottomWidth: BAR, borderColor: color.rule2 },
-  quiet: { color: color.muted },
-  rank: { minWidth: 52 },
-  fan: { flex: 1 },
-  place: { flexDirection: 'row', alignItems: 'flex-start', padding: space.sm },
-  ruled: { borderTopWidth: HAIR, borderColor: color.rule },
-  you: { backgroundColor: color.paper2 },
-  points: { marginRight: -space.xs, paddingHorizontal: space.xs, backgroundColor: color.accent },
   note: { marginTop: space.sm },
 });

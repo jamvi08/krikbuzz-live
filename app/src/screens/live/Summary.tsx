@@ -8,7 +8,9 @@ import { Text } from '@/ui/Text.tsx';
 export function Summary() {
   const summary = useBoard((board) => board.summary);
   const loop = useBoard((board) => board.state?.loop);
-  if (!summary) return null;
+  // Staff can take back the ball that ended an innings. What was written about it is not true any more.
+  const ended = useBoard(({ summary, state }) => summary !== null && (summary.loop !== state?.loop || state.innings[summary.innings - 1]?.done === true));
+  if (!summary || !ended) return null;
   return (
     <Block title={summary.loop !== loop ? 'Last match' : summary.innings === 1 ? 'First innings' : 'Match summary'}>
       <Text kind="strong" style={styles.score}>

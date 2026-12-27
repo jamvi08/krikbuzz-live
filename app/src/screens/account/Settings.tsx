@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { hasCard, startCard, stopCard, useCard } from '@/live/card.ts';
 import { useBoard } from '@/live/match.ts';
-import { team } from '@/live/team.ts';
+import { useTeam } from '@/live/team.ts';
 import { BAR, color, space } from '@/theme.ts';
 import { Button } from '@/ui/Button.tsx';
 import { TeamPicker } from '@/ui/TeamPicker.tsx';
@@ -22,7 +22,7 @@ export function Settings() {
 
 function Team() {
   const match = useBoard((board) => board.match);
-  const mine = team.useValue();
+  const mine = useTeam(match);
   const [choosing, setChoosing] = useState(false);
   if (!match) return null;
   const name = match.teams.find(({ id }) => id === mine)?.name;
@@ -43,7 +43,7 @@ function LockScreen() {
   return (
     <Setting
       title="Score on the lock screen"
-      note="One card that changes with every ball, without a sound. It goes away after the match."
+      note="One card for the match you are watching. It changes with every ball, without a sound, and goes away after the match."
       action={<Button title={on ? 'Stop' : 'Start'} onPress={on ? stopCard : startCard} />}
     />
   );

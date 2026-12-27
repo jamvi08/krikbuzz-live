@@ -12,7 +12,7 @@ beforeEach(() => {
   writes = 0;
 });
 
-const empty = new MatchStore({ url: () => '', WebSocket }).getBoard();
+const empty = new MatchStore({ matchId: 'demo', url: () => '', WebSocket }).getBoard();
 const boards: Board[] = [];
 let state = newLoop(info, 1);
 for (let i = 0; i < 100; i++) {
@@ -23,16 +23,17 @@ for (let i = 0; i < 100; i++) {
 
 it('gives back what was saved, with the last 60 balls and their commentary', () => {
   saveMatch(drawer, boards[99]!);
-  const saved = loadMatch(drawer)!;
+  const saved = loadMatch(drawer, 'demo')!;
   expect(saved.state).toEqual(boards[99]!.state);
   expect(saved.balls).toHaveLength(60);
   expect(saved.lines.get(100)).toBe('A single.');
+  expect(loadMatch(drawer, 'another')).toBeNull();
 });
 
 it('has nothing to show on the first visit, or when the copy is damaged', () => {
-  expect(loadMatch(drawer)).toBeNull();
+  expect(loadMatch(drawer, 'demo')).toBeNull();
   kept.set('scorecard.1', '{"match":');
-  expect(loadMatch(drawer)).toBeNull();
+  expect(loadMatch(drawer, 'demo')).toBeNull();
 });
 
 it('writes at most every ten seconds, and always when the fan leaves', () => {

@@ -18,6 +18,7 @@ export function TabBar({ state, descriptors, navigation }: Props) {
       <Notice />
       <View style={[styles.tabs, { paddingBottom: bottom }]} accessibilityRole="tablist">
         {state.routes.map((route, i) => {
+          if (route.name === 'matches') return null; // one gets there from the bar at the top
           const open = i === state.index;
           const press = () => {
             const event = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });

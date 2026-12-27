@@ -1,5 +1,5 @@
 import { currentInnings, plural } from '@web/scoring.ts';
-import type { MatchInfo, MatchState, OverId, Standing } from '@web/types.ts';
+import type { MatchInfo, MatchState, MatchStatus, OverId, Standing } from '@web/types.ts';
 import type { User } from '../account/session.ts';
 import type { Board } from '../live/store.ts';
 
@@ -21,11 +21,13 @@ export interface Prediction extends OverId {
 
 export const sameOver = (a: OverId, b: OverId) => a.loop === b.loop && a.innings === b.innings && a.over === b.over;
 
-/** The next over nobody has bowled a ball of: the only one the app offers. */
-export function nextOver(match: MatchInfo, state: MatchState): OverId {
+/** The next over nobody has bowled a ball of: the only one the app offers. Null if the match has no more overs. */
+export function nextOver(match: MatchInfo, state: MatchState, play: MatchStatus | null = null): OverId | null {
+  if (play?.phase === 'finished') return null;
   const inn = currentInnings(state);
   if (!inn.done && inn.over.number < match.overs) return { loop: state.loop, innings: inn.number, over: inn.over.number + 1 };
   if (inn.number === 1) return { loop: state.loop, innings: 2, over: 1 };
+  if (play && !play.repeats) return null;
   return { loop: state.loop + 1, innings: 1, over: 1 };
 }
 
@@ -79,7 +81,7 @@ export interface PicksView {
 }
 
 export interface PicksOptions {
-  path: string;
+  path: (matchId: string) => string;
   request: <T>(method: 'GET' | 'POST', path: string, body?: unknown) => Promise<T>;
   tell: (text: string) => void;
 }
@@ -93,6 +95,7 @@ export class Picks {
   private view: PicksView = { mine: null, failed: false };
   private listeners = new Set<() => void>();
   private userId: string | undefined;
+  private matchId = '';
   private finished = '';
   private call = 0;
   private watching = false;
@@ -106,11 +109,12 @@ export class Picks {
     return () => void this.listeners.delete(listener);
   };
 
-  /** To be told after every ball, and when somebody signs in or out. */
+  /** To be told after every ball, when somebody signs in or out, and when the fan goes to another match. */
   follow(board: Board, user: User | null) {
-    if (user?.id !== this.userId) {
+    if (user?.id !== this.userId || board.id !== this.matchId) {
       this.userId = user?.id;
-      this.call++; // whatever is on its way was for somebody else
+      this.matchId = board.id;
+      this.call++; // whatever is on its way was for somebody else, or about another match
       this.change({ mine: null, failed: false });
       this.finished = '';
     }
@@ -133,7 +137,7 @@ export class Picks {
     if (!this.userId) return;
     const call = ++this.call; // an answer that arrives after a newer question is ignored
     try {
-      const next = await this.opts.request<Mine>('GET', this.opts.path);
+      const next = await this.opts.request<Mine>('GET', this.opts.path(this.matchId));
       if (call !== this.call) return;
       const before = this.view.mine?.predictions ?? [];
       const result = next.predictions.find((p) => p.points !== null && before.some((b) => b.points === null && sameOver(b, p)));
@@ -145,8 +149,10 @@ export class Picks {
   };
 
   save = async (over: OverId, bucket: Bucket) => {
+    const { matchId } = this;
     try {
-      const { prediction } = await this.opts.request<{ prediction: Prediction }>('POST', this.opts.path, { innings: over.innings, over: over.over, bucket });
+      const { prediction } = await this.opts.request<{ prediction: Prediction }>('POST', this.opts.path(matchId), { innings: over.innings, over: over.over, bucket });
+      if (matchId !== this.matchId) return;
       const known = this.view.mine;
       this.change({ mine: { standing: known?.standing ?? null, predictions: [prediction, ...(known?.predictions ?? [])] }, failed: false });
     } finally {

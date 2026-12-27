@@ -4,6 +4,7 @@ import { useBoard } from '../live/match.ts';
 import { statusText } from '../live/store.ts';
 import { BAR, color, space } from '../theme.ts';
 import { Text } from './Text.tsx';
+import { Which } from './Which.tsx';
 
 export function TopBar() {
   const { top } = useSafeAreaInsets();
@@ -13,6 +14,7 @@ export function TopBar() {
         <Text kind="h1">Krikbuzz Live</Text>
         <Status />
       </View>
+      <Which />
     </View>
   );
 }

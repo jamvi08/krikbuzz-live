@@ -20,7 +20,7 @@ export class Questions {
   private list: Question[] = [];
   private nextId = 1;
   private listeners = new Set<() => void>();
-  private userId: string | undefined;
+  private owner = '';
 
   constructor(private send: Send) {}
 
@@ -31,10 +31,10 @@ export class Questions {
     return () => void this.listeners.delete(listener);
   };
 
-  /** The questions of one fan are not for the next. */
-  belongTo(userId: string | undefined) {
-    if (userId === this.userId) return;
-    this.userId = userId;
+  /** The questions of one fan are not for the next, and those about one match are not for another. */
+  belongTo(owner: string) {
+    if (owner === this.owner) return;
+    this.owner = owner;
     this.change([]);
   }
 

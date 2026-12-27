@@ -15,7 +15,7 @@ class LiveScoreModule : Module() {
     OnActivityEntersForeground { LiveScoreService.inFront = true }
     OnActivityEntersBackground { LiveScoreService.inFront = false }
 
-    Function("isRunning") { LiveScoreService.running != null }
+    Function("url") { LiveScoreService.running?.url }
 
     AsyncFunction("start") { url: String, snapshot: String ->
       LiveScoreService.start(appContext.reactContext!!, url, snapshot)

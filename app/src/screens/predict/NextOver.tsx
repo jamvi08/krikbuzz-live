@@ -14,12 +14,13 @@ const OPTIONS = BUCKETS.map(([id, spoken]) => [id, id, spoken] as const);
 
 /** The pick for the next over, or the form to make it. */
 export function NextOver() {
-  const over = useBoard((board) => nextOver(board.match!, board.state!));
-  const { name, starts } = useBoard((board) => {
-    const next = nextOver(board.match!, board.state!);
-    return { name: overName(next, board.state!), starts: whenItStarts(board.state!, next) };
+  const over = useBoard(({ match, state, play }) => nextOver(match!, state!, play));
+  const { name, starts } = useBoard(({ match, state, play }) => {
+    const next = nextOver(match!, state!, play);
+    return next ? { name: overName(next, state!), starts: whenItStarts(state!, next) } : { name: '', starts: '' };
   });
   const { mine } = usePicks();
+  if (!over) return null; // the match has just ended, and the screen says so
   const saved = mine?.predictions.find((p) => sameOver(p, over));
   if (saved) {
     return (

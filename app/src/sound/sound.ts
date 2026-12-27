@@ -41,14 +41,17 @@ export function toggle() {
   else sound.start(true);
 }
 
-/** Takes a seat in the stadium. Returns how to leave. */
+let seats = 0;
+
+/** Takes a seat in the stadium. Returns how to leave. The last one out switches off the sound (see follow in live/match.ts). */
 export function sit() {
+  seats++;
   const listen = () => wanted.get() && sound.start(false);
   const turned = AppState.addEventListener('change', (state) => state === 'active' && listen());
   listen();
   return () => {
     turned.remove();
-    sound.stop();
+    if (--seats === 0) sound.stop();
   };
 }
 

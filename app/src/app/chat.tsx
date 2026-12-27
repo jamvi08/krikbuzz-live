@@ -4,7 +4,6 @@ import type { ChatMessage } from '@web/types.ts';
 import { memo, useEffect, useRef, useState } from 'react';
 import { StyleSheet, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { request, useAccount } from '@/account/account.ts';
-import { MATCH } from '@/config.ts';
 import { match, useBoard } from '@/live/match.ts';
 import { color, font, HAIR, space, type } from '@/theme.ts';
 import { Button } from '@/ui/Button.tsx';
@@ -15,8 +14,9 @@ import { Text } from '@/ui/Text.tsx';
 import { Waiting } from '@/ui/Waiting.tsx';
 
 const send = async (text: string) => {
-  const { message } = await request<{ message: ChatMessage }>('POST', `/api/matches/${MATCH}/chat`, { text });
-  match.hear(message);
+  const { id } = match.getBoard();
+  const { message } = await request<{ message: ChatMessage }>('POST', `/api/matches/${id}/chat`, { text });
+  if (id === match.getBoard().id) match.hear(message);
 };
 
 export default function Chat() {

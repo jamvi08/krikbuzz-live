@@ -1,50 +1,37 @@
 import { oversText } from '@web/scoring.ts';
-import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useBoard } from '@/live/match.ts';
 import { batterRow, bowlerRow, teamName } from '@/live/read.ts';
-import { color, HAIR, space, TOUCH } from '@/theme.ts';
+import { color, HAIR, space } from '@/theme.ts';
 import { Block } from '@/ui/Block.tsx';
+import { Fold } from '@/ui/Fold.tsx';
 import { Table } from '@/ui/Table.tsx';
 import { Text } from '@/ui/Text.tsx';
 import { Batting, BATTING, Bowling, BOWLING } from './Crease.tsx';
 
-/** Both innings, folded in until the fan opens one. */
-export function Scorecard() {
+/** Both innings, folded in until the fan opens one. After the match they are what one comes for. */
+export function Scorecard({ open }: { open: boolean }) {
   const cards = useBoard((board) => board.state?.innings.map(({ number }) => `${board.state!.loop}.${number}`) ?? []);
   return (
     <Block title="Scorecard">
       <View style={styles.cards}>
         {cards.map((id, i) => (
-          <Card key={id} which={i} />
+          <Card key={`${id}.${open}`} which={i} unfolded={open} />
         ))}
       </View>
     </Block>
   );
 }
 
-function Card({ which }: { which: number }) {
-  const [open, setOpen] = useState(false);
+function Card({ which, unfolded }: { which: number; unfolded: boolean }) {
   const { name, score } = useBoard((board) => {
     const inn = board.state?.innings[which];
     return inn ? { name: teamName(board, inn), score: `${inn.runs}/${inn.wickets} (${oversText(inn.balls)})` } : { name: '', score: '' };
   });
   return (
-    <View style={styles.card}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityState={{ expanded: open }}
-        onPress={() => setOpen(!open)}
-        style={({ pressed }) => [styles.summary, pressed && styles.pressed]}
-      >
-        <Text kind="strong" style={styles.name}>
-          {name}
-        </Text>
-        <Text kind="figure">{score}</Text>
-        <View style={[styles.arrow, open && styles.up]} />
-      </Pressable>
-      {open && <Details which={which} />}
-    </View>
+    <Fold title={name} aside={score} unfolded={unfolded}>
+      <Details which={which} />
+    </Fold>
   );
 }
 
@@ -56,7 +43,7 @@ function Details({ which }: { which: number }) {
     return `Extras ${wide + noball + bye + legbye}: wides ${wide}, no-balls ${noball}, byes ${bye}, leg-byes ${legbye}`;
   });
   return (
-    <View style={styles.details}>
+    <View>
       <Table first="Batter" columns={BATTING}>
         {Array.from({ length: batters }, (_, i) => (
           <Batter key={i} which={which} place={i} />
@@ -89,12 +76,5 @@ function Bowler({ which, place }: { which: number; place: number }) {
 
 const styles = StyleSheet.create({
   cards: { borderBottomWidth: HAIR, borderColor: color.rule },
-  card: { borderTopWidth: HAIR, borderColor: color.rule },
-  summary: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: TOUCH },
-  pressed: { backgroundColor: color.paper2 },
-  name: { flex: 1 },
-  arrow: { width: 9, height: 9, marginTop: -4, marginRight: space.xxs, borderColor: color.ink, borderRightWidth: 2, borderBottomWidth: 2, transform: [{ rotate: '45deg' }] },
-  up: { marginTop: 4, transform: [{ rotate: '225deg' }] },
-  details: { paddingBottom: space.lg },
   extras: { marginVertical: space.sm },
 });

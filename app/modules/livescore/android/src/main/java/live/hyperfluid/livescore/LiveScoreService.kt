@@ -14,6 +14,8 @@ import android.graphics.drawable.Icon
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.text.format.DateUtils
+import java.time.Instant
 import org.json.JSONObject
 
 private const val CHANNEL = "score"
@@ -40,9 +42,13 @@ class LiveScoreService : Service() {
   private var line: Line? = null
   private var score: Score? = null
 
-  /** Why nothing is happening, such as rain. */
-  private var pause: String? = null
+  /** How the match is doing: `phase`, `startsAt` and `note`. Null until somebody has said it. */
+  private var play: JSONObject? = null
   private var lost = false
+
+  /** Where this match is played: the address of its messages. */
+  internal var url: String? = null
+    private set
 
   /** The match was still on when this card saw it. Between two matches it waits for the next one. */
   private var played = false
@@ -69,16 +75,20 @@ class LiveScoreService : Service() {
       return START_NOT_STICKY
     }
     line?.close()
-    line = Line(intent.getStringExtra(URL)!!, handler, ::hear) {
+    val address = intent.getStringExtra(URL)!!
+    url = address
+    line = Line(address, handler, ::hear) {
       lost = true
       show()
     }
-    score = Score(JSONObject(intent.getStringExtra(SNAPSHOT)!!))
+    played = false
+    lost = false
+    learn(JSONObject(intent.getStringExtra(SNAPSHOT)!!))
     val type = if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0
     if (Build.VERSION.SDK_INT >= 34) startForeground(CARD, card(), type) else startForeground(CARD, card())
-    show()
     if (!inFront) line?.open()
     tell(true)
+    show()
     return START_NOT_STICKY
   }
 
@@ -93,10 +103,14 @@ class LiveScoreService : Service() {
 
   /** What the app knows, while it is open. */
   internal fun feed(snapshot: JSONObject) {
-    score = Score(snapshot)
-    pause = null
+    learn(snapshot)
     lost = false
     show()
+  }
+
+  private fun learn(snapshot: JSONObject) {
+    score = Score(snapshot)
+    play = snapshot.optJSONObject("play")
   }
 
   internal fun moved(toFront: Boolean) {
@@ -110,21 +124,43 @@ class LiveScoreService : Service() {
       "snapshot" -> score = Score(message)
       // The first ball of an innings, or one that is missing: only a new snapshot helps.
       "ball" -> if (score?.add(message) != true) return line?.open() ?: Unit
-      "status" -> {
-        val phase = message.getString("phase")
-        if (phase == "off") return end()
-        pause = if (phase == "paused") "Play has stopped. ${message.optString("note")}".trim() else null
-      }
+      "status" -> play = message
       else -> return
     }
     show()
   }
 
   private fun show() {
-    val over = score?.result != null
-    if (!over) played = true
-    if (over && played) return finish()
-    manager.notify(CARD, card())
+    val phase = play?.text("phase")
+    when {
+      phase == "off" -> end()
+      score?.result == null && phase != "finished" -> {
+        played = true
+        manager.notify(CARD, card())
+      }
+      played -> finish()
+      phase == "finished" -> end()
+      else -> manager.notify(CARD, card())
+    }
+  }
+
+  /** Where the match stands, or why nothing is happening. */
+  private fun words(score: Score): String {
+    val note = play?.text("note").orEmpty()
+    val now = when (play?.text("phase")) {
+      "upcoming" -> listOf("Starts ${play?.text("startsAt")?.let(::time) ?: "soon"}", note).filter(String::isNotEmpty).joinToString(". ")
+      "paused" -> if (note.isEmpty()) "Play is paused" else "Paused: $note"
+      "finished" -> score.result ?: note.ifEmpty { "The match was ended early" }
+      else -> score.situation
+    }
+    return listOf(now, score.lately).filter(String::isNotEmpty).joinToString("\n")
+  }
+
+  /** "7:30 pm", with the date if that is not today. */
+  private fun time(at: String): String {
+    val ms = Instant.parse(at).toEpochMilli()
+    val date = if (DateUtils.isToday(ms)) 0 else DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_ABBREV_MONTH
+    return DateUtils.formatDateTime(this, ms, DateUtils.FORMAT_SHOW_TIME or date)
   }
 
   /** The match is over: the card becomes an ordinary notification with the result. */
@@ -142,14 +178,15 @@ class LiveScoreService : Service() {
 
   private fun card(last: Boolean = false): Notification {
     val score = score!!
-    val words = listOfNotNull(pause ?: score.situation, score.lately.ifEmpty { null }).joinToString("\n")
+    val words = words(score)
+    val soon = play?.text("phase") == "upcoming"
     val open = packageManager.getLaunchIntentForPackage(packageName)
     val builder = Notification.Builder(this, CHANNEL)
       .setSmallIcon(R.drawable.livescore_ball)
       .setColor(LIME)
-      .setContentTitle(score.title)
+      .setContentTitle(if (soon) score.teams else score.title)
       .setContentText(words)
-      .setSubText(if (lost) "No connection" else score.teams)
+      .setSubText(if (lost) "No connection" else if (soon) "Krikbuzz Live" else score.teams)
       .setShowWhen(false)
       .setOnlyAlertOnce(true)
       .setVisibility(Notification.VISIBILITY_PUBLIC)
@@ -162,7 +199,7 @@ class LiveScoreService : Service() {
     builder.setOngoing(true).setDeleteIntent(stop).addAction(Notification.Action.Builder(null as Icon?, "Stop", stop).build())
     if (Build.VERSION.SDK_INT >= 31) builder.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
     if (Build.VERSION.SDK_INT >= 36) {
-      builder.setStyle(progress(score)).setShortCriticalText(score.short)
+      builder.setStyle(progress(score)).setShortCriticalText(if (soon) "Soon" else score.short)
       builder.extras.putBoolean("android.requestPromotedOngoing", true) // Notification.EXTRA_REQUEST_PROMOTED_ONGOING, new in 36.1
     } else {
       builder.setStyle(Notification.BigTextStyle().bigText(words)).setProgress(score.all, score.balls, false)

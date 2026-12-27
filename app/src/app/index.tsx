@@ -3,7 +3,7 @@ import { useEffect } from 'react';
 import { AccessibilityInfo } from 'react-native';
 import { match, useBoard } from '@/live/match.ts';
 import { newsOf } from '@/live/read.ts';
-import { team } from '@/live/team.ts';
+import { useTeam } from '@/live/team.ts';
 import { Feed } from '@/screens/live/Feed.tsx';
 import { watch } from '@/screens/live/watch.ts';
 import { TeamPicker } from '@/ui/TeamPicker.tsx';
@@ -11,7 +11,7 @@ import { Waiting } from '@/ui/Waiting.tsx';
 
 export default function Live() {
   const info = useBoard((board) => (board.state ? board.match : null));
-  const asked = team.useValue() !== null;
+  const asked = useTeam(info) !== null;
   useEffect(announce, []);
   useFocusEffect(watch);
   if (!info) return <Waiting />;

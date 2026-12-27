@@ -1,6 +1,7 @@
 import type { MatchInfo } from '@web/types.ts';
 import { Pressable, StyleSheet } from 'react-native';
-import { NEUTRAL, team } from '../live/team.ts';
+import { chooseTeam, useTeam } from '../live/team.ts';
+import { NEUTRAL } from '../live/teams.ts';
 import { BAR, color, RADIUS, space, TOUCH } from '../theme.ts';
 import { say } from './notice.ts';
 import { Sheet } from './Sheet.tsx';
@@ -15,10 +16,10 @@ interface Props {
 
 /** Asks which team the fan is with: once on the first visit, and again whenever they want to change it. */
 export function TeamPicker({ match, first = false, onClose }: Props) {
-  const mine = team.useValue();
+  const mine = useTeam(match);
   const pick = (id: string) => {
     onClose?.();
-    team.set(id);
+    chooseTeam(match.id, id);
     const name = match.teams.find((t) => t.id === id)?.name;
     if (name) say(`You are with ${name}`);
   };

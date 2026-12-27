@@ -2,18 +2,11 @@ import { currentInnings, oversText, runRate, situation, teamById } from '@web/sc
 import { StyleSheet, View } from 'react-native';
 import { useBoard } from '@/live/match.ts';
 import { isOld, type Board } from '@/live/store.ts';
+import { when, word } from '@/matches/words.ts';
 import { color, font, HAIR, space, type } from '@/theme.ts';
 import { Text } from '@/ui/Text.tsx';
 import { Stands } from '../../../modules/stadium';
 import { SoundButton } from './SoundButton.tsx';
-
-/** "2:32 pm", with the date if that was not today. */
-function when(ts: string): string {
-  const at = new Date(ts);
-  const time = { hour: 'numeric', minute: '2-digit' } as const;
-  const today = at.toDateString() === new Date().toDateString();
-  return at.toLocaleString([], today ? time : { day: 'numeric', month: 'short', ...time });
-}
 
 const inningsOf = ({ state }: Board) => (state ? currentInnings(state) : null);
 
@@ -23,7 +16,7 @@ export function Score() {
     <View style={styles.band}>
       <Behind />
       <SoundButton />
-      <Old />
+      <News />
       <Title />
       <Line />
       <Situation />
@@ -37,11 +30,14 @@ function Behind() {
   return <Stands ball={ball} runs={runs} style={StyleSheet.absoluteFill} />;
 }
 
-function Old() {
+/** That the score is old, or else what the people who run the match have to say. */
+export function News() {
   const text = useBoard((board) => {
+    const { state, play } = board;
     const ball = board.balls[0];
-    if (!ball || !isOld(board)) return '';
-    return `${board.offline || board.failures > 0 ? 'No connection. ' : ''}Score from ${when(ball.ts)}`;
+    const lost = board.offline || board.failures > 0 ? 'No connection. ' : '';
+    if (isOld(board)) return ball ? `${lost}Score from ${when(ball.ts)}` : lost.trim();
+    return play ? word(play, state?.result != null) : '';
   });
   return (
     <View accessibilityLiveRegion="polite">

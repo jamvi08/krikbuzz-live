@@ -27,6 +27,12 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with: { node-version: 24, cache: npm, cache-dependency-path: app/package-lock.json }
+      # Its first start takes many minutes, so it does that while the app is being built.
+      - name: Start the iPhone
+        run: |
+          phone="$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | test("^iPhone [0-9]+$"))][0].udid')"
+          echo "PHONE=$phone" >> "$GITHUB_ENV"
+          xcrun simctl boot "$phone"
       - run: npm ci
       # The ios folder is not in git: app.json and the plugins make it. This installs the pods too.
       - run: CI=1 npx expo prebuild --platform ios
@@ -52,22 +58,25 @@ jobs:
         run: |
           mkdir -p "$FILM"
           app="$(node -p "require('./app.json').expo.ios.bundleIdentifier")"
-          phone="$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | test("^iPhone [0-9]+$"))][0].udid')"
-          xcrun simctl bootstatus "$phone" -b
-          xcrun simctl install "$phone" "$BUILT"/Build/Products/Release-iphonesimulator/*.app
+          xcrun simctl bootstatus "$PHONE" -b | tail -n 1
+          xcrun simctl install "$PHONE" "$BUILT"/Build/Products/Release-iphonesimulator/*.app
           # Otherwise the phone asks before it follows a link of the app.
-          xcrun simctl spawn "$phone" defaults write com.apple.launchservices.schemeapproval 'com.apple.CoreSimulator.CoreSimulatorBridge-->krikbuzz' "$app"
-          xcrun simctl launch "$phone" "$app"
-          xcrun simctl io "$phone" recordVideo --codec h264 --force "$FILM/live.mp4" & film=$!
+          xcrun simctl spawn "$PHONE" defaults write com.apple.launchservices.schemeapproval 'com.apple.CoreSimulator.CoreSimulatorBridge-->krikbuzz' "$app"
+          # Nobody can tap here, so the app hears on starting that this fan is only watching.
+          xcrun simctl launch "$PHONE" "$app" -team none
+          xcrun simctl io "$PHONE" recordVideo --codec h264 --force "$RUNNER_TEMP/live.mov" & film=$!
           sleep 60
           kill -INT "$film"; wait "$film" || true
-          for tab in predict chat ask account; do
-            xcrun simctl openurl "$phone" "krikbuzz:///$tab"
+          # As it comes from the phone it has nearly 200 MB.
+          avconvert --preset Preset1280x720 --source "$RUNNER_TEMP/live.mov" --output "$FILM/live.mp4" --replace
+          xcrun simctl io "$PHONE" screenshot "$FILM/live.png"
+          for tab in predict chat ask account matches; do
+            xcrun simctl openurl "$PHONE" "krikbuzz:///$tab"
             sleep 4
-            xcrun simctl io "$phone" screenshot "$FILM/$tab.png"
+            xcrun simctl io "$PHONE" screenshot "$FILM/$tab.png"
           done
           # An app that has crashed is no longer in this list.
-          xcrun simctl spawn "$phone" launchctl list | grep -F "$app" || { echo "::error::The app is no longer running"; exit 1; }
+          xcrun simctl spawn "$PHONE" launchctl list | grep -F "$app" || { echo "::error::The app is no longer running"; exit 1; }
       - name: Keep what a crash left behind
         if: failure()
         run: cp ~/Library/Logs/DiagnosticReports/*.ips "$FILM" 2>/dev/null || true

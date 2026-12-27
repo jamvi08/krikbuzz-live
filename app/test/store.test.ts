@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { isOld, MatchStore, remember, shallow, statusText, type SavedMatch } from '@/live/store.ts';
+import type { Phase } from '@web/types.ts';
 import { FakeServer, info } from './play.ts';
 
-const url = (since: number | null) => `ws://test/ws?matchId=demo${since === null ? '' : `&since=${since}`}`;
+const url = (matchId: string, since: number | null) => `ws://test/ws?matchId=${matchId}${since === null ? '' : `&since=${since}`}`;
 
 let server: FakeServer;
 beforeEach(() => {
@@ -11,9 +12,9 @@ beforeEach(() => {
 });
 afterEach(() => void vi.useRealTimers());
 
-const open = (saved: SavedMatch | null = null) => new MatchStore({ url, WebSocket: server.WebSocket, saved });
+const open = (saved: SavedMatch | null = null) => new MatchStore({ matchId: 'demo', url, WebSocket: server.WebSocket, saved });
 
-const copyOf = (from: FakeServer): SavedMatch => ({ match: info, state: from.state, balls: from.balls.toReversed(), lines: new Map(), summary: null, lastResult: null });
+const copyOf = (from: FakeServer): SavedMatch => ({ match: info, state: from.state, play: null, balls: from.balls.toReversed(), lines: new Map(), summary: null, lastResult: null });
 
 it('shows the saved scoreboard until the live one is there', () => {
   server.bowl(1, 4);
@@ -82,6 +83,44 @@ it('says so when the server goes away, and comes back by itself', () => {
   vi.advanceTimersByTime(8000);
   server.welcome();
   expect(isOld(store.getBoard())).toBe(false);
+});
+
+it('goes to another match, and leaves everything of the last one behind', () => {
+  const store = open();
+  store.setAwake(true);
+  server.bowl(1, 4);
+  server.welcome();
+  const old = server.last;
+  let drawn = 0;
+  store.subscribe(() => drawn++);
+
+  store.watch('other');
+  expect(server.open).toHaveLength(1);
+  expect(server.last.url).toBe('ws://test/ws?matchId=other');
+  expect(store.getBoard()).toMatchObject({ id: 'other', match: null, state: null, balls: [], linked: false });
+  expect(drawn).toBe(1);
+  old.send({ type: 'ready', seq: 2 }); // still in the wire
+  expect(store.getBoard().linked).toBe(false);
+  server.welcome();
+  expect(store.getBoard()).toMatchObject({ id: 'other', linked: true });
+
+  store.setAwake(false);
+  store.watch('demo', copyOf(server)); // in the background nothing connects
+  expect(server.open).toHaveLength(0);
+  expect(store.getBoard()).toMatchObject({ id: 'demo', saved: true, state: { seq: 2 } });
+});
+
+it('says how the match is doing', () => {
+  const store = open();
+  store.setAwake(true);
+  const status = (phase: Phase) => server.last.send({ type: 'status', matchId: 'demo', phase, startsAt: null, note: '', repeats: false });
+  status('upcoming');
+  server.welcome();
+  expect(statusText(store.getBoard())).toBe('Soon');
+  status('live');
+  expect(statusText(store.getBoard())).toBe('Live');
+  status('paused');
+  expect(statusText(store.getBoard())).toBe('Paused');
 });
 
 it('remembers an answer for as long as it says the same', () => {

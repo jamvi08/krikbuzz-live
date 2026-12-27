@@ -5,7 +5,7 @@ import { atTheCrease, bowling, feedReader, howOut, newsOf } from '@/live/read.ts
 import { MatchStore, type Board } from '@/live/store.ts';
 import { info, nextBall, type Kind } from './play.ts';
 
-const empty = new MatchStore({ url: () => '', WebSocket }).getBoard();
+const empty = new MatchStore({ matchId: 'demo', url: () => '', WebSocket }).getBoard();
 
 function play(...kinds: Kind[]): Board {
   let state = newLoop(info, 1);

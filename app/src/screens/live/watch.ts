@@ -2,7 +2,7 @@ import * as Haptics from 'expo-haptics';
 import type { Moment } from '@web/moments.ts';
 import { match } from '@/live/match.ts';
 import { watchBalls } from '@/live/moments.ts';
-import { team } from '@/live/team.ts';
+import { teamOf } from '@/live/team.ts';
 import { comment, react, sit } from '@/sound/sound.ts';
 import { stadium } from '../../../modules/stadium';
 
@@ -15,9 +15,10 @@ export function watch() {
   let blow: ReturnType<typeof setTimeout>;
   const leave = sit();
   const stop = watchBalls(match, {
-    team: team.get,
+    team: () => teamOf(match.getBoard().match),
     onBall: (ball, { state }) => comment(ball, state!.innings[ball.innings - 1]),
     onMoment: (moment) => {
+      if (teamOf(match.getBoard().match) === null) return; // the question which team they are with is open
       react(moment);
       void stadium.play(moment.kind, moment.mood === 'happy', moment.text, moment.score);
       clearTimeout(blow);

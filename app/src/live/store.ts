@@ -1,14 +1,17 @@
 import { LiveMatch, type LiveView } from '@web/live.ts';
 import type { MatchInfo, MatchState } from '@web/types.ts';
+import { PHASES } from '../matches/words.ts';
 
 /** A scoreboard as it was when this phone last saw it. */
-export interface SavedMatch extends Pick<LiveView, 'balls' | 'lines' | 'summary' | 'lastResult'> {
+export interface SavedMatch extends Pick<LiveView, 'play' | 'balls' | 'lines' | 'summary' | 'lastResult'> {
   match: MatchInfo;
   state: MatchState;
 }
 
 /** What the screens read. */
 export interface Board extends LiveView {
+  /** The match that the app follows, whether or not it has come yet. */
+  id: string;
   /** The scoreboard is the saved one: the live match has not come yet. */
   saved: boolean;
   /** The phone itself says that it has no network. */
@@ -18,7 +21,8 @@ export interface Board extends LiveView {
 }
 
 export interface StoreOptions {
-  url: (since: number | null) => string;
+  matchId: string;
+  url: (matchId: string, since: number | null) => string;
   WebSocket: typeof WebSocket;
   saved?: SavedMatch | null;
   staleMs?: number;
@@ -27,8 +31,8 @@ export interface StoreOptions {
 
 /**
  * The one match this app follows, outside React. It runs the website's LiveMatch, and adds what
- * a phone needs: a saved scoreboard to start with, and no connection while nobody is looking
- * or while there is no network.
+ * a phone needs: a saved scoreboard to start with, no connection while nobody is looking or while
+ * there is no network, and a way to another match.
  */
 export class MatchStore {
   private live: LiveMatch;
@@ -38,21 +42,45 @@ export class MatchStore {
   private online = true;
   private running = false;
   private linked = false;
+  private matchId: string;
+  private saved: SavedMatch | null;
+  private unfollow = () => {};
 
   constructor(private opts: StoreOptions) {
+    this.matchId = opts.matchId;
+    this.saved = opts.saved ?? null;
+    this.live = this.follow();
+    this.board = this.look();
+  }
+
+  private follow() {
+    const { matchId, opts } = this;
     const store = this;
     // LiveMatch does not say when a connection it took up again has caught up. The server does.
     class Watched extends opts.WebSocket {
       constructor(url: string | URL) {
         super(url);
         this.addEventListener('message', ({ data }) => {
-          if (typeof data === 'string' && data.includes('"type":"ready"')) store.linked = true;
+          if (store.live === live && typeof data === 'string' && data.includes('"type":"ready"')) store.linked = true;
         });
       }
     }
-    this.live = new LiveMatch({ ...opts, WebSocket: Watched });
-    this.board = this.look();
-    this.live.subscribe(this.changed);
+    const live = new LiveMatch({ ...opts, url: (since) => opts.url(matchId, since), WebSocket: Watched });
+    this.unfollow = live.subscribe(this.changed);
+    return live;
+  }
+
+  /** Goes to another match. Nothing of the last one stays. */
+  watch(matchId: string, saved: SavedMatch | null = null) {
+    if (matchId === this.matchId) return;
+    this.unfollow();
+    this.live.stop();
+    this.matchId = matchId;
+    this.saved = saved;
+    this.running = this.linked = false;
+    this.live = this.follow();
+    if (this.awake && this.online) this.tend();
+    else this.changed();
   }
 
   getBoard = () => this.board;
@@ -94,8 +122,16 @@ export class MatchStore {
 
   private look(): Board {
     const view = this.live.getView();
-    const saved = view.state ? null : (this.opts.saved ?? null);
-    return { ...view, ...saved, saved: saved !== null, offline: !this.online, linked: this.linked && view.status === 'live' };
+    const saved = view.state ? null : this.saved;
+    return {
+      ...view,
+      ...saved,
+      play: view.play ?? saved?.play ?? null,
+      id: this.matchId,
+      saved: saved !== null,
+      offline: !this.online,
+      linked: this.linked && view.status === 'live',
+    };
   }
 
   private changed = () => {
@@ -107,9 +143,9 @@ export class MatchStore {
 /** This scoreboard is not what is happening now, and the fan should know. */
 export const isOld = (board: Board) => board.saved || (!board.linked && (board.offline || board.failures >= 3));
 
-export function statusText({ offline, linked, status }: Board): string {
+export function statusText({ offline, linked, status, play }: Board): string {
   if (offline) return 'Offline';
-  if (linked) return 'Live';
+  if (linked) return PHASES[play?.phase ?? 'live'];
   return status === 'connecting' ? 'Connecting' : 'Reconnecting';
 }
 

@@ -51,8 +51,11 @@
             ],
             "enableMinifyInReleaseBuilds": true,
             "enableShrinkResourcesInReleaseBuilds": true,
-            "gifEnabled": false,
-            "webpEnabled": false
+            "packagingOptions": {
+              "exclude": [
+                "**/libnative-imagetranscoder.so"
+              ]
+            }
           }
         }
       ],
@@ -115,6 +118,7 @@
       "expo-secure-store",
       "expo-status-bar",
       "expo-asset",
+      "./plugins/withSmallerAndroid.js",
       "./plugins/withAndroidReleaseSigning.js",
       "./plugins/withIosReleaseSigning.js"
     ],

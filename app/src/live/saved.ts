@@ -11,17 +11,18 @@ const KEY = 'scorecard.1'; // count up when what is saved changes shape
 const KEEP_BALLS = 60;
 const SAVE_EVERY_MS = 10_000;
 
-export function saveMatch(drawer: Drawer, { match, state, balls, lines, summary, lastResult }: Board) {
+export function saveMatch(drawer: Drawer, { match, state, play, balls, lines, summary, lastResult }: Board) {
   if (!match || !state) return;
   const recent = balls.slice(0, KEEP_BALLS);
   const told = recent.flatMap(({ seq }) => (lines.has(seq) ? [[seq, lines.get(seq)]] : []));
-  drawer.set(KEY, JSON.stringify({ match, state, balls: recent, lines: told, summary, lastResult }));
+  drawer.set(KEY, JSON.stringify({ match, state, play, balls: recent, lines: told, summary, lastResult }));
 }
 
-export function loadMatch(drawer: Drawer): SavedMatch | null {
+/** Only the last match is kept, so there may be none of this one. */
+export function loadMatch(drawer: Drawer, matchId: string): SavedMatch | null {
   try {
     const saved = JSON.parse(drawer.getString(KEY) ?? 'null');
-    return saved && { ...saved, lines: new Map(saved.lines) };
+    return saved?.match.id === matchId ? { play: null, ...saved, lines: new Map(saved.lines) } : null;
   } catch {
     return null; // damaged: there is just no copy
   }

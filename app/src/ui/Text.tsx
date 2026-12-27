@@ -1,4 +1,4 @@
-import { StyleSheet, Text as Plain, type TextProps } from 'react-native';
+import { Platform, StyleSheet, Text as Plain, type StyleProp, type TextProps, type TextStyle } from 'react-native';
 import { color, font, type } from '../theme.ts';
 
 /** Every kind of text in the app. */
@@ -16,5 +16,25 @@ const kinds = StyleSheet.create({
 export type Kind = keyof typeof kinds;
 
 export function Text({ kind = 'body', style, ...rest }: TextProps & { kind?: Kind }) {
-  return <Plain accessibilityRole={kind[0] === 'h' ? 'header' : undefined} style={[kinds[kind], style]} {...rest} />;
+  return <Plain accessibilityRole={kind[0] === 'h' ? 'header' : undefined} style={fit([kinds[kind], style])} {...rest} />;
 }
+
+/** The height of a line that the display face asks for, in sizes of the font. */
+const TALL = 1.574;
+
+/**
+ * Our lines are lower than the display face asks for. Android puts the letters in the middle of such
+ * a line, but an iPhone at its foot, and cuts off what stands out at the top. So an iPhone gets the
+ * line that the face asks for, and margins that take back what is too much.
+ */
+const fit =
+  Platform.OS === 'ios'
+    ? (style: StyleProp<TextStyle>) => {
+        const all = StyleSheet.flatten(style);
+        if (all.fontFamily !== font.display.fontFamily) return all;
+        const lineHeight = Math.ceil(all.fontSize! * TALL);
+        const more = (all.lineHeight! - lineHeight) / 2;
+        const { margin = 0, marginVertical = margin, marginTop = marginVertical, marginBottom = marginVertical } = all as Record<string, number>;
+        return { ...all, lineHeight, marginTop: marginTop + more, marginBottom: marginBottom + more };
+      }
+    : (style: StyleProp<TextStyle>) => style;

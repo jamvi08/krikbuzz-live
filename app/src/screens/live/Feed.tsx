@@ -10,16 +10,17 @@ import { Text } from '@/ui/Text.tsx';
 import { AtTheCrease, ThisOver } from './Crease.tsx';
 import { Score } from './Score.tsx';
 import { Scorecard } from './Scorecard.tsx';
+import { LineUps, Soon } from './Soon.tsx';
 import { Summary } from './Summary.tsx';
 
-const readFeed = feedReader();
 const keyOf = ({ seq }: FeedRow) => String(seq);
 const typeOf = ({ end }: FeedRow) => (end ? 'end' : 'ball');
 const draw = ({ item }: { item: FeedRow }) => <Row row={item} />;
 
 /** The whole Live screen is one list: the scoreboard is its head, and below it comes every ball. */
 export function Feed() {
-  const rows = useBoard(readFeed);
+  const [read] = useState(feedReader);
+  const rows = useBoard(read);
   // While the fan reads older balls, a new one must not push them away. At the scoreboard it must not move that.
   const [head, setHead] = useState(Infinity);
   const [reading, setReading] = useState(false);
@@ -45,13 +46,23 @@ export function Feed() {
 function Head() {
   const written = useBoard((board) => board.lines.size > 0);
   const empty = useBoard((board) => board.balls.length === 0);
+  const phase = useBoard((board) => board.play?.phase ?? 'live');
+  if (phase === 'upcoming') {
+    return (
+      <View>
+        <Soon />
+        <LineUps />
+      </View>
+    );
+  }
+  const over = phase === 'finished';
   return (
     <View>
       <Score />
-      <ThisOver />
-      <AtTheCrease />
+      {!over && <ThisOver />}
+      {!over && <AtTheCrease />}
       <Summary />
-      <Scorecard />
+      <Scorecard open={over} />
       <View style={styles.title}>
         <Text kind="h2">Ball by ball</Text>
         {written && <Text kind="note">Commentary by AI, from the ball data.</Text>}

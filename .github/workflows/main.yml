@@ -1,0 +1,74 @@
+# Tests everything. What reaches main, by a push or by merging a pull request, then goes online.
+name: Test and deploy
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+# Pushes to main take turns, so an older version never goes online after a newer one. Of those
+# that wait, only the newest runs.
+concurrency:
+  group: ${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  go:
+    name: Go tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env: { POSTGRES_USER: krikbuzz, POSTGRES_PASSWORD: test, POSTGRES_DB: krikbuzz_test }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U krikbuzz" --health-interval 2s --health-retries 20
+      redis:
+        image: redis:8-alpine
+        ports: ["6379:6379"]
+        options: --health-cmd "redis-cli ping" --health-interval 2s --health-retries 20
+    env:
+      TEST_DATABASE_URL: postgres://krikbuzz:test@localhost:5432/krikbuzz_test
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with: { go-version-file: backend/go.mod, cache-dependency-path: backend/go.sum }
+      - run: npm run test:go
+
+  web:
+    name: Page tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run test:web
+
+  deploy:
+    name: Put it online
+    needs: [go, web]
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - name: Deploy
+        env:
+          KEY: ${{ secrets.DEPLOY_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          SERVER: ${{ secrets.DEPLOY_SERVER }}
+        run: |
+          umask 077
+          mkdir -p ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/id_ed25519
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          npm run deploy -- "ubuntu@$SERVER"
+      - name: Watch the live match with 50 fans
+        run: npm run check:live -- https://hyperfluid.live 50 15

@@ -110,7 +110,8 @@ A commentator calls every ball. There are phrase books for English, Hindi, Marat
 | `backend/internal/store` | Everything that talks to Postgres |
 | `backend/internal/live` | The live feed: bowling, WebSockets, catching up after a drop |
 | `backend/internal/api` | Which URL does what |
-| `deploy` | Docker, nginx and the script that put it online |
+| `deploy` | Docker, nginx and the scripts that put it online |
+| `.github/workflows` | Tests every push, then puts it online |
 | `web/src` | The React page |
 | `web/public/crowd` | The sounds of the crowd |
 | `web/public/voice` | The recordings of the commentators |
@@ -124,9 +125,23 @@ Everything runs on one Linux server with Docker: nginx takes the visitors, and s
 
 1. Point two names at the server, one for the website and one for the backend, and get a certificate: `sudo certbot certonly --webroot -w /var/www/html -d SITE -d BACKEND`.
 2. Copy `deploy/nginx.conf` to `/etc/nginx/sites-available/krikbuzz` with your names in the place of `SITE` and `BACKEND`, link it in `sites-enabled`, and run `sudo nginx -t && sudo systemctl reload nginx`. Make `/var/www/krikbuzz` and give it to your user.
-3. Write `~/krikbuzz/deploy/.env` on the server with the settings below that have no default, and a `POSTGRES_PASSWORD`. Then `chmod 600` it.
-4. `npm run deploy -- user@server`, now and after every change.
-5. `npm run check:live -- https://SITE` checks it with 50 fans.
+3. Clone this repository to `~/krikbuzz` on the server, and write `~/krikbuzz/deploy/.env` there with the settings below that have no default, and a `POSTGRES_PASSWORD`. Then `chmod 600` it.
+4. `npm run deploy -- user@server` puts it online, and `npm run check:live -- https://SITE` checks it with 50 fans.
+
+### After every push
+
+GitHub runs all tests for every pull request and every push. What reaches `main`, by a push or by merging a pull request, then goes online by itself, one Go server after the other, and 50 fans check the live match (`.github/workflows/main.yml`).
+
+It logs in with a key of its own that can do nothing on the server except run `deploy/server.sh`, and that only takes commits that are on `main`. To set it up, or to replace the key:
+
+```sh
+ssh-keygen -q -t ed25519 -N '' -C krikbuzz-github -f deploy_key
+gh secret set DEPLOY_KEY < deploy_key
+gh secret set DEPLOY_SERVER            # the address of the server
+gh secret set DEPLOY_KNOWN_HOSTS       # its line from ~/.ssh/known_hosts
+echo "restrict,command=\"/home/ubuntu/krikbuzz/deploy/server.sh\" $(cat deploy_key.pub)" | ssh user@server 'cat >> ~/.ssh/authorized_keys'
+rm deploy_key deploy_key.pub
+```
 
 ## Settings
 

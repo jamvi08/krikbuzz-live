@@ -4,7 +4,7 @@
 
 A live cricket match centre for phones. There can be many matches at once: some play by themselves, others are scored by hand, ball by ball, from the admin portal. A demo match plays forever, one ball every 2.5 seconds. Every fan sees each ball as it is bowled, and a phone that loses signal gets the balls it missed, in order, when it comes back.
 
-Built so far: the match engine, the live feed, many matches with an admin portal and moderators, teams with owners who look after them, a page for every team and every player with photos and history, accounts with roles, My Five (pick five players and play against the other fans) with a live table, a prediction API with a leaderboard, a moderated fan chat, AI commentary for every ball, AI innings summaries, voice commentary in ten languages, "Ask the match" by typing or by voice, the score on your lock screen, a night stadium with a cheer squad that celebrates (or suffers) with your team, and a scorecard that opens without a network.
+Built so far: the match engine, the live feed, many matches with an admin portal and moderators, teams with owners who look after them, a page for every team and every player with photos and history, accounts with roles, two games with live tables (predict the runs of the next over, and My Five: pick five players and play against the other fans), a moderated fan chat, AI commentary for every ball, AI innings summaries, voice commentary in ten languages, "Ask the match" by typing or by voice, the score on your lock screen, a night stadium with a cheer squad that celebrates (or suffers) with your team, and a scorecard that opens without a network.
 
 ## Test logins
 
@@ -26,7 +26,7 @@ Everything in the brief is built and runs on the live site.
 | M1 | Sign up, log in, roles checked on the server | Done | Account. Roles: fan, team owner, moderator and admin |
 | M2 | Every ball stored with a number, a scoreboard that is right to the ball | Done | Live |
 | M3 | Every ball to every fan within a second, and missed balls in order | Done | `npm run check:live -- https://hyperfluid.live`. On 27 December: 50 fans, half of the balls within 41 ms, the slowest after 576 ms |
-| M4 | Predict the runs of the next over, with a live leaderboard | Done, on the API only | `POST /api/matches/demo/predictions` and `GET /api/matches/demo/leaderboard`. The website shows a game of our own instead, My Five, with a live table |
+| M4 | Predict the runs of the next over, with a live leaderboard | Done | Predict, Next over. A game of our own is next to it, My Five |
 | M5 | Fan chat with a rate limit and AI moderation | Done | Chat |
 | M6 | A line of AI commentary for every ball, and Ask the match | Done | Live and Ask |
 | M7 | Phone first, loading, empty and error states, keyboard and screen reader | Done | Everywhere |
@@ -122,13 +122,14 @@ Everybody can read `GET /api/teams`, `/api/teams/:id`, `/api/players/:id` and `/
 
 ## How predictions work
 
-These are calls of the API (`POST /api/matches/:id/predictions`, `GET /api/matches/:id/leaderboard`). The website does not show them: its game is My Five, below.
+This is the game Next over on the Predict screen, with `POST /api/matches/:id/predictions` and `GET /api/matches/:id/leaderboard` behind it.
 
 - Before an over, a fan picks a range of runs for it: 0-5, 6-10 or 11+. The right range earns 10 points, the one beside it 3.
 - An over closes the moment its first ball is saved. Saving a ball and saving a prediction take turns on one database lock, so nothing can slip in between.
 - The database allows one prediction per fan per over.
 - Points are saved in the same step as the last ball of the over, so they cannot be lost or given twice.
 - If an innings ends early, picks for the overs that never came get 0 points.
+- While the over is bowled, a fan sees how close the runs are to the range they picked, and afterwards how many they have got right in a row.
 - The leaderboard adds up every repeat of the match.
 
 ## How My Five works
@@ -283,7 +284,7 @@ Nearly all of the code, the tests and the documents were written by an AI, [Clau
 | 24 Dec | Go through the brief, propose an architecture, build the match engine and the live updates | To work alone, without spending money, and to finish everything mandatory first |
 | 25 Dec | A plan in simple words, three designs to choose from, the engine and the live feed again in Go, the Live screen, accounts and roles | Go, Vite, Postgres and Redis in place of the first version in TypeScript. The design called Sport |
 | 26 Dec | Predictions, chat with moderation, commentary, summaries, Ask, and the bonus features | The order, one feature at a time |
-| 27 Dec | A better lock screen, the stadium with its sound, recorded voices, putting it online, emails, the admin portal, My Five, pages for teams and players, commentary in every tab, and the phone app | Tried it on an iPhone and asked for each of these. Took the prediction of the next over off the website for My Five, and later the computer player. Tried a wider layout for big screens, and went back to the first one |
+| 27 Dec | A better lock screen, the stadium with its sound, recorded voices, putting it online, emails, the admin portal, My Five, pages for teams and players, commentary in every tab, and the phone app | Tried it on an iPhone and asked for each of these. Took the prediction of the next over off the website for My Five, and brought it back next to it the same evening. Took the computer player off. Tried a wider layout for big screens, and went back to the first one |
 
 How we kept it right: tests with a real Postgres and Redis on every push, a test that compares the two versions of the scoring rules over hundreds of matches, and 50 fans on the live site after every deploy. The AI wrote those tests too, so trying it by hand mattered.
 

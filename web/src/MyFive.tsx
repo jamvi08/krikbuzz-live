@@ -167,7 +167,7 @@ function Again({ five, over, onAgain, onNew }: { five: Five; over: boolean; onAg
 function Share({ match, five }: { match: MatchInfo; five: MyFive }) {
   const [said, setSaid] = useState('');
   const share = async () => {
-    const url = new URL(matchLink(match.id, 'predict'), location.href).href;
+    const url = new URL(matchLink(match.id, 'predict/five'), location.href).href;
     const text = `My Five scored ${number(five.points)} points in ${match.title}. Can you beat me?`;
     try {
       if (navigator.share) return await navigator.share({ title: 'Krikbuzz Live', text, url });

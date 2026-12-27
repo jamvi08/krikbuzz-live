@@ -135,7 +135,7 @@ function Fixture({ match, play, old }: { match: MatchInfo; play: MatchStatus; ol
           </span>
         </p>
         <p className="score__need">{play.startsAt ? `Starts ${when(play.startsAt)}` : 'Starts soon'}</p>
-        <p className="score__last">It opens here by itself. You can already chat and pick your five.</p>
+        <p className="score__last">It opens here by itself. You can already chat, pick your five and predict the first over.</p>
       </div>
     </section>
   );

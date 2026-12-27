@@ -3,6 +3,7 @@ import {
   begun, doing, earnedBy, fiveStart, number, PER_TEAM, place, playerOf, RIVAL, sideOf, signed, SIZE, sorted, standing, surprise, timesOf,
   type Five, type Fives, type Form, type MyFive,
 } from './fives.ts';
+import { ContactLink } from './Contact.tsx';
 import { Face, Who } from './Face.tsx';
 import type { LiveView } from './live.ts';
 import { matchLink } from './matches.ts';
@@ -559,6 +560,9 @@ function Rules() {
         </tbody>
       </table>
       <p className="note">The captain earns double, the vice-captain one and a half times. A five counts from the over after you pick it, so nobody can pick what has already happened.</p>
+      <p className="note">
+        Something wrong with your points? Write to <ContactLink />
+      </p>
     </details>
   );
 }

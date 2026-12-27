@@ -104,6 +104,7 @@ These are calls of the API (`POST /api/matches/:id/predictions`, `GET /api/match
 A fan picks five players, three at most from one team, with a captain (double points) and a vice-captain (one and a half times). Every run, wicket and catch of theirs earns points, ball by ball. Each fan also plays against Krikbot, a computer player with a five of its own.
 
 - **It is free.** No fee, no money, no prizes, nothing to buy. Only points and a table.
+- **Somebody answers.** The address for questions and complaints is under the rules and on the account page (`web/src/Contact.tsx`).
 - **It starts with the next over.** The server decides which over that is, under the same database lock as the balls. So nobody can pick a player for something that has already happened. Late in a match that repeats, a five starts with the next match.
 - **One five per fan per match.** The database allows no second one, and a five cannot be changed.
 - **Points come from the balls.** They are part of the scoreboard, worked out from each ball by one function in Go (`backend/internal/cricket/fives.go`) with a copy in the page (`web/src/scoring.ts`). A test plays 400 matches and checks that both agree. If staff take a ball back, its points go too.

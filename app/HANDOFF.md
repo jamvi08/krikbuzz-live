@@ -116,7 +116,7 @@ Base address `https://hyperfluid.live`, changeable with `EXPO_PUBLIC_API_URL`. T
 
 **Players.** On the website, a tap on a name in the scorecard opens the page of that player (`PlayerScreen.tsx`), and from there their team. The admin can rename a player in the middle of a match: a new `snapshot` then follows, with the new names in `match`. Only the website has the screens to change teams and players, also for the owners of teams.
 
-**My Five.** Pick five players; from the next over on, all they do earns points, ball by ball. The points of every player are in `state.points`, and `applyBall` keeps them up to date. The rules are in `fives.ts`: `standing` says how a five is doing, `fiveStart` when a new one would start, `gainsOf` what a ball brought (for the "+16"). It is free, with no money and no prizes: keep that line on the screen, and put no ads for betting in the app.
+**My Five.** Pick five players; from the next over on, all they do earns points, ball by ball. The points of every player are in `state.points`, and `applyBall` keeps them up to date. The rules are in `fives.ts`: `standing` says how a five is doing, `fiveStart` when a new one would start, `gainsOf` what a ball brought (for the "+16"). It is free, with no money and no prizes: keep that line on the screen, and put no ads for betting in the app. The address for questions and complaints is in `web/src/Contact.tsx`; show it under the rules and on the account page.
 
 **Live messages:** `wss://hyperfluid.live/ws?matchId=demo`, and after a break `&since=<last seq>`. Every message is JSON with a `type`; all of them are in `web/src/types.ts` as `ServerMessage`.
 

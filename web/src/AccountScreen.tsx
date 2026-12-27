@@ -1,4 +1,5 @@
 import { useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { ContactLink } from './Contact.tsx';
 import { ConfirmEmail, ForgotPassword } from './EmailForms.tsx';
 import { ApiError, signIn, signOut, signUp, useAccount, type User } from './session.ts';
 
@@ -35,6 +36,11 @@ export function AccountScreen({ mode, onSignedIn, onConfirmed, codeSent, onSigne
         </section>
       )}
       {user && <SignOut onSignedOut={onSignedOut} />}
+      <section className="block" aria-labelledby="contact-title">
+        <h2 id="contact-title">Questions or complaints</h2>
+        <p>About a match, the chat, My Five or your account. Write to:</p>
+        <ContactLink />
+      </section>
     </div>
   );
 }

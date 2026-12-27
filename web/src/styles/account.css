@@ -49,3 +49,5 @@
 .block + .leave { margin-top: var(--space-lg); }
 
 .portal__text { max-width: 45ch; margin-bottom: var(--space-md); }
+
+.contact { display: inline-flex; align-items: center; min-height: 44px; font-weight: 500; overflow-wrap: anywhere; }

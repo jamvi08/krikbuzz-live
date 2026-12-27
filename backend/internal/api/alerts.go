@@ -12,11 +12,12 @@ import (
 
 // alerts finds the sender for the match, or answers 404 itself.
 func (a *API) alerts(w http.ResponseWriter, r *http.Request) *alerts.Alerts {
-	sender := a.Alerts[chi.URLParam(r, "id")]
-	if sender == nil {
+	room := a.shown(chi.URLParam(r, "id"))
+	if room == nil || room.Alerts == nil {
 		fail(w, http.StatusNotFound, "There are no alerts for this match.")
+		return nil
 	}
-	return sender
+	return room.Alerts
 }
 
 // alertKey gives a browser what it needs to accept alerts from this server.

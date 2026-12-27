@@ -35,7 +35,11 @@
 .app:is([data-screen="chat"], [data-screen="ask"]) .notice-strip { position: absolute; top: calc(100% + var(--rule-bar)); bottom: auto; }
 .app:is([data-screen="chat"], [data-screen="ask"]):has(.notice-strip:not(:empty)) main { padding-top: calc(48px + var(--space-md)); }
 
+/* The line above these screens that says which match it is. */
+.app[data-many] .talk { min-height: calc(100dvh - var(--bar-h) - var(--which-h) - var(--space-md) - var(--tabs-h) - var(--rule-bar) - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
+
 @media (min-width: 60rem) {
+  .app[data-many] .talk { min-height: calc(100dvh - var(--bar-h) - var(--which-h) - var(--space-md) - var(--rule-bar)); }
   .talk { min-height: calc(100dvh - var(--bar-h) - var(--space-md) - var(--rule-bar)); max-width: 44rem; }
   .composer { bottom: 0; }
   .unread { bottom: 7rem; }

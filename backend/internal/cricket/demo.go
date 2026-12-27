@@ -5,12 +5,15 @@ func keeper(name string) Player      { return Player{Name: name, Role: "wk"} }
 func all(name, bowls string) Player  { return Player{Name: name, Role: "all", Bowls: bowls} }
 func bowl(name, bowls string) Player { return Player{Name: name, Role: "bowl", Bowls: bowls} }
 
+// DemoID is the id of the demo match, which is always there.
+const DemoID = "demo"
+
 // DemoMatch is fictional on purpose. With real players an AI can leak career stats
 // from its training; it knows nothing about these names except what we tell it.
 // Each side needs at least 6 bowlers so the 4-over limit can never leave us stuck.
 func DemoMatch() *Match {
 	return &Match{
-		ID:    "demo",
+		ID:    DemoID,
 		Title: "Konkan Kraits vs Deccan Dynamos",
 		Venue: "Sahyadri Stadium",
 		Overs: 20,

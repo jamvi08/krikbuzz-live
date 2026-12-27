@@ -73,13 +73,13 @@ func (a *API) say(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	message, err := a.Store.AddMessage(r.Context(), feed.Match.ID, user, text)
+	message, err := a.Store.AddMessage(r.Context(), feed.ID, user, text)
 	if err != nil {
 		broken(w, r, err)
 		return
 	}
 	feed.Chat.Nudge()
-	if err := a.Messenger.ChatSaved(r.Context(), feed.Match.ID); err != nil {
+	if err := a.Messenger.ChatSaved(r.Context(), feed.ID); err != nil {
 		slog.Warn("other servers will find this message by themselves", "err", err)
 	}
 	reply(w, http.StatusCreated, map[string]store.ChatMessage{"message": message})
@@ -90,7 +90,7 @@ func (a *API) chat(w http.ResponseWriter, r *http.Request) {
 	if feed == nil {
 		return
 	}
-	messages, err := a.Store.LatestMessages(r.Context(), feed.Match.ID, live.HistorySize)
+	messages, err := a.Store.LatestMessages(r.Context(), feed.ID, live.HistorySize)
 	if err != nil {
 		broken(w, r, err)
 		return

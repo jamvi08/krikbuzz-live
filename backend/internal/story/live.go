@@ -47,7 +47,7 @@ func bigMoment(m *cricket.Match, b *cricket.Ball, after *cricket.State) *moment 
 			reached = mark
 		}
 	}
-	if b.Wicket == nil && b.RunsBat < 4 && reached == 0 && !inn.Done {
+	if b.Wicket == nil && b.RunsBat < 4 && reached == 0 && !inn.Done || Describe(b).Result == "" {
 		return nil
 	}
 

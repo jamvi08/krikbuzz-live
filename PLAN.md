@@ -97,7 +97,8 @@ The ball is always saved before it is shown. A fan can never see a ball that a c
 | Table | Holds |
 |---|---|
 | `users` | Name, email, password hash, role (fan or admin) |
-| `matches` | Teams, players, last `seq` |
+| `matches` | Teams, players, last `seq`, and how staff have set the match up |
+| `match_moderators` | Which matches each moderator may change |
 | `balls` | Every delivery with its `seq` |
 | `predictions` | One row per fan per over, with the points earned |
 | `chat_messages` | Messages that passed moderation |
@@ -132,7 +133,9 @@ The judges' tests use these exactly, so we do not change them.
 | `POST /api/matches/:id/ask` `{question}` | Logged-in fan | `{ "answer": "..." }` | 401, 400 empty question |
 | `POST /api/matches/:id/simulate` | Admin only | Simulator control | 401 logged out, 403 fan |
 
-Other live messages (`commentary`, `chat`, `leaderboard`, `summary`) use different `type` values, so they never disturb a test that counts balls.
+The admin portal has calls of its own under `/api/admin`, for the admin and the moderators. README explains them.
+
+Other live messages (`commentary`, `chat`, `leaderboard`, `summary`, `status`, `beat`) use different `type` values, so they never disturb a test that counts balls.
 
 ## 7. Build phases
 

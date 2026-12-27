@@ -1,8 +1,6 @@
 import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { ConfirmEmail, ForgotPassword } from './EmailForms.tsx';
-import { describeBall } from './scoring.ts';
-import { ApiError, request, signIn, signOut, signUp, useAccount, type User } from './session.ts';
-import type { Ball } from './types.ts';
+import { ApiError, signIn, signOut, signUp, useAccount, type User } from './session.ts';
 
 interface Props {
   mode: 'account' | 'signup' | 'confirm' | 'forgot';
@@ -29,6 +27,7 @@ export function AccountScreen({ mode, onSignedIn, onConfirmed, codeSent, onSigne
   return (
     <div className="account">
       {user ? <Profile user={user} /> : <SignInForm key={mode} joining={joining} expired={expired} onSignedIn={onSignedIn} />}
+      {user && user.role !== 'fan' && <Portal admin={user.role === 'admin'} />}
       {settings && (user || !joining) && (
         <section className="block" aria-labelledby="settings-title">
           <h2 id="settings-title">Settings</h2>
@@ -36,7 +35,6 @@ export function AccountScreen({ mode, onSignedIn, onConfirmed, codeSent, onSigne
         </section>
       )}
       {user && <SignOut onSignedOut={onSignedOut} />}
-      {user?.role === 'admin' && <MatchControl />}
     </div>
   );
 }
@@ -157,6 +155,8 @@ function SignInForm(props: { joining: boolean; expired: boolean; onSignedIn: Pro
   );
 }
 
+const ROLES: Record<User['role'], string> = { fan: 'Fan', moderator: 'Moderator', admin: 'Admin' };
+
 function Profile({ user }: { user: User }) {
   return (
     <section aria-labelledby="account-title">
@@ -170,12 +170,12 @@ function Profile({ user }: { user: User }) {
           <dt>Email</dt>
           <dd>
             {user.email}
-            {user.role === 'fan' && user.confirmed !== undefined && (user.confirmed ? <small>Confirmed</small> : <a href="#confirm">Confirm it</a>)}
+            {user.role !== 'admin' && user.confirmed !== undefined && (user.confirmed ? <small>Confirmed</small> : <a href="#confirm">Confirm it</a>)}
           </dd>
         </div>
         <div>
           <dt>Role</dt>
-          <dd>{user.role === 'admin' ? 'Admin' : 'Fan'}</dd>
+          <dd>{ROLES[user.role]}</dd>
         </div>
       </dl>
     </section>
@@ -195,28 +195,16 @@ function SignOut({ onSignedOut }: { onSignedOut: () => void }) {
 }
 
 /** Hidden from fans to keep things tidy. What really stops them is the server. */
-function MatchControl() {
-  const [busy, setBusy] = useState(false);
-  const [text, setText] = useState('');
-  const bowl = async () => {
-    if (busy) return;
-    setBusy(true);
-    try {
-      const { ball } = await request<{ ball: Ball }>('POST', '/api/matches/demo/simulate');
-      setText(`${ball.over - 1}.${ball.ball}: ${describeBall(ball)}`);
-    } catch (err) {
-      setText((err as ApiError).message);
-    }
-    setBusy(false);
-  };
+function Portal({ admin }: { admin: boolean }) {
   return (
-    <section className="block control" aria-labelledby="control-title">
-      <h2 id="control-title">Match control</h2>
-      <p>Bowls the next ball at once. The match then carries on as usual.</p>
-      <button className="btn btn--primary" type="button" onClick={bowl} aria-disabled={busy}>
-        Bowl a ball now
-      </button>
-      <p role="status">{text}</p>
+    <section className="block" aria-labelledby="portal-title">
+      <h2 id="portal-title">{admin ? 'Admin portal' : 'Your matches'}</h2>
+      <p className="portal__text">
+        {admin ? 'Set up matches, start and score them, and choose who may help you.' : 'Start, pause and score the matches the admin gave you.'}
+      </p>
+      <a className="btn btn--primary" href="#admin">
+        Manage matches
+      </a>
     </section>
   );
 }

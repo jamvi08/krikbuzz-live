@@ -58,6 +58,8 @@ type Message struct {
 	Quiet bool `json:"quiet"`
 	// Seq is the ball it is about. The phone uses it to clear away what is older.
 	Seq int `json:"seq"`
+	// Match is the one it is about: a tap on the message opens it.
+	Match string `json:"match"`
 }
 
 type Alerts struct {
@@ -66,7 +68,8 @@ type Alerts struct {
 	// AnyService lets phones be reached at any address. Only for tests.
 	AnyService bool
 
-	match            *cricket.Match
+	matchID          string
+	match            func() *cricket.Match // as it is set up now
 	phones           Directory
 	private, contact string
 	client           *http.Client
@@ -75,7 +78,7 @@ type Alerts struct {
 
 // New needs our private key (32 random bytes in base64url), and a link or an email address
 // where the browser makers can reach whoever runs this server.
-func New(match *cricket.Match, phones Directory, privateKey, contact string) (*Alerts, error) {
+func New(matchID string, match func() *cricket.Match, phones Directory, privateKey, contact string) (*Alerts, error) {
 	raw, err := base64.RawURLEncoding.DecodeString(privateKey)
 	if err != nil {
 		return nil, errors.New("VAPID_PRIVATE_KEY is not base64url")
@@ -86,7 +89,7 @@ func New(match *cricket.Match, phones Directory, privateKey, contact string) (*A
 	}
 	return &Alerts{
 		PublicKey: base64.RawURLEncoding.EncodeToString(key.PublicKey().Bytes()),
-		match:     match, phones: phones, private: privateKey, contact: contact,
+		matchID:   matchID, match: match, phones: phones, private: privateKey, contact: contact,
 		client: &http.Client{Timeout: patience, CheckRedirect: func(*http.Request, []*http.Request) error {
 			return http.ErrUseLastResponse // a listed service may not send us somewhere else
 		}},
@@ -129,12 +132,13 @@ func (a *Alerts) Bowled(b *cricket.Ball, after *cricket.State) {
 	var m Message
 	switch {
 	case b.Wicket != nil:
-		m = wicket(a.match, b, after)
+		m = wicket(a.match(), b, after)
 	case after.OverEnded():
-		m = over(a.match, b, after)
+		m = over(a.match(), b, after)
 	default:
 		return
 	}
+	m.Match = a.matchID
 	select {
 	case a.queue <- m:
 	default:
@@ -209,7 +213,7 @@ func (a *Alerts) Run(ctx context.Context) {
 }
 
 func (a *Alerts) send(ctx context.Context, m Message) {
-	phones, err := a.phones.Phones(ctx, a.match.ID, m.Quiet)
+	phones, err := a.phones.Phones(ctx, a.matchID, m.Quiet)
 	if err != nil {
 		slog.Error("no alerts sent: the phones could not be read", "err", err)
 		return
@@ -258,7 +262,7 @@ func (a *Alerts) tell(ctx context.Context, p store.Phone, body []byte) error {
 	switch {
 	case res.StatusCode == http.StatusNotFound || res.StatusCode == http.StatusGone:
 		// The fan took back the permission, or removed the app.
-		return a.phones.RemovePhone(ctx, a.match.ID, p.Endpoint)
+		return a.phones.RemovePhone(ctx, a.matchID, p.Endpoint)
 	case res.StatusCode >= 300:
 		why, _ := io.ReadAll(io.LimitReader(res.Body, 200))
 		return fmt.Errorf("%s answered %s: %s", res.Request.URL.Host, res.Status, why)

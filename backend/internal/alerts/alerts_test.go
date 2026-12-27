@@ -20,7 +20,7 @@ func newAlerts(t *testing.T) *Alerts {
 	t.Helper()
 	key := make([]byte, 32)
 	rand.Read(key)
-	a, err := New(cricket.DemoMatch(), nil, encode(key), "alerts@example.com")
+	a, err := New("demo", cricket.DemoMatch, nil, encode(key), "alerts@example.com")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -77,12 +77,12 @@ func TestBrokenKeysAreRefused(t *testing.T) {
 
 func TestOurKey(t *testing.T) {
 	key, _ := ecdh.P256().GenerateKey(rand.Reader)
-	a, err := New(nil, nil, encode(key.Bytes()), "")
+	a, err := New("", nil, nil, encode(key.Bytes()), "")
 	if err != nil || a.PublicKey != encode(key.PublicKey().Bytes()) {
 		t.Error(a, err)
 	}
 	for _, bad := range []string{"", "x", "!!", encode(make([]byte, 32)), encode(make([]byte, 31))} {
-		if _, err := New(nil, nil, bad, ""); err == nil {
+		if _, err := New("", nil, nil, bad, ""); err == nil {
 			t.Errorf("%q was accepted", bad)
 		} else if bad != "" && strings.Contains(err.Error(), bad+" ") {
 			t.Errorf("the key is in the message: %v", err)
@@ -132,7 +132,7 @@ func TestWhatAnAlertSays(t *testing.T) {
 // The lock screen gets one message for every over and every wicket, and never two for a ball.
 func TestTheScoreAfterEveryOver(t *testing.T) {
 	a := newAlerts(t)
-	m := a.match
+	m := a.match()
 	state, seen := cricket.NewLoop(m, 1, 0), map[string]bool{}
 	rng := random.New(random.NewPCG(7, 0)).Float64
 	for state.Loop < 12 {

@@ -10,8 +10,9 @@ import (
 )
 
 const (
-	RoleFan   = "fan"
-	RoleAdmin = "admin"
+	RoleFan       = "fan"
+	RoleModerator = "moderator" // may change the matches they were given
+	RoleAdmin     = "admin"
 )
 
 const uniqueViolation = "23505" // what Postgres calls "there is one already"
@@ -64,9 +65,13 @@ func (s *Store) UserByID(ctx context.Context, id string) (User, Credentials, err
 
 // AddFan creates an account. There is no way to ask for another role here.
 func (s *Store) AddFan(ctx context.Context, email, name, passwordHash string, now time.Time) (User, error) {
+	return s.addUser(ctx, email, name, passwordHash, RoleFan, now)
+}
+
+func (s *Store) addUser(ctx context.Context, email, name, passwordHash, role string, now time.Time) (User, error) {
 	ctx, cancel := context.WithTimeout(ctx, queryTimeout)
 	defer cancel()
-	u := User{Email: email, Name: name, Role: RoleFan}
+	u := User{Email: email, Name: name, Role: role}
 	err := s.pool.QueryRow(ctx, `
 		insert into users (email, name, password_hash, password_changed_at, role)
 		values ($1, $2, $3, $4, $5) returning id::text`,

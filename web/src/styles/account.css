@@ -42,5 +42,4 @@
 .setting__field { margin-top: var(--space-sm); }
 .block + .leave { margin-top: var(--space-lg); }
 
-.control p { max-width: 45ch; }
-.control .btn { margin-block: var(--space-md) var(--space-sm); }
+.portal__text { max-width: 45ch; margin-bottom: var(--space-md); }

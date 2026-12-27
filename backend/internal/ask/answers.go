@@ -699,6 +699,9 @@ func (d *Data) fastestBall(q Query) string {
 	if best == nil {
 		return d.notYet(q)
 	}
+	if best.Speed == 0 {
+		return "Nobody measures the speed of the balls in this match." // it is scored by hand
+	}
 	return fmt.Sprintf("The fastest ball was %d km/h, from %s to %s in over %d of the %s innings.",
 		best.Speed, best.Bowler, best.Batter, best.Over, []string{"", "first", "second"}[best.Innings])
 }

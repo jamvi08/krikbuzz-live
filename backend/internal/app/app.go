@@ -25,6 +25,7 @@ import (
 	"github.com/jamvi08/krikbuzz-live/backend/internal/live"
 	"github.com/jamvi08/krikbuzz-live/backend/internal/mail"
 	"github.com/jamvi08/krikbuzz-live/backend/internal/moderation"
+	"github.com/jamvi08/krikbuzz-live/backend/internal/rooms"
 	"github.com/jamvi08/krikbuzz-live/backend/internal/store"
 	"github.com/jamvi08/krikbuzz-live/backend/internal/story"
 )
@@ -64,7 +65,7 @@ type Config struct {
 type App struct {
 	Addr string
 
-	feeds      map[string]*live.Feed
+	rooms      *rooms.Rooms
 	hub        *live.Hub
 	server     *http.Server
 	store      *store.Store
@@ -104,7 +105,7 @@ func Start(ctx context.Context, cfg Config) (*App, error) {
 		db.Close()
 		return nil, err
 	}
-	a := &App{feeds: map[string]*live.Feed{}, hub: live.NewHub(), store: db, redis: messenger}
+	a := &App{hub: live.NewHub(), store: db, redis: messenger}
 	if err := a.start(ctx, cfg); err != nil {
 		messenger.Close()
 		db.Close()
@@ -148,28 +149,15 @@ func (a *App) start(ctx context.Context, cfg Config) error {
 	if err != nil {
 		return err
 	}
-	demo := cricket.DemoMatch()
-	if err := a.store.SaveMatch(ctx, demo); err != nil {
-		return err
-	}
-	matches, err := a.store.Matches(ctx)
-	if err != nil {
+	// The demo is always there and never ends. Staff can only switch it off.
+	demo := &store.Fixture{Match: *cricket.DemoMatch(), Phase: store.Live, Shown: true, Scoring: store.Auto, Repeats: true}
+	if err := a.store.AddMatch(ctx, demo); err != nil && !errors.Is(err, store.ErrTaken) {
 		return err
 	}
 	var history live.History = a.store
 	if cfg.history != nil {
 		history = cfg.history(history)
 	}
-	var order []string
-	for _, m := range matches {
-		feed := live.NewFeed(m, history, cfg.keep)
-		if err := feed.Load(ctx); err != nil {
-			return err
-		}
-		a.feeds[m.ID] = feed
-		order = append(order, m.ID)
-	}
-
 	messenger := &live.Redis{Client: a.redis}
 	providers := ai.Providers(cfg.GroqKey, cfg.GeminiKey)
 	if cfg.aiURL != "" {
@@ -177,48 +165,63 @@ func (a *App) start(ctx context.Context, cfg Config) error {
 			providers[name] = ai.Provider{URL: cfg.aiURL, Key: p.Key}
 		}
 	}
-	feed := a.feeds[demo.ID]
-	teller := &story.Teller{
-		Match: feed.Match, Archive: a.store, State: feed.State,
-		Watched: func(ctx context.Context) bool { return messenger.Watched(ctx, a.hub) },
-		Told: func(ctx context.Context) {
-			feed.Writing.Nudge()
-			messenger.StorySaved(ctx, demo.ID) // if this fails, the others look every second
-		},
-	}
+	var lines, summaries story.Asker
 	desk := &ask.Desk{Cache: a.redis}
 	if len(providers) > 0 {
-		teller.Lines = &ai.Client{Providers: providers, PerTry: story.LinePerTry, Models: story.LineModels}
-		teller.Summaries = &ai.Client{Providers: providers, PerTry: story.SummaryPerTry, Models: story.SummaryModels}
+		lines = &ai.Client{Providers: providers, PerTry: story.LinePerTry, Models: story.LineModels}
+		summaries = &ai.Client{Providers: providers, PerTry: story.SummaryPerTry, Models: story.SummaryModels}
 		desk.AI = &ai.Client{Providers: providers, PerTry: ask.PerTry, Models: ask.Models}
 	}
-	if err := teller.Prepare(); err != nil {
+	runnerID := rand.Text()
+	a.rooms = &rooms.Rooms{
+		History: history, Keep: cfg.keep, Store: a.store, Every: min(time.Second, 10*cfg.followEvery),
+		Build: func(feed *live.Feed) (*rooms.Room, error) {
+			room := &rooms.Room{Feed: feed}
+			teller := &story.Teller{
+				MatchID: feed.ID, Match: feed.Match, Archive: a.store, State: feed.State,
+				Watched: func(ctx context.Context) bool { return messenger.Watched(ctx, feed) },
+				Told: func(ctx context.Context) {
+					feed.Writing.Nudge()
+					messenger.StorySaved(ctx, feed.ID) // if this fails, the others look every second
+				},
+				Lines: lines, Summaries: summaries,
+			}
+			if err := teller.Prepare(); err != nil {
+				return nil, err
+			}
+			bowled := func(*cricket.Ball, *cricket.State) { teller.Bowled() }
+			if cfg.AlertKey != "" {
+				sender, err := alerts.New(feed.ID, feed.Match, a.store, cfg.AlertKey, cfg.AlertContact)
+				if err != nil {
+					return nil, err
+				}
+				sender.AnyService = cfg.anyService
+				bowled = func(b *cricket.Ball, after *cricket.State) {
+					teller.Bowled()
+					sender.Bowled(b, after)
+				}
+				room.Alerts, room.Work = sender, append(room.Work, sender.Run)
+			}
+			room.Runner = live.NewRunner(live.Runner{
+				ID: runnerID, Feed: feed, Umpire: a.store, Publisher: messenger, Bowled: bowled,
+				Rng: cfg.rng, Interval: cfg.BallInterval, FollowEvery: cfg.followEvery,
+			})
+			room.Work = append(room.Work, room.Runner.Run, teller.Run,
+				func(ctx context.Context) { feed.Board.Follow(ctx, feed, a.store) },
+				func(ctx context.Context) { feed.Chat.Follow(ctx, live.ChatOf(a.store, feed.ID)) },
+				func(ctx context.Context) { feed.Writing.Follow(ctx, live.StoriesOf(a.store, feed.ID)) },
+			)
+			return room, nil
+		},
+	}
+	if err := a.rooms.Open(ctx); err != nil {
 		return err
 	}
-	bowled := func(*cricket.Ball, *cricket.State) { teller.Bowled() }
-	senders := map[string]*alerts.Alerts{}
-	if cfg.AlertKey != "" {
-		sender, err := alerts.New(feed.Match, a.store, cfg.AlertKey, cfg.AlertContact)
-		if err != nil {
-			return err
-		}
-		sender.AnyService = cfg.anyService
-		senders[demo.ID] = sender
-		bowled = func(b *cricket.Ball, after *cricket.State) {
-			teller.Bowled()
-			sender.Bowled(b, after)
-		}
-	}
-	runner := live.NewRunner(live.Runner{
-		ID: rand.Text(), Feed: feed, Umpire: a.store, Publisher: messenger, Bowled: bowled,
-		Rng: cfg.rng, Interval: cfg.BallInterval, FollowEvery: cfg.followEvery,
-	})
 	web := &api.API{
-		Feeds: a.feeds, Order: order, Hub: a.hub, Auth: accounts, Store: a.store, Messenger: messenger,
+		Rooms: a.rooms, Auth: accounts, Store: a.store, Messenger: messenger,
 		ChatRate: &limit.Rate{Redis: a.redis, Max: 5, Window: cfg.chatWindow},
 		AskRate:  &limit.Rate{Redis: a.redis, Max: 10, Window: time.Minute}, Desk: desk,
-		Runners: map[string]*live.Runner{demo.ID: runner}, Alerts: senders,
-		ClientHeader: cfg.ClientHeader,
+		Hub: a.hub, ClientHeader: cfg.ClientHeader,
 	}
 	if cfg.MailKey != "" && cfg.MailDomain != "" {
 		a.post = &api.Post{
@@ -247,18 +250,9 @@ func (a *App) start(ctx context.Context, cfg Config) error {
 
 	work, stop := context.WithCancel(context.Background())
 	a.stopWork = stop
-	a.background.Go(func() { messenger.Listen(work, a.feeds) })
-	a.background.Go(func() { runner.Run(work) })
-	for _, feed := range a.feeds {
-		a.background.Go(func() { feed.Board.Follow(work, feed, a.store) })
-		a.background.Go(func() { feed.Chat.Follow(work, live.ChatOf(a.store, feed.Match.ID)) })
-		a.background.Go(func() { feed.Writing.Follow(work, live.StoriesOf(a.store, feed.Match.ID)) })
-	}
-	a.background.Go(func() { teller.Run(work) })
-	for _, sender := range senders {
-		a.background.Go(func() { sender.Run(work) })
-	}
-	a.background.Go(func() { messenger.Watch(work, a.hub) })
+	a.background.Go(func() { messenger.Listen(work, a.rooms) })
+	a.background.Go(func() { messenger.Watch(work, a.rooms) })
+	a.background.Go(func() { a.rooms.Run(work) })
 	if web.Moderator != nil {
 		a.background.Go(func() { web.Moderator.Run(work) })
 	}
@@ -270,7 +264,7 @@ func (a *App) start(ctx context.Context, cfg Config) error {
 	return nil
 }
 
-// Close hands the match to another server, tells fans to reconnect, then lets go of
+// Close hands the matches to another server, tells fans to reconnect, then lets go of
 // the databases.
 func (a *App) Close() error {
 	a.stopWork()

@@ -178,7 +178,8 @@ export async function say(files: string[], wait: number, big: boolean) {
   if (talk && !big && asked < talk.until) return;
   if (talk) fade(talk);
   const mine = (talk = { ...player(1, context!.destination), until: Infinity });
-  const loaded = await Promise.all(files.map(load)).catch(() => []);
+  // Only the names of the demo's players are recorded. Without the name, the rest still makes sense.
+  const loaded = (await Promise.all(files.map((file) => load(file).catch(() => null)))).filter((sound) => sound !== null);
   if (talk !== mine) return;
   const now = context!.currentTime;
   if (loaded.length === 0 || (!big && now > asked + LATE)) return void (talk = undefined);

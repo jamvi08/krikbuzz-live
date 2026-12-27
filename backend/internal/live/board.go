@@ -44,11 +44,11 @@ func (b *Board) Latest() (message []byte, version int, more <-chan struct{}) {
 func (b *Board) Follow(ctx context.Context, feed *Feed, totals Totals) {
 	var shown cricket.OverID
 	for ctx.Err() == nil {
-		_, more, _ := feed.After(feed.State().Seq) // before reading the state, to miss nothing
+		more := feed.Look(feed.State().Seq).More // before reading the state, to miss nothing
 		if over := feed.State().LastOver(); over != shown {
-			if err := b.refresh(ctx, feed.Match.ID, totals); err != nil {
+			if err := b.refresh(ctx, feed.ID, totals); err != nil {
 				if ctx.Err() == nil {
-					slog.Error("leaderboard not updated, trying again", "match", feed.Match.ID, "err", err)
+					slog.Error("leaderboard not updated, trying again", "match", feed.ID, "err", err)
 				}
 				select {
 				case <-time.After(time.Second):

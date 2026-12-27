@@ -16,7 +16,8 @@ const (
 	// These carry only the id of the match that has something new.
 	chatChannel  = "krikbuzz:chat"
 	storyChannel = "krikbuzz:stories"
-	watchedKey   = "krikbuzz:watched"
+	matchChannel = "krikbuzz:matches"
+	watchedKey   = "krikbuzz:watched:"
 )
 
 // Redis carries news between servers. It is only a messenger: no ball or chat message is
@@ -37,13 +38,27 @@ func (r *Redis) StorySaved(ctx context.Context, matchID string) error {
 	return r.Client.Publish(ctx, storyChannel, matchID).Err()
 }
 
+// MatchChanged tells every server to look at how the matches are set up.
+func (r *Redis) MatchChanged(ctx context.Context, matchID string) error {
+	return r.Client.Publish(ctx, matchChannel, matchID).Err()
+}
+
 const watchedFor = 30 * time.Second
 
-// Watch keeps a note in Redis while this server has fans, until ctx ends.
-func (r *Redis) Watch(ctx context.Context, hub *Hub) {
+// Rooms are the matches that this server has open.
+type Rooms interface {
+	Feed(matchID string) *Feed // nil if there is none
+	Feeds() []*Feed
+	Changed() // there is news about how a match is set up
+}
+
+// Watch keeps a note in Redis of the matches that have fans on this server, until ctx ends.
+func (r *Redis) Watch(ctx context.Context, rooms Rooms) {
 	for check := time.NewTicker(watchedFor / 15); ; {
-		if hub.Fans() > 0 {
-			r.Client.Set(ctx, watchedKey, "yes", watchedFor) // at worst, others spare the AI
+		for _, feed := range rooms.Feeds() {
+			if feed.Fans() > 0 {
+				r.Client.Set(ctx, watchedKey+feed.ID, "yes", watchedFor) // at worst, others spare the AI
+			}
 		}
 		select {
 		case <-check.C:
@@ -54,15 +69,15 @@ func (r *Redis) Watch(ctx context.Context, hub *Hub) {
 	}
 }
 
-// Watched reports whether any server has had fans in the last half minute.
-func (r *Redis) Watched(ctx context.Context, hub *Hub) bool {
-	return hub.Fans() > 0 || r.Client.Exists(ctx, watchedKey).Val() > 0
+// Watched reports whether a match has had fans on any server in the last half minute.
+func (r *Redis) Watched(ctx context.Context, feed *Feed) bool {
+	return feed.Fans() > 0 || r.Client.Exists(ctx, watchedKey+feed.ID).Val() > 0
 }
 
 // Listen hands every published ball to its feed, and passes on news of the rest, until
 // ctx ends. The library reconnects by itself if Redis goes away and comes back.
-func (r *Redis) Listen(ctx context.Context, feeds map[string]*Feed) {
-	sub := r.Client.Subscribe(ctx, ballChannel, chatChannel, storyChannel)
+func (r *Redis) Listen(ctx context.Context, rooms Rooms) {
+	sub := r.Client.Subscribe(ctx, ballChannel, chatChannel, storyChannel, matchChannel)
 	defer sub.Close()
 	messages := sub.Channel()
 	for {
@@ -73,26 +88,33 @@ func (r *Redis) Listen(ctx context.Context, feeds map[string]*Feed) {
 			if !open {
 				return
 			}
-			if message.Channel != ballChannel {
-				if feed := feeds[message.Payload]; feed != nil && message.Channel == chatChannel {
+			switch message.Channel {
+			case ballChannel:
+				ballCame(ctx, rooms, message.Payload)
+			case matchChannel:
+				rooms.Changed()
+			default:
+				if feed := rooms.Feed(message.Payload); feed != nil && message.Channel == chatChannel {
 					feed.Chat.Nudge()
 				} else if feed != nil {
 					feed.Writing.Nudge()
 				}
-				continue
-			}
-			var b cricket.Ball
-			if err := json.Unmarshal([]byte(message.Payload), &b); err != nil {
-				slog.Error("unreadable ball from Redis", "err", err)
-				continue
-			}
-			feed := feeds[b.MatchID]
-			if feed == nil {
-				continue
-			}
-			if err := feed.Add(ctx, b); err != nil && ctx.Err() == nil {
-				slog.Error("ball from Redis not added", "seq", b.Seq, "err", err)
 			}
 		}
+	}
+}
+
+func ballCame(ctx context.Context, rooms Rooms, payload string) {
+	var b cricket.Ball
+	if err := json.Unmarshal([]byte(payload), &b); err != nil {
+		slog.Error("unreadable ball from Redis", "err", err)
+		return
+	}
+	feed := rooms.Feed(b.MatchID)
+	if feed == nil {
+		return
+	}
+	if err := feed.Add(ctx, b); err != nil && ctx.Err() == nil {
+		slog.Error("ball from Redis not added", "match", b.MatchID, "seq", b.Seq, "err", err)
 	}
 }

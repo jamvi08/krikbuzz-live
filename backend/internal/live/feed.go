@@ -2,12 +2,16 @@
 package live
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
-	"fmt"
+	"sort"
 	"sync"
+	"sync/atomic"
+	"time"
 
 	"github.com/jamvi08/krikbuzz-live/backend/internal/cricket"
+	"github.com/jamvi08/krikbuzz-live/backend/internal/store"
 )
 
 // Delivery is a ball together with its JSON, so that it is encoded once and not
@@ -24,38 +28,44 @@ func newDelivery(b cricket.Ball) (Delivery, error) {
 	return Delivery{b, data}, err
 }
 
-// History is where older balls are read from: Postgres, or a stand-in for tests.
+// History is where the match and its older balls are read from: Postgres, or a stand-in for
+// tests.
 type History interface {
 	BallsSince(ctx context.Context, matchID string, seq int) ([]cricket.Ball, error)
-	CurrentLoop(ctx context.Context, matchID string) ([]cricket.Ball, error)
+	Fixture(ctx context.Context, matchID string) (*store.Fixture, []cricket.Ball, error)
 }
 
 // DefaultKeep is how many recent balls a feed holds in memory: about 20 minutes.
 const DefaultKeep = 500
 
-// Feed is this server's live view of one match: the scoreboard and the last few
-// hundred balls. Balls can only be added in seq order with nothing missing.
+// Feed is this server's live view of one match: how it is set up, the scoreboard and the
+// last few hundred balls. Balls can only be added in the order of their seq. A seq is only
+// ever missing where staff took a ball back or changed the match.
 type Feed struct {
-	Match   *cricket.Match
+	ID      string
 	Board   *Board
 	Chat    *Tail
 	Writing *Tail // commentary and summaries
 	history History
 	keep    int
+	fans    atomic.Int64 // watching here
 
-	syncing sync.Mutex // one gap fill at a time
+	syncing sync.Mutex // one read of the database at a time
 
-	mu     sync.RWMutex // guards everything below
-	state  *cricket.State
-	recent []Delivery
-	next   chan struct{} // closed when the next ball arrives, which wakes every fan
+	mu      sync.RWMutex // guards everything below
+	fixture *store.Fixture
+	state   *cricket.State
+	recent  []Delivery
+	status  []byte        // what fans are told about the match besides its score
+	next    chan struct{} // closed when there is news, which wakes every fan
 }
 
-func NewFeed(m *cricket.Match, history History, keep int) *Feed {
+// NewFeed needs a Load before it can be used.
+func NewFeed(matchID string, history History, keep int) *Feed {
 	return &Feed{
-		Match: m, Board: newBoard(), history: history, keep: keep,
+		ID: matchID, Board: newBoard(), history: history, keep: keep,
 		Chat: newTail("chat", HistorySize, chatKeep), Writing: newTail("stories", storyKeep, storyKeep),
-		state: cricket.NewLoop(m, 1, 0), next: make(chan struct{}),
+		next: make(chan struct{}),
 	}
 }
 
@@ -65,31 +75,115 @@ func (f *Feed) State() *cricket.State {
 	return f.state
 }
 
-// Load rebuilds the scoreboard by replaying the stored balls of the current match.
+// Fixture returns the match as staff have set it up.
+func (f *Feed) Fixture() *store.Fixture {
+	f.mu.RLock()
+	defer f.mu.RUnlock()
+	return f.fixture
+}
+
+func (f *Feed) Match() *cricket.Match { return &f.Fixture().Match }
+
+// Fans is how many are watching this match on this server.
+func (f *Feed) Fans() int { return int(f.fans.Load()) }
+
+// Load reads the match as it is set up now, and rebuilds the scoreboard by replaying the
+// balls of its current repeat.
 func (f *Feed) Load(ctx context.Context) error {
-	balls, err := f.history.CurrentLoop(ctx, f.Match.ID)
+	f.syncing.Lock()
+	defer f.syncing.Unlock()
+	return f.load(ctx)
+}
+
+// load needs f.syncing to be held.
+func (f *Feed) load(ctx context.Context) error {
+	for {
+		fixture, balls, err := f.history.Fixture(ctx, f.ID)
+		if err != nil {
+			return err
+		}
+		if done, err := f.become(fixture, balls); done || err != nil {
+			return err
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}
+
+// become is false if a ball was added while the match was being read. Then it is read again.
+func (f *Feed) become(fixture *store.Fixture, balls []cricket.Ball) (bool, error) {
+	status, err := json.Marshal(statusOf(fixture))
 	if err != nil {
-		return err
+		return false, err
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.recent = nil
-	f.state = cricket.NewLoop(f.Match, 1, 0)
-	if len(balls) > 0 {
-		f.state = cricket.NewLoop(f.Match, balls[0].Loop, balls[0].Seq-1)
+	if f.state != nil && fixture.LastSeq < f.state.Seq {
+		return false, nil
 	}
+	state := cricket.NewLoop(&fixture.Match, 1, 0)
+	if len(balls) > 0 {
+		state = cricket.NewLoop(&fixture.Match, balls[0].Loop, balls[0].Seq-1)
+	}
+	oldFixture, oldState, oldRecent := f.fixture, f.state, f.recent
+	f.fixture, f.state, f.recent = fixture, state, nil
 	for _, b := range balls {
 		if err := f.add(b); err != nil {
-			return err
+			f.fixture, f.state, f.recent = oldFixture, oldState, oldRecent
+			return false, err
 		}
 	}
+	if f.state.Seq != fixture.LastSeq { // the last thing that happened was not a ball
+		later := *f.state
+		later.Seq = fixture.LastSeq
+		f.state = &later
+	}
+	if !bytes.Equal(status, f.status) {
+		f.status = status
+	}
 	f.wake()
-	return nil
+	return true, nil
 }
+
+// Hide tells everyone who is still watching that the match is gone. For one that was deleted.
+func (f *Feed) Hide() {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	gone := *f.fixture
+	gone.Shown = false
+	f.fixture = &gone
+	f.status, _ = json.Marshal(statusOf(&gone))
+	f.wake()
+}
+
+// Status is what fans are told about a match besides its score.
+type Status struct {
+	Type    string `json:"type"` // always "status"
+	MatchID string `json:"matchId"`
+	Phase   string `json:"phase"` // upcoming, live, paused, finished, or off if it is not shown any more
+	// StartsAt is null if nobody has said when, or if the match has started.
+	StartsAt *string `json:"startsAt"`
+	Note     string  `json:"note"`
+	Repeats  bool    `json:"repeats"` // a new match starts when this one ends
+}
+
+func statusOf(f *store.Fixture) Status {
+	s := Status{Type: "status", MatchID: f.ID, Phase: f.Phase, Note: f.Note, Repeats: f.Repeats}
+	if f.StartsAt != nil && f.Phase == store.Upcoming {
+		at := cricket.Timestamp(*f.StartsAt)
+		s.StartsAt = &at
+	}
+	if !f.Shown {
+		s.Phase, s.Note = "off", ""
+	}
+	return s
+}
+
+// Status returns what fans are told about the match besides its score.
+func (f *Feed) Status() Status { return statusOf(f.Fixture()) }
 
 // add needs f.mu to be held.
 func (f *Feed) add(b cricket.Ball) error {
-	state, err := cricket.Apply(f.Match, f.state, b)
+	state, err := cricket.Apply(&f.fixture.Match, f.state, b)
 	if err != nil {
 		return err
 	}
@@ -113,11 +207,10 @@ func (f *Feed) wake() {
 // Add takes in a ball. One we already have is ignored; if some are missing before
 // it, they are fetched from the database first.
 func (f *Feed) Add(ctx context.Context, b cricket.Ball) error {
-	missing, err := f.addNext(b)
-	if missing {
+	if missing, err := f.addNext(b); missing || err != nil {
 		return f.Sync(ctx)
 	}
-	return err
+	return nil
 }
 
 func (f *Feed) addNext(b cricket.Ball) (missing bool, err error) {
@@ -140,51 +233,57 @@ func (f *Feed) addNext(b cricket.Ball) (missing bool, err error) {
 func (f *Feed) Sync(ctx context.Context) error {
 	f.syncing.Lock()
 	defer f.syncing.Unlock()
-	balls, err := f.history.BallsSince(ctx, f.Match.ID, f.State().Seq)
+	balls, err := f.history.BallsSince(ctx, f.ID, f.State().Seq)
 	if err != nil {
 		return err
 	}
 	for _, b := range balls {
-		missing, err := f.addNext(b)
-		if err != nil {
-			return err
-		}
-		if missing {
-			// Away for longer than the database replays: start again from the current match.
-			return f.Load(ctx)
+		if missing, err := f.addNext(b); missing || err != nil {
+			// Staff changed the match, or we were away for longer than the database replays:
+			// start again from the match as it is now.
+			return f.load(ctx)
 		}
 	}
 	return nil
 }
 
-// After returns the balls in memory that come after seq, and a channel that closes
-// when there are more. ok is false if memory does not go back that far.
-func (f *Feed) After(seq int) (balls []Delivery, more <-chan struct{}, ok bool) {
+// News is what has happened since a fan last looked.
+type News struct {
+	Balls []Delivery
+	// Whole is false if memory does not go back that far.
+	Whole bool
+	// Reset is the last seq at which the scoreboard was changed by something else than a ball.
+	Reset  int
+	Status []byte
+	More   <-chan struct{} // closes when there is more
+}
+
+// Look returns everything after seq, all of it from the same moment.
+func (f *Feed) Look(seq int) News {
 	f.mu.RLock()
 	defer f.mu.RUnlock()
-	if seq >= f.state.Seq {
-		return nil, f.next, true
+	news := News{Whole: true, Reset: f.fixture.ResetSeq, Status: f.status, More: f.next}
+	switch {
+	case seq >= f.state.Seq:
+	case len(f.recent) == 0 || seq < f.recent[0].Ball.Seq-1:
+		news.Whole = false
+	default:
+		news.Balls = f.recent[sort.Search(len(f.recent), func(i int) bool { return f.recent[i].Ball.Seq > seq }):]
 	}
-	if len(f.recent) == 0 || seq < f.recent[0].Ball.Seq-1 {
-		return nil, f.next, false
-	}
-	return f.recent[seq+1-f.recent[0].Ball.Seq:], f.next, true
+	return news
 }
 
 // Since returns the balls after seq from memory, or from the database if they are older.
 func (f *Feed) Since(ctx context.Context, seq int) ([]Delivery, error) {
-	balls, _, ok := f.After(seq)
-	if ok {
-		return balls, nil
+	news := f.Look(seq)
+	if news.Whole {
+		return news.Balls, nil
 	}
-	stored, err := f.history.BallsSince(ctx, f.Match.ID, seq)
+	stored, err := f.history.BallsSince(ctx, f.ID, seq)
 	if err != nil {
 		return nil, err
 	}
-	if len(stored) == 0 {
-		return nil, fmt.Errorf("match %s has no stored balls after %d", f.Match.ID, seq)
-	}
-	balls = make([]Delivery, len(stored))
+	balls := make([]Delivery, len(stored))
 	for i, b := range stored {
 		if balls[i], err = newDelivery(b); err != nil {
 			return nil, err
@@ -193,13 +292,20 @@ func (f *Feed) Since(ctx context.Context, seq int) ([]Delivery, error) {
 	return balls, nil
 }
 
-// Snapshot returns the scoreboard and the last few balls, from the same moment.
-func (f *Feed) Snapshot(count int) (*cricket.State, []Delivery) {
+// Snapshot returns the match, its scoreboard and the last few balls, from the same moment.
+func (f *Feed) Snapshot(count int) Snapshot {
 	f.mu.RLock()
 	defer f.mu.RUnlock()
 	recent := f.recent[max(0, len(f.recent)-count):]
 	if recent == nil {
 		recent = []Delivery{}
 	}
-	return f.state, recent
+	return Snapshot{"snapshot", &f.fixture.Match, f.state, recent}
+}
+
+type Snapshot struct {
+	Type   string         `json:"type"`
+	Match  *cricket.Match `json:"match"`
+	State  *cricket.State `json:"state"`
+	Recent []Delivery     `json:"recent"`
 }

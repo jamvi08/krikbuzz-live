@@ -234,9 +234,11 @@ export function describeBall(ball: Ball): string {
     case 'legbye':
       return `${plural(ball.extras, 'leg-bye')}.`;
   }
-  const shot = ball.shot ?? '';
-  if (ball.runsBat === 6) return `Six! ${shot[0]?.toUpperCase()}${shot.slice(1)}${where}.`;
-  if (ball.runsBat === 4) return `Four! ${shot[0]?.toUpperCase()}${shot.slice(1)}${where}.`;
-  if (ball.runsBat === 0) return `No run, ${ball.shot}.`;
-  return `${plural(ball.runsBat, 'run')}, ${ball.shot}${where}.`;
+  const { shot } = ball;
+  // Whoever scores by hand only says what the ball brought.
+  if (!shot) return ball.runsBat === 6 ? 'Six!' : ball.runsBat === 4 ? 'Four!' : ball.runsBat === 0 ? 'No run.' : `${plural(ball.runsBat, 'run')}.`;
+  if (ball.runsBat === 6) return `Six! ${shot[0]!.toUpperCase()}${shot.slice(1)}${where}.`;
+  if (ball.runsBat === 4) return `Four! ${shot[0]!.toUpperCase()}${shot.slice(1)}${where}.`;
+  if (ball.runsBat === 0) return `No run, ${shot}.`;
+  return `${plural(ball.runsBat, 'run')}, ${shot}${where}.`;
 }

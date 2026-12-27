@@ -15,17 +15,21 @@ export function useMoment({ match, state, balls, status }: LiveView, team: strin
   const [moment, setMoment] = useState<Moment | null>(null);
   const seen = useRef<number>(undefined);
   const ball = balls[0];
+  // This also moves on when staff take a ball back, which is no news about the ball before it.
+  const seq = state?.seq;
 
   useEffect(() => {
+    if (seq === undefined) return;
+    const next = seen.current !== undefined && ball?.seq === seen.current + 1;
+    seen.current = seq;
+    if (!next) setMoment(null); // the ball it was about may have been taken back
     if (!match || !state || !ball) return;
-    const next = seen.current !== undefined && ball.seq === seen.current + 1;
-    seen.current = ball.seq;
     if (!next || status !== 'live' || document.hidden) return;
     const inn = state.innings[ball.innings - 1];
     if (inn) comment(ball, inn);
     const found = momentOf(match, state, ball, team);
     if (found) setMoment(found);
-  }, [ball]);
+  }, [seq]);
 
   useEffect(() => {
     if (!moment) return;

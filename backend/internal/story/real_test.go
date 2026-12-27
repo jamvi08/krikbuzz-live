@@ -21,7 +21,8 @@ func TestWritingWithRealAI(t *testing.T) {
 	match := cricket.DemoMatch()
 	state := cricket.NewLoop(match, 1, 0)
 	teller := &Teller{
-		Match:     match,
+		MatchID:   match.ID,
+		Match:     func() *cricket.Match { return match },
 		Lines:     &ai.Client{Providers: providers, PerTry: LinePerTry, Models: LineModels},
 		Summaries: &ai.Client{Providers: providers, PerTry: SummaryPerTry, Models: SummaryModels},
 	}
@@ -85,7 +86,7 @@ func TestSummariesWithRealAI(t *testing.T) {
 	if os.Getenv("CHECK_AI") == "" || len(providers) == 0 {
 		t.Skip("set CHECK_AI=1 and the keys to run this")
 	}
-	teller := &Teller{Match: cricket.DemoMatch(), Summaries: &ai.Client{Providers: providers, PerTry: SummaryPerTry, Models: SummaryModels}}
+	teller := &Teller{MatchID: "demo", Match: cricket.DemoMatch, Summaries: &ai.Client{Providers: providers, PerTry: SummaryPerTry, Models: SummaryModels}}
 	if err := teller.Prepare(); err != nil {
 		t.Fatal(err)
 	}

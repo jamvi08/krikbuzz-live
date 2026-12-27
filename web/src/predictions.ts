@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { currentInnings, plural } from './scoring.ts';
 import { request, type User } from './session.ts';
-import type { MatchInfo, MatchState, OverId, Standing } from './types.ts';
+import type { MatchInfo, MatchState, MatchStatus, OverId, Standing } from './types.ts';
 
 /** The ranges a fan can pick, lowest first, with how a screen reader should say them. */
 export const BUCKETS = [
@@ -21,13 +21,15 @@ export interface Prediction extends OverId {
 
 export const sameOver = (a: OverId, b: OverId) => a.loop === b.loop && a.innings === b.innings && a.over === b.over;
 
-/** The next over nobody has bowled a ball of: the only one the app offers. */
-export function nextOver(match: MatchInfo, state: MatchState): OverId {
+/** The next over nobody has bowled a ball of: the only one the app offers. Null if there is none. */
+export function nextOver(match: MatchInfo, state: MatchState, play: MatchStatus | null = null): OverId | null {
+  if (play?.phase === 'finished') return null;
   const inn = currentInnings(state);
   if (!inn.done && inn.over.number < match.overs) {
     return { loop: state.loop, innings: inn.number, over: inn.over.number + 1 };
   }
   if (inn.number === 1) return { loop: state.loop, innings: 2, over: 1 };
+  if (play && !play.repeats) return null;
   return { loop: state.loop + 1, innings: 1, over: 1 };
 }
 

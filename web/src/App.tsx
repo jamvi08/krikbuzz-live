@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type MouseEvent } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore, type MouseEvent } from 'react';
 import { AccountScreen } from './AccountScreen.tsx';
 import { useAlerts } from './alerts.ts';
 import { AlertsSetting } from './AlertsSetting.tsx';
@@ -7,7 +7,9 @@ import { ChatScreen } from './ChatScreen.tsx';
 import { CommentarySetting } from './CommentarySetting.tsx';
 import { useNewVersion } from './fresh.ts';
 import type { LiveView } from './live.ts';
-import { LiveScreen } from './LiveScreen.tsx';
+import { Gone, LiveScreen } from './LiveScreen.tsx';
+import { fallBack, firstChoice, PHASES, refreshMatches, useMatches, useWatched, watchMatch } from './matches.ts';
+import { MatchesScreen } from './MatchesScreen.tsx';
 import { usePicks } from './predictions.ts';
 import { PredictScreen } from './PredictScreen.tsx';
 import { useQuestions } from './questions.ts';
@@ -16,7 +18,23 @@ import { currentInnings, oversText, teamById } from './scoring.ts';
 import { checkSession, useAccount, type User } from './session.ts';
 import { NEUTRAL, useTeam } from './team.ts';
 import { TeamPicker, TeamRow } from './TeamPicker.tsx';
+import type { MatchSummary } from './types.ts';
 import { useLiveMatch } from './useLiveMatch.ts';
+
+/** Only the people who run the matches need it, so only they load it. */
+const Admin = lazy(() =>
+  import('./admin/Admin.tsx').catch(() => ({
+    default: () => (
+      <section className="notice" role="alert">
+        <h1>The admin portal did not load</h1>
+        <p>There may be a newer version of the app, or no connection.</p>
+        <button className="btn" type="button" onClick={() => location.reload()}>
+          Load again
+        </button>
+      </section>
+    ),
+  })),
+);
 
 const TABS = [
   ['live', 'Live'],
@@ -25,9 +43,9 @@ const TABS = [
   ['ask', 'Ask'],
 ] as const;
 type Tab = (typeof TABS)[number][0];
-type Screen = Tab | 'account' | 'signup' | 'confirm' | 'forgot';
+type Screen = Tab | 'matches' | 'account' | 'signup' | 'confirm' | 'forgot' | 'admin';
 
-const SCREENS: Screen[] = [...TABS.map(([id]) => id), 'account', 'signup', 'confirm', 'forgot'];
+const SCREENS: Screen[] = [...TABS.map(([id]) => id), 'matches', 'account', 'signup', 'confirm', 'forgot', 'admin'];
 const isTab = (screen: Screen): screen is Tab => TABS.some(([id]) => id === screen);
 
 /** The open screen lives in the address (#chat), so Back, reload and shared links all work. */
@@ -37,7 +55,8 @@ function useScreen(): Screen {
       window.addEventListener('hashchange', changed);
       return () => window.removeEventListener('hashchange', changed);
     },
-    () => SCREENS.find((id) => `#${id}` === location.hash) ?? 'live',
+    // The portal has pages of its own: #admin/new.
+    () => SCREENS.find((id) => `#${id}` === location.hash.split('/')[0]) ?? 'live',
   );
   useEffect(() => {
     if (screen !== 'chat' && screen !== 'ask') window.scrollTo(0, 0); // these open at their end
@@ -60,34 +79,78 @@ const useOffline = () =>
   );
 
 export function App() {
-  const { view, retry, hear } = useLiveMatch('demo');
   const screen = useScreen();
+  const { id, asked } = useWatched();
+  const { list, failed } = useMatches(screen === 'matches');
+  const listed = !list || list.some((match) => match.id === id);
+  // They only opened the app, and the match from last time is not there any more.
+  const instead = !listed && !asked ? firstChoice(list) : undefined;
+  useEffect(() => {
+    if (instead) fallBack(instead);
+  }, [instead]);
+  // Nothing of one match may end up in the next, so each gets an app of its own.
+  return <MatchApp key={id} matchId={id} screen={screen} matches={list} failed={failed} gone={!listed} />;
+}
+
+/** The first one is there when the page opens. The others come after a tap, and take the focus. */
+let opened = false;
+
+interface Props {
+  matchId: string;
+  screen: Screen;
+  matches: MatchSummary[] | null;
+  /** The list could not be loaded. */
+  failed: boolean;
+  /** This match is not in the list. */
+  gone: boolean;
+}
+
+function MatchApp({ matchId, screen, matches, failed, gone }: Props) {
+  const { view, retry, hear } = useLiveMatch(matchId);
   const main = useRef<HTMLElement>(null);
   const { user } = useAccount();
   const offline = useOffline();
   const newer = useNewVersion();
-  const saved = useSavedMatch(view);
+  const saved = useSavedMatch(matchId, view);
+  const match = view.match ?? saved?.match;
   const alerts = useAlerts(view.match?.id, user);
   const [notice, say] = useNotice();
-  const { team, choose } = useTeam();
+  const { team, choose } = useTeam(match);
   const [choosing, setChoosing] = useState(false);
   useScoreInTitle(view);
   useEffect(() => void checkSession(), []);
   useEffect(() => {
-    // The service worker says that a wicket alert was tapped.
-    const show = () => void (location.hash = '#live');
+    // The service worker says that an alert was tapped, and of which match.
+    const show = ({ data }: MessageEvent<{ watch?: string }>) => (data.watch ? watchMatch(data.watch) : void (location.hash = '#live'));
     navigator.serviceWorker?.addEventListener('message', show);
     return () => navigator.serviceWorker?.removeEventListener('message', show);
   }, []);
   useEffect(() => setChoosing(false), [screen]); // Back closes the picker too
-  const match = view.match ?? saved?.match;
+  useEffect(() => {
+    if (opened) main.current!.focus({ preventScroll: true });
+    opened = true;
+  }, []);
+  // The match started, ended or was taken off, or we cannot reach it: the list may know more.
+  const phase = view.play?.phase;
+  const lost = view.failures === 1;
+  const before = useRef(phase);
+  useEffect(() => {
+    const news = lost || (before.current && before.current !== phase);
+    before.current = phase;
+    if (!news) return;
+    // Not every phone at the same moment.
+    const timer = setTimeout(() => void refreshMatches(), Math.random() * 3000);
+    return () => clearTimeout(timer);
+  }, [phase, lost]);
+  const off = phase === 'off' || (gone && !view.play);
+  const many = matches !== null && matches.length > 1;
   const picks = usePicks(view.match, view.state, user, screen === 'predict', say);
   const { questions, ask } = useQuestions(view.match?.id, user);
 
   // After signing in, go back to the tab they came from.
-  const lastTab = useRef<Tab>('live');
+  const lastTab = useRef<Screen>('live');
   useEffect(() => {
-    if (isTab(screen)) lastTab.current = screen;
+    if (isTab(screen) || screen === 'admin') lastTab.current = screen;
   }, [screen]);
   const [codeSent, setCodeSent] = useState(false);
   const signedIn = ({ name }: User, code = false) => {
@@ -101,6 +164,9 @@ export function App() {
     location.replace(`#${lastTab.current}`);
     main.current!.focus();
   };
+
+  const [first, second] = match?.teams ?? [];
+  const versus = first && second && `${first.short} v ${second.short}`;
 
   const { caughtUp } = view;
   useEffect(() => {
@@ -121,7 +187,7 @@ export function App() {
   };
 
   return (
-    <div className="app" data-screen={screen}>
+    <div className="app" data-screen={screen} data-many={(many && isTab(screen)) || undefined}>
       <a className="skip" href="#main" onClick={skip}>
         Skip to the {screen === 'live' ? 'score' : 'content'}
       </a>
@@ -136,7 +202,7 @@ export function App() {
             </a>
           ))}
         </nav>
-        <Status status={view.status} offline={offline} />
+        <Status view={view} offline={offline} off={off} />
         <a className="bar__link" href="#account" aria-current={isTab(screen) ? undefined : 'page'}>
           {user ? 'Account' : 'Sign in'}
         </a>
@@ -154,8 +220,22 @@ export function App() {
           </>
         )}
       </div>
+      {many && isTab(screen) && (
+        <a className="which" href="#matches">
+          <strong>{versus ?? 'This match'}</strong>
+          <span>{matches.length} matches</span>
+        </a>
+      )}
       <main id="main" ref={main} tabIndex={-1}>
-        {screen === 'live' ? (
+        {screen === 'matches' ? (
+          <MatchesScreen matches={matches} failed={failed} retry={() => void refreshMatches()} watching={matchId} onWatch={watchMatch} />
+        ) : screen === 'admin' ? (
+          <Suspense fallback={<div className="skel skel--row" />}>
+            <Admin user={user} say={say} />
+          </Suspense>
+        ) : off && isTab(screen) ? (
+          <Gone others={matches !== null && matches.length > 0} />
+        ) : screen === 'live' ? (
           <LiveScreen view={view} retry={retry} saved={saved} offline={offline} team={team} />
         ) : screen === 'predict' ? (
           <PredictScreen view={view} retry={retry} user={user} picks={picks} />
@@ -175,35 +255,37 @@ export function App() {
                 <>
                   <TeamRow match={match} team={team} onChange={() => setChoosing(true)} />
                   <CommentarySetting />
-                  <AlertsSetting alerts={alerts} signedIn={user !== null} />
+                  <AlertsSetting alerts={alerts} signedIn={user !== null} of={many ? versus : undefined} />
                 </>
               )
             }
           />
         )}
       </main>
-      {match && (choosing || (screen === 'live' && view.match && team === null)) && (
+      {match && (choosing || (screen === 'live' && view.match && !off && team === null)) && (
         <TeamPicker match={match} team={team} later={choosing ? undefined : user ? 'Account' : 'Sign in'} onPick={pick} />
       )}
     </div>
   );
 }
 
-function useScoreInTitle({ match, state }: LiveView) {
+function useScoreInTitle({ match, state, play }: LiveView) {
   useEffect(() => {
     if (!match || !state) return;
     const inn = currentInnings(state);
+    if (play?.phase === 'upcoming') return void (document.title = `${match.teams[0].short} v ${match.teams[1].short} Krikbuzz Live`);
     document.title = `${teamById(match, inn.batting).short} ${inn.runs}/${inn.wickets} (${oversText(inn.balls)}) Krikbuzz Live`;
-  }, [match, state]);
+  }, [match, state, play]);
 }
 
-const STATUS = { live: 'Live', connecting: 'Connecting', reconnecting: 'Reconnecting' };
+const STATUS = { connecting: 'Connecting', reconnecting: 'Reconnecting' };
 
-function Status({ status, offline }: { status: LiveView['status']; offline: boolean }) {
+function Status({ view: { status, play }, offline, off }: { view: LiveView; offline: boolean; off: boolean }) {
+  const phase = off ? 'off' : (play?.phase ?? 'live');
   return (
-    <p className="status" role="status" data-waiting={status === 'live' ? undefined : ''}>
+    <p className="status" role="status" data-waiting={status === 'live' && phase === 'live' ? undefined : ''}>
       <span className="status__dot" aria-hidden="true" />
-      {status !== 'live' && offline ? 'Offline' : STATUS[status]}
+      {status === 'live' || off ? PHASES[phase] : offline ? 'Offline' : STATUS[status]}
     </p>
   );
 }

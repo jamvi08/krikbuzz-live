@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { ApiError, request, type User } from './session.ts';
 
 /**
- * The match on this phone's lock screen. The browser gives us an address where its maker
+ * The matches on this phone's lock screen. The browser gives us an address where its maker
  * takes messages for this phone, and our server sends every wicket there, or every over too.
  */
 
@@ -18,8 +18,9 @@ export interface Alerts {
   choose: (level: Level) => Promise<void>;
 }
 
-/** The browser knows whether notifications are on, but not which ones. */
+/** The browser knows whether notifications are on, but not which ones: we remember that, for every match. */
 const KEY = 'krikbuzz.alerts';
+type Levels = Record<string, Exclude<Level, 'off'>>;
 /**
  * On Android a new score quietly takes the place of the last. An iPhone pops each one up as
  * a new notification, so there we only offer the wickets.
@@ -27,22 +28,24 @@ const KEY = 'krikbuzz.alerts';
  */
 export const popsUp = () => typeof navigator !== 'undefined' && 'standalone' in navigator;
 
-/** Phones that turned alerts on before there was a choice get the score too, if it can stay quiet. */
-export const remembered = (): Level => {
-  if (popsUp()) return 'wickets';
+export function remembered(): Levels {
   try {
-    return localStorage.getItem(KEY) === 'wickets' ? 'wickets' : 'overs';
+    const stored = localStorage.getItem(KEY) ?? '{}';
+    // One word is from when there was only one match.
+    const levels = stored.startsWith('{') ? (JSON.parse(stored) as Levels) : { demo: stored as Levels[string] };
+    return popsUp() ? Object.fromEntries(Object.keys(levels).map((id) => [id, 'wickets' as const])) : levels;
   } catch {
-    return 'wickets';
+    return {};
   }
-};
-const remember = (level: Level) => {
+}
+
+function remember(levels: Levels) {
   try {
-    localStorage.setItem(KEY, level);
+    localStorage.setItem(KEY, JSON.stringify(levels));
   } catch {
-    // Storage is blocked: after a reload this phone goes back to wickets only.
+    // Storage is blocked: it holds until the page is closed.
   }
-};
+}
 
 const supported =
   typeof window !== 'undefined' && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
@@ -67,42 +70,58 @@ export async function subscribe(path: string, key: string, level: Level) {
   await request('POST', path, { ...subscription.toJSON(), overs: level === 'overs' });
 }
 
-async function unsubscribe(path: string) {
+/** `last`: no other match needs the notifications of this browser. */
+async function unsubscribe(path: string, last: boolean) {
   const subscription = await (await pushManager()).getSubscription();
   if (!subscription) return;
   // If the server cannot be reached it learns this from the first alert that is refused.
   await request('DELETE', path, { endpoint: subscription.endpoint }).catch(() => {});
-  await subscription.unsubscribe();
+  if (last) await subscription.unsubscribe();
 }
+
+const pathOf = (matchId: string) => `/api/matches/${matchId}/alerts`;
 
 export function useAlerts(matchId: string | undefined, user: User | null): Alerts {
   const [key, setKey] = useState<string | null>(null);
   const [state, setState] = useState<Alerts['state']>(onHomeScreenOnly ? 'install' : 'unavailable');
-  const [level, setLevel] = useState<Level>('off');
+  /** Of every match, because their alerts all come to this phone. */
+  const [levels, setLevels] = useState<Levels>({});
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
-  const path = `/api/matches/${matchId}/alerts`;
+  const level = (matchId && levels[matchId]) || 'off';
 
   useEffect(() => {
     if (!matchId || !supported) return;
     const find = async () => {
-      const { key } = await request<{ key: string }>('GET', path);
+      const { key } = await request<{ key: string }>('GET', pathOf(matchId));
       const known = await (await pushManager()).getSubscription();
       setKey(key);
-      setLevel(known ? remembered() : 'off');
+      setLevels(known ? remembered() : {});
       setState(Notification.permission === 'denied' ? 'blocked' : 'ready');
     };
     find().catch(() => {}); // no alerts on this server, or no way to reach it: then there is nothing to offer
-  }, [matchId, path]);
+  }, [matchId]);
+
+  const change = (next: Levels) => {
+    remember(next);
+    setLevels(next);
+  };
 
   const signedIn = user !== null;
   useEffect(() => {
-    if (state !== 'ready' || level === 'off' || !signedIn || !key) return;
+    if (state !== 'ready' || !signedIn || !key) return;
     let last = 0;
     const tell = () => {
       if (document.visibilityState !== 'visible' || Date.now() - last < TELL_EVERY_MS) return;
       last = Date.now();
-      subscribe(path, key, level).catch(() => (last = 0));
+      for (const [id, wants] of Object.entries(levels)) {
+        subscribe(pathOf(id), key, wants).catch((err: unknown) => {
+          if (err instanceof ApiError && err.status === 404) {
+            const { [id]: _, ...rest } = levels; // that match is gone
+            change(rest);
+          } else last = 0;
+        });
+      }
     };
     tell();
     const timer = setInterval(tell, 60_000);
@@ -111,20 +130,22 @@ export function useAlerts(matchId: string | undefined, user: User | null): Alert
       clearInterval(timer);
       document.removeEventListener('visibilitychange', tell);
     };
-  }, [state, level, signedIn, key, path]);
+  }, [state, levels, signedIn, key]);
 
   const choose = async (next: Level) => {
-    if (busy || !key || next === level) return;
+    if (busy || !key || !matchId || next === level) return;
+    const path = pathOf(matchId);
+    const { [matchId]: _, ...others } = levels;
+    const last = Object.keys(others).length === 0;
     setBusy(true);
     setProblem('');
     try {
       if (next === 'off') {
-        await unsubscribe(path);
-        setLevel('off');
+        await unsubscribe(path, last);
+        change(others);
       } else if ((await Notification.requestPermission()) === 'granted') {
         await subscribe(path, key, next);
-        remember(next);
-        setLevel(next);
+        change({ ...others, [matchId]: next });
       } else if (Notification.permission === 'denied') {
         setState('blocked');
       } else {
@@ -132,7 +153,7 @@ export function useAlerts(matchId: string | undefined, user: User | null): Alert
       }
     } catch (err) {
       setProblem(err instanceof ApiError ? err.message : 'This browser did not turn this on. Check its notification settings.');
-      if (level === 'off') await unsubscribe(path).catch(() => {});
+      if (level === 'off') await unsubscribe(path, last).catch(() => {});
     }
     setBusy(false);
   };

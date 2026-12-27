@@ -94,20 +94,24 @@ func weightedRuns(rng Rng, options ...option) int {
 
 func chooseBowler(m *Match, inn *Innings, team *Team, rng Rng) string {
 	quota := (m.Overs + 4) / 5 * 6 // a fifth of the overs each, so 4 in a T20
-	var options []option
+	var options, tired []option
 	for _, p := range team.Players {
 		if p.Bowls == "" || Maybe(p.Name) == inn.Over.Bowler {
-			continue
-		}
-		i := slices.IndexFunc(inn.Bowlers, func(b BowlerLine) bool { return b.Name == p.Name })
-		if i >= 0 && inn.Bowlers[i].Balls >= quota {
 			continue
 		}
 		weight := 1.0
 		if p.Role == "bowl" {
 			weight = 2 // specialists are twice as likely to get the ball as all-rounders
 		}
+		i := slices.IndexFunc(inn.Bowlers, func(b BowlerLine) bool { return b.Name == p.Name })
+		if i >= 0 && inn.Bowlers[i].Balls >= quota {
+			tired = append(tired, option{p.Name, weight})
+			continue
+		}
 		options = append(options, option{p.Name, weight})
+	}
+	if options == nil {
+		options = tired // a team with few bowlers has to go over the limit
 	}
 	return weighted(rng, options...)
 }
@@ -132,19 +136,39 @@ func (t *Team) player(name string) Player {
 	return t.Players[slices.IndexFunc(t.Players, func(p Player) bool { return p.Name == name })]
 }
 
+// Conditions tilt what the simulator bowls. Empty, they are an even match on a fair pitch.
+type Conditions struct {
+	Pitch     string // "batting" or "bowling", for whom it is good
+	Favourite string // the id of the stronger team
+}
+
+// help is how much the conditions are worth to the side that is batting; 1 is nothing.
+func (c Conditions) help(inn *Innings) float64 {
+	help := map[string]float64{"": 1, "batting": 1.3, "bowling": 0.75}[c.Pitch]
+	switch c.Favourite {
+	case inn.Batting:
+		help *= 1.3
+	case inn.Bowling:
+		help *= 0.75
+	}
+	return help
+}
+
 // Simulate bowls the next ball and returns it with the scoreboard it leads to.
 func Simulate(m *Match, current *State, rng Rng, now time.Time) (Ball, *State, error) {
-	before := readyForNextBall(m, current)
+	return Conditions{}.Simulate(m, current, rng, now)
+}
+
+// Simulate is the same under these conditions.
+func (c Conditions) Simulate(m *Match, current *State, rng Rng, now time.Time) (Ball, *State, error) {
+	b, before := delivery(m, current, now)
 	inn := before.Current()
 	fielding := m.Team(inn.Bowling)
-
-	over := inn.Balls/6 + 1
-	bowlerName := string(inn.Over.Bowler)
-	if inn.Over.Number != over {
-		bowlerName = chooseBowler(m, inn, fielding, rng)
+	if inn.Over.Number != b.Over {
+		b.Bowler = chooseBowler(m, inn, fielding, rng)
 	}
-	bowler := fielding.player(bowlerName)
-	batter := m.Team(inn.Batting).player(string(inn.Striker))
+	bowler := fielding.player(b.Bowler)
+	batter := m.Team(inn.Batting).player(b.Batter)
 
 	attack := aggression(m, inn)
 	skill := 1.05
@@ -154,6 +178,7 @@ func Simulate(m *Match, current *State, rng Rng, now time.Time) (Ball, *State, e
 	case "all":
 		skill = 0.9
 	}
+	skill *= c.help(inn)
 	outcome := weighted(rng,
 		option{"0", 33 / attack},
 		option{"1", 38},
@@ -168,13 +193,6 @@ func Simulate(m *Match, current *State, rng Rng, now time.Time) (Ball, *State, e
 		option{LegBye, 1},
 	)
 
-	b := Ball{
-		Type: "ball", MatchID: m.ID, Seq: current.Seq + 1, Loop: before.Loop, Innings: inn.Number,
-		Over: over, Ball: inn.Balls%6 + 1,
-		Batter: batter.Name, NonStriker: string(inn.NonStriker), Bowler: bowler.Name,
-		Legal: true,
-		TS:    Timestamp(now),
-	}
 	var played *stroke
 	play := func(options []stroke) { s := pick(rng, options); played = &s }
 
@@ -243,8 +261,6 @@ func Simulate(m *Match, current *State, rng Rng, now time.Time) (Ball, *State, e
 			}
 		}
 	}
-	b.Runs = b.RunsBat + b.Extras
-
 	if played != nil {
 		b.Shot, b.Length = Maybe(played.shot), pick(rng, played.lengths)
 		if len(played.zones) > 0 {
@@ -259,11 +275,5 @@ func Simulate(m *Match, current *State, rng Rng, now time.Time) (Ball, *State, e
 		b.Speed = 78 + int(rng()*18)
 	}
 
-	after, err := Apply(m, before, b)
-	if err != nil {
-		return Ball{}, nil, err
-	}
-	end := after.Current()
-	b.Score = Score{Runs: end.Runs, Wickets: end.Wickets, Overs: OversText(end.Balls)}
-	return b, after, nil
+	return finish(m, before, b)
 }

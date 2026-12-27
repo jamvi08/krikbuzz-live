@@ -50,31 +50,34 @@ async function file(request, pathname) {
 }
 
 self.addEventListener('push', (event) => {
-  const { title, body, quiet, seq } = event.data.json();
+  const { title, body, quiet, seq, match } = event.data.json();
   const options = {
     body,
     icon: '/icon-192.png',
     badge: '/badge.png',
-    data: { seq },
-    // There is one scoreboard on the lock screen: the new one takes the place of the last.
-    tag: 'score',
+    data: { seq, match },
+    // There is one scoreboard for every match on the lock screen: the new one takes the place of the last.
+    tag: `score-${match}`,
     silent: quiet,
     renotify: !quiet,
   };
   const show = async () => {
     await self.registration.showNotification(title, options);
     // iPhones do not know tags and would pile them up, so we clear the older ones ourselves.
-    for (const shown of await self.registration.getNotifications()) if (shown.data?.seq !== seq) shown.close();
+    for (const shown of await self.registration.getNotifications()) {
+      if (shown.data?.match === match && shown.data.seq !== seq) shown.close();
+    }
   };
   event.waitUntil(show());
 });
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
+  const { match } = event.notification.data;
   const open = async () => {
     const [page] = await self.clients.matchAll({ type: 'window' });
-    if (!page) return self.clients.openWindow('/#live');
-    page.postMessage('show the score');
+    if (!page) return self.clients.openWindow(`/?match=${match}#live`);
+    page.postMessage({ watch: match });
     await page.focus();
   };
   event.waitUntil(open());

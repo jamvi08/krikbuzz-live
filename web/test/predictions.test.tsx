@@ -5,11 +5,11 @@ import { lastOver, nextOver, sameOver, type Picks, type Prediction } from '../sr
 import { PredictScreen } from '../src/PredictScreen.tsx';
 import { applyBall, currentInnings, newLoop } from '../src/scoring.ts';
 import type { User } from '../src/session.ts';
-import type { MatchState, OverId, Standing } from '../src/types.ts';
-import { playInGo } from './matches.ts';
+import type { MatchState, MatchStatus, OverId, Standing } from '../src/types.ts';
+import { playInGo, type Step } from './matches.ts';
 import { startServer, until } from './server.ts';
 
-const EMPTY: LiveView = { status: 'live', match: null, state: null, balls: [], lines: new Map(), summary: null, caughtUp: null, lastResult: null, leaderboard: null, chat: null, failures: 0 };
+const EMPTY: LiveView = { status: 'live', match: null, state: null, play: null, balls: [], lines: new Map(), summary: null, caughtUp: null, lastResult: null, leaderboard: null, chat: null, failures: 0 };
 const user: User = { id: 'me', email: 'meera@example.com', name: 'Meera', role: 'fan' };
 const NONE: Picks = { mine: null, failed: false, reload: () => {}, save: async () => {} };
 
@@ -25,7 +25,7 @@ it('always offers the over that really comes next, in 200 matches', async () => 
   let starts = 0;
   for await (const { match, ball } of playInGo()) {
     state ??= newLoop(match, 1);
-    const next = nextOver(match, state);
+    const next = nextOver(match, state)!;
     const isNew = !sameOver(ball, lastOver(state));
     if (isNew) starts++;
     if (isNew !== sameOver(ball, next) || (!isNew && order(next, ball) <= 0)) {
@@ -42,7 +42,7 @@ it('says something sensible after every ball of two matches', async () => {
   for await (const { match, ball, state } of playInGo()) {
     if (!state || ball.loop > 2) break;
     const inn = currentInnings(state);
-    const next = nextOver(match, state);
+    const next = nextOver(match, state)!;
     // One pick for the over being played and, every other over, one for the next.
     predictions = [{ ...lastOver(state), bucket: '6-10', runs: null, points: null }];
     if (next.over % 2) predictions.unshift({ ...next, bucket: '11+', runs: null, points: null });
@@ -59,6 +59,24 @@ it('says something sensible after every ball of two matches', async () => {
     for (const phrase of ['of the second innings', 'of the next match', 'with the next ball', 'in 1 ball.']) if (page.includes(phrase)) seen.add(phrase);
   }
   expect([...seen].sort()).toEqual(['in 1 ball.', 'of the next match', 'of the second innings', 'with the next ball']);
+}, 60_000);
+
+it('offers nothing when there is no next match', async () => {
+  const once: MatchStatus = { phase: 'live', startsAt: null, note: '', repeats: false };
+  const shut = /There is no over left to predict/;
+  let last: Required<Step> | undefined;
+  for await (const step of playInGo('hand')) {
+    if (!step.state || step.ball.loop > 1) break;
+    const { match, state } = (last = step as Required<Step>);
+    const inn = currentInnings(state);
+    const final = inn.number === 2 && (inn.over.number === match.overs || inn.done);
+    expect(nextOver(match, state, once) === null, `seq ${step.ball.seq}`).toBe(final);
+    expect(nextOver(match, state, { ...once, repeats: true })).toEqual(nextOver(match, state));
+    expect(text({ match, state, play: once, leaderboard: [] }).match(shut) !== null).toBe(final);
+    // Staff can end a match at any time.
+    expect(nextOver(match, state, { ...once, phase: 'finished', repeats: true })).toBeNull();
+  }
+  expect(last!.state.result).not.toBeNull();
 }, 60_000);
 
 it('covers signed out, loading, errors, results and the leaderboard', async () => {
@@ -110,7 +128,7 @@ it('shows points from the real server on the live leaderboard', async () => {
     let status = 0;
     for (let i = 0; i < 20 && status !== 201; i++) {
       const { match, state } = live.getView();
-      const { innings, over } = nextOver(match!, state!);
+      const { innings, over } = nextOver(match!, state!)!;
       ({ status } = await post('/api/matches/demo/predictions', { innings, over, bucket: '6-10' }, token));
     }
     expect(status).toBe(201);

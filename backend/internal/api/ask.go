@@ -17,6 +17,7 @@ import (
 	"github.com/jamvi08/krikbuzz-live/backend/internal/cricket"
 	"github.com/jamvi08/krikbuzz-live/backend/internal/limit"
 	"github.com/jamvi08/krikbuzz-live/backend/internal/live"
+	"github.com/jamvi08/krikbuzz-live/backend/internal/store"
 )
 
 const maxQuestion = 200
@@ -65,34 +66,35 @@ func tooFast(ctx context.Context, rate *limit.Rate, key string) (seconds int) {
 
 // matchData reads the match so far from the database, where the answers have to come from.
 func (a *API) matchData(ctx context.Context, feed *live.Feed) (*ask.Data, error) {
-	balls, err := a.Store.CurrentLoop(ctx, feed.Match.ID)
+	fixture, balls, err := a.Store.Fixture(ctx, feed.ID)
 	if err != nil {
 		return nil, err
 	}
 	last := ""
 	if len(balls) > 0 && balls[0].Loop > 1 {
-		if last, err = a.resultOf(ctx, feed.Match, balls[0].Loop-1); err != nil {
+		if last, err = a.resultOf(ctx, fixture, balls[0].Loop-1); err != nil {
 			return nil, err
 		}
 	}
-	return ask.Load(feed.Match, balls, last)
+	return ask.Load(&fixture.Match, balls, last)
 }
 
-// results remembers how finished matches ended, because that never changes.
+// results remembers how finished matches ended. That only changes if staff do, for example, give
+// a team another name.
 type results struct{ sync.Map }
 
-func (a *API) resultOf(ctx context.Context, m *cricket.Match, loop int) (string, error) {
-	key := fmt.Sprint(m.ID, " ", loop)
+func (a *API) resultOf(ctx context.Context, f *store.Fixture, loop int) (string, error) {
+	key := fmt.Sprint(f.ID, " ", loop, " ", f.ResetSeq)
 	if known, ok := a.results.Load(key); ok {
 		return known.(string), nil
 	}
-	balls, err := a.Store.Loop(ctx, m.ID, loop, math.MaxInt32)
+	balls, err := a.Store.Loop(ctx, f.ID, loop, math.MaxInt32)
 	if err != nil {
 		return "", err
 	}
-	state, err := cricket.Replay(m, balls)
+	state, err := cricket.Replay(&f.Match, balls)
 	if err != nil {
-		return "", err
+		return "", nil // it was played with other players, so we do not know how to put it
 	}
 	a.results.Store(key, string(state.Result))
 	return string(state.Result), nil

@@ -14,7 +14,7 @@ import {
 } from './predictions.ts';
 import { currentInnings } from './scoring.ts';
 import type { ApiError, User } from './session.ts';
-import type { MatchInfo, MatchState, Standing } from './types.ts';
+import type { MatchState, OverId, Standing } from './types.ts';
 
 interface Props {
   view: LiveView;
@@ -26,13 +26,16 @@ interface Props {
 export function PredictScreen({ view, retry, user, picks }: Props) {
   const { match, state } = view;
   if (!match || !state) return <Waiting failures={view.failures} retry={retry} />;
+  const over = nextOver(match, state, view.play);
   return (
     <div className="predict">
       <div>
         <h1>Predict the next over</h1>
         <p className="lede">Score 10 points for the right range and 3 for the one beside it.</p>
-        {user ? (
-          <NextOver match={match} state={state} picks={picks} />
+        {!over ? (
+          <p className="picked">There is no over left to predict in this match.</p>
+        ) : user ? (
+          <NextOver over={over} state={state} picks={picks} />
         ) : (
           <a className="btn btn--primary" href="#account">
             Sign in to predict
@@ -45,8 +48,7 @@ export function PredictScreen({ view, retry, user, picks }: Props) {
   );
 }
 
-function NextOver({ match, state, picks }: { match: MatchInfo; state: MatchState; picks: Picks }) {
-  const over = nextOver(match, state);
+function NextOver({ over, state, picks }: { over: OverId; state: MatchState; picks: Picks }) {
   const saved = picks.mine?.predictions.find((p) => sameOver(p, over));
   const [choice, setChoice] = useState<Bucket | null>(null);
   const [busy, setBusy] = useState(false);

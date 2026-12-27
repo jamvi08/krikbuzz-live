@@ -27,7 +27,10 @@ export interface MatchInfo {
 export interface Ball {
   type: 'ball';
   matchId: string;
-  /** Increases by exactly 1 per delivery and never resets, even when the match loops. */
+  /**
+   * Goes up with every ball and never resets, even when the match loops. A number is only
+   * missing where staff took a ball back or changed the match.
+   */
   seq: number;
   /** Which replay of the match this is. Starts at 1. */
   loop: number;
@@ -48,7 +51,9 @@ export interface Ball {
   wicket: { kind: WicketKind; player: string; fielder: string | null } | null;
   shot: string | null;
   zone: string | null;
+  /** Empty, like the shot and the zone, for a ball that was scored by hand. */
   length: string;
+  /** In km/h, or 0 if nobody measured it. */
   speed: number;
   /** Team score after this ball. */
   score: { runs: number; wickets: number; overs: string };
@@ -103,6 +108,47 @@ export interface MatchState {
   seq: number;
   innings: Innings[];
   result: string | null;
+}
+
+/** `off`: it is not shown to fans any more. */
+export type Phase = 'upcoming' | 'live' | 'paused' | 'finished' | 'off';
+
+/** What there is to know about a match besides its score. */
+export interface MatchStatus {
+  phase: Phase;
+  /** Null if nobody has said when, or if the match has started. */
+  startsAt: string | null;
+  /** A few words from the people who run the match, such as why play has stopped. */
+  note: string;
+  /** A new match starts when this one ends. */
+  repeats: boolean;
+}
+
+interface ScoreLine {
+  /** The id of the team. */
+  batting: string;
+  innings: number;
+  runs: number;
+  wickets: number;
+  balls: number;
+  overs: string;
+}
+
+/** A match in the list of all matches. */
+export interface MatchSummary {
+  id: string;
+  title: string;
+  venue: string;
+  overs: number;
+  status: Phase;
+  teams: [Omit<Team, 'players'>, Omit<Team, 'players'>];
+  score: ScoreLine;
+  /** The first innings, once the second is under way. */
+  first: ScoreLine | null;
+  lastSeq: number;
+  result: string | null;
+  startsAt: string | null;
+  note: string;
 }
 
 /** One over, even though the match repeats. */
@@ -168,6 +214,11 @@ export type ServerMessage =
   /** The end of the conversation, oldest first, sent on joining. New messages follow one by one. */
   | { type: 'chat-history'; messages: ChatMessage[] }
   | ChatMessage
+  /** The whole scoreboard: on joining, and when it changed by something else than the next ball. */
   | { type: 'snapshot'; match: MatchInfo; state: MatchState; recent: Ball[] }
+  /** On joining, and whenever play starts, stops or ends. */
+  | ({ type: 'status'; matchId: string } & MatchStatus)
+  /** Nothing is being played, but the connection is fine. */
+  | { type: 'beat' }
   /** Replay is finished; everything after this is live. */
   | { type: 'ready'; seq: number };

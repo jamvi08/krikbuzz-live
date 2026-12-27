@@ -6,7 +6,8 @@ export interface User {
   id: string;
   email: string;
   name: string;
-  role: 'fan' | 'admin';
+  /** A moderator runs the matches that the admin gave them. */
+  role: 'fan' | 'moderator' | 'admin';
   /** They have shown that the email is theirs. Missing in what a phone saved long ago. */
   confirmed?: boolean;
 }
@@ -85,7 +86,7 @@ export class ApiError extends Error {
 }
 
 /** Calls the API with the fan's token. Failures are ApiErrors with a message fit to show. */
-export async function request<T>(method: 'GET' | 'POST' | 'DELETE', path: string, body?: unknown): Promise<T> {
+export async function request<T>(method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: string, body?: unknown): Promise<T> {
   const token = session?.token;
   const headers: Record<string, string> = {};
   if (token) headers.Authorization = `Bearer ${token}`;

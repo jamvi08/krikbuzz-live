@@ -17,8 +17,9 @@ import (
 	"github.com/jamvi08/krikbuzz-live/backend/internal/cricket"
 )
 
-// ErrLostMatch means the match moved on without us: another server is bowling it now.
-var ErrLostMatch = errors.New("another server is bowling this match")
+// ErrLostMatch means the match moved on without us: another server is bowling it now, or staff
+// have changed it.
+var ErrLostMatch = errors.New("another server is bowling this match, or it was changed")
 
 // ReplayLoops is how many repeats of the match a returning fan can catch up on
 // (about an hour each), so since=0 stays a sane size on a match that never ends.
@@ -75,30 +76,6 @@ func migrate(ctx context.Context, pool *pgxpool.Pool) error {
 	return err
 }
 
-// SaveMatch adds a match if it is not there yet.
-func (s *Store) SaveMatch(ctx context.Context, m *cricket.Match) error {
-	ctx, cancel := context.WithTimeout(ctx, queryTimeout)
-	defer cancel()
-	_, err := s.pool.Exec(ctx, `
-		insert into matches (id, title, venue, overs, teams) values ($1, $2, $3, $4, $5)
-		on conflict (id) do nothing`,
-		m.ID, m.Title, m.Venue, m.Overs, m.Teams)
-	return err
-}
-
-func (s *Store) Matches(ctx context.Context) ([]*cricket.Match, error) {
-	ctx, cancel := context.WithTimeout(ctx, queryTimeout)
-	defer cancel()
-	rows, err := s.pool.Query(ctx, `select id, title, venue, overs, teams from matches order by created_at, id`)
-	if err != nil {
-		return nil, err
-	}
-	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (*cricket.Match, error) {
-		m := &cricket.Match{}
-		return m, row.Scan(&m.ID, &m.Title, &m.Venue, &m.Overs, &m.Teams)
-	})
-}
-
 const selectBalls = `
 	select match_id, seq, loop, innings, over, ball, batter, non_striker, bowler,
 	       runs_bat, extras, coalesce(extra, ''), runs, legal,
@@ -110,7 +87,16 @@ const selectBalls = `
 func (s *Store) balls(ctx context.Context, where string, args ...any) ([]cricket.Ball, error) {
 	ctx, cancel := context.WithTimeout(ctx, queryTimeout)
 	defer cancel()
-	rows, err := s.pool.Query(ctx, selectBalls+where, args...)
+	return readBalls(ctx, s.pool, where, args...)
+}
+
+// asked is the pool or a transaction.
+type asked interface {
+	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
+}
+
+func readBalls(ctx context.Context, from asked, where string, args ...any) ([]cricket.Ball, error) {
+	rows, err := from.Query(ctx, selectBalls+where, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -139,25 +125,25 @@ func (s *Store) BallsSince(ctx context.Context, matchID string, seq int) ([]cric
 		order by seq`, matchID, seq, ReplayLoops)
 }
 
-// CurrentLoop returns the match being played now from its first ball, which is
-// everything needed to rebuild the scoreboard after a restart.
-func (s *Store) CurrentLoop(ctx context.Context, matchID string) ([]cricket.Ball, error) {
-	return s.balls(ctx, `
-		where match_id = $1 and loop = (select max(loop) from balls where match_id = $1)
-		order by seq`, matchID)
-}
+const currentLoop = `
+	where match_id = $1 and loop = (select max(loop) from balls where match_id = $1)
+	order by seq`
 
 // TakeMatch asks for the right to bowl. Only one server has it at a time; if that
 // server has not bowled again after hold, the next one to ask gets it. With force it
-// changes hands at once; the old holder finds out when its next ball is refused.
-func (s *Store) TakeMatch(ctx context.Context, matchID, runnerID string, hold time.Duration, force bool) (bool, error) {
+// changes hands at once; the old holder finds out when its next ball is refused. version is
+// that of the match now.
+func (s *Store) TakeMatch(ctx context.Context, matchID, runnerID string, hold time.Duration, force bool) (took bool, version int, err error) {
 	ctx, cancel := context.WithTimeout(ctx, queryTimeout)
 	defer cancel()
-	tag, err := s.pool.Exec(ctx, `
+	err = s.pool.QueryRow(ctx, `
 		update matches set runner_id = $2, lease_until = now() + $3::interval
-		where id = $1 and (runner_id = $2 or lease_until < now() or $4)`,
-		matchID, runnerID, hold, force)
-	return tag.RowsAffected() == 1, err
+		where id = $1 and (runner_id = $2 or lease_until < now() or $4) returning version`,
+		matchID, runnerID, hold, force).Scan(&version)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, 0, nil
+	}
+	return err == nil, version, err
 }
 
 // ReleaseMatch hands the match over at once instead of making others wait.
@@ -173,15 +159,17 @@ func (s *Store) ReleaseMatch(ctx context.Context, matchID, runnerID string) erro
 // ended an over, and keeps the right to bowl for another hold: all of it or none. after
 // is the scoreboard with this ball on it. The update only works if we still hold the
 // match and it is exactly one ball behind, and that is what guarantees seq never has a
-// gap or a duplicate.
-func (s *Store) SaveBall(ctx context.Context, b cricket.Ball, after *cricket.State, runnerID string, hold time.Duration) error {
+// gap or a duplicate. It also needs f to be the latest version of the match, so no ball is
+// bowled after staff have paused it. If this ball decides the match, it is finished.
+func (s *Store) SaveBall(ctx context.Context, b cricket.Ball, after *cricket.State, f *Fixture, runnerID string, hold time.Duration) error {
 	ctx, cancel := context.WithTimeout(ctx, queryTimeout)
 	defer cancel()
 	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		tag, err := tx.Exec(ctx, `
-			update matches set last_seq = $2, lease_until = now() + $4::interval
-			where id = $1 and last_seq = $2 - 1 and runner_id = $3`,
-			b.MatchID, b.Seq, runnerID, hold)
+			update matches set last_seq = $2, lease_until = now() + $4::interval,
+			  phase = case when $6 then 'finished' else phase end, version = version + case when $6 then 1 else 0 end
+			where id = $1 and last_seq = $2 - 1 and runner_id = $3 and version = $5`,
+			b.MatchID, b.Seq, runnerID, hold, f.Version, f.Over(after))
 		if err != nil {
 			return err
 		}

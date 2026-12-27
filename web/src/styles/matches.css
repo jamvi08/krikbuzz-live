@@ -1,0 +1,28 @@
+/* Which match this is, and the list to pick another one from. */
+.which { display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); min-height: var(--which-h); padding-inline: var(--space-md); border-bottom: var(--rule-hair) solid var(--color-rule); font-size: var(--text-sm); text-decoration: none; transition: background-color var(--dur-micro) var(--ease-out); }
+.which:hover { background: var(--color-paper-2); }
+.which:focus-visible { outline-offset: -4px; }
+.which strong { font: var(--display-weight) var(--text-lg)/1 var(--font-display); }
+.which span { display: inline-flex; align-items: center; gap: var(--space-sm); font-weight: 500; white-space: nowrap; }
+.which span::after, .fixture::after { content: ""; flex: none; width: 9px; height: 9px; border: solid var(--color-ink); border-width: 2px 2px 0 0; transform: rotate(45deg); }
+
+.matches { max-width: 44rem; }
+.fixtures { margin: 0; padding: 0; border-block: var(--rule-bar) solid var(--color-rule-2); list-style: none; }
+.fixtures > li + li { border-top: var(--rule-hair) solid var(--color-rule); }
+.fixture { position: relative; display: grid; gap: var(--space-2xs); margin-inline: calc(var(--space-md) * -1); padding: var(--space-md) calc(var(--space-xl) + var(--space-md)) var(--space-md) var(--space-md); text-decoration: none; transition: background-color var(--dur-micro) var(--ease-out); }
+.fixture::after { position: absolute; top: 50%; right: calc(var(--space-sm) + var(--space-md)); translate: 0 -50%; }
+.fixture:hover { background: var(--color-paper-2); }
+.fixture__title { color: var(--color-muted); font-size: var(--text-sm); overflow-wrap: anywhere; }
+.fixture__team { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-md); font: var(--display-weight) var(--text-xl)/1.1 var(--font-display); text-transform: uppercase; }
+.fixture__team > :first-child { min-width: 0; overflow-wrap: anywhere; }
+.fixture__score { font: 500 var(--text-lg)/1.1 var(--font-outlier); white-space: nowrap; }
+.fixture__score small { color: var(--color-muted); font-size: var(--text-sm); }
+.fixture__foot { display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); min-height: 1.75rem; font-size: var(--text-sm); font-weight: 500; }
+.fixture__here { padding: var(--space-2xs) var(--space-xs); background: var(--color-accent); color: var(--color-accent-ink); white-space: nowrap; }
+
+.score--soon .score__runs { font-size: calc(var(--text-score) * 0.75); }
+.score--soon .score__last { max-width: 40ch; }
+.lineup { counter-reset: player; padding-bottom: var(--space-md); }
+.lineup li { display: flex; gap: var(--space-sm); padding-block: var(--space-xs); counter-increment: player; }
+.lineup li::before { content: counter(player); width: 2ch; color: var(--color-muted); font-family: var(--font-outlier); text-align: right; }
+.lineup span { margin-left: auto; color: var(--color-muted); font-size: var(--text-sm); }

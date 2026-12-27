@@ -39,7 +39,8 @@ type Line struct {
 // ball that has no line yet gets one. So nothing it does can hold up a ball, and nothing is
 // lost if the server stops in the middle.
 type Teller struct {
-	Match   *cricket.Match
+	MatchID string
+	Match   func() *cricket.Match // as it is set up now
 	Archive Archive
 	State   func() *cricket.State      // the scoreboard now
 	Watched func(context.Context) bool // whether anyone would see a fresh line
@@ -99,16 +100,16 @@ func (t *Teller) Run(ctx context.Context) {
 	}
 }
 
-func (t *Teller) log(what string, err error) { slog.Warn(what, "match", t.Match.ID, "err", err) }
+func (t *Teller) log(what string, err error) { slog.Warn(what, "match", t.MatchID, "err", err) }
 
 func (t *Teller) tellLines(ctx context.Context) {
-	balls, err := t.Archive.BallsWithoutStory(ctx, t.Match.ID, t.State().Seq-catchUp, store.Commentary)
+	balls, err := t.Archive.BallsWithoutStory(ctx, t.MatchID, t.State().Seq-catchUp, store.Commentary)
 	if err != nil && ctx.Err() == nil {
 		t.log("balls without commentary not found, trying again with the next one", err)
 	}
 	for _, b := range balls {
 		if state := t.State(); t.Lines != nil && state.Seq == b.Seq {
-			if x := bigMoment(t.Match, &b, state); x != nil && t.Watched(ctx) {
+			if x := bigMoment(t.Match(), &b, state); x != nil && t.Watched(ctx) {
 				t.beside("line", b.Seq, func() {
 					text, err := t.fresh(ctx, x)
 					if err != nil {
@@ -186,7 +187,7 @@ func (t *Teller) isWriting(what string, seq int) bool {
 }
 
 func (t *Teller) tellSummaries(ctx context.Context) {
-	ends, err := t.Archive.BallsWithoutStory(ctx, t.Match.ID, t.State().Seq-lookForEnds, store.Summary)
+	ends, err := t.Archive.BallsWithoutStory(ctx, t.MatchID, t.State().Seq-lookForEnds, store.Summary)
 	if err != nil {
 		if ctx.Err() == nil {
 			t.log("summary not written, trying again with the next ball", err)
@@ -207,16 +208,16 @@ func (t *Teller) tellSummaries(ctx context.Context) {
 }
 
 func (t *Teller) tellInnings(ctx context.Context, end cricket.Ball) error {
-	balls, err := t.Archive.Loop(ctx, t.Match.ID, end.Loop, end.Seq)
+	balls, err := t.Archive.Loop(ctx, t.MatchID, end.Loop, end.Seq)
 	if err != nil {
 		return err
 	}
-	state, err := cricket.Replay(t.Match, balls)
+	state, err := cricket.Replay(t.Match(), balls)
 	if err != nil {
 		return err
 	}
 	// If the server is stopping this fails, and the next one to bowl will write it.
-	if err := t.Archive.AddStory(ctx, t.Match.ID, end.Seq, store.Summary, t.summarize(ctx, state)); err != nil {
+	if err := t.Archive.AddStory(ctx, t.MatchID, end.Seq, store.Summary, t.summarize(ctx, state)); err != nil {
 		return err
 	}
 	t.Told(ctx)

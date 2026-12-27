@@ -94,6 +94,15 @@ func (a *Auth) SignUp(ctx context.Context, email, name, password string) (store.
 	return user, token, err
 }
 
+// HireModerator creates an account for a moderator.
+func (a *Auth) HireModerator(ctx context.Context, email, name, password string) (store.User, error) {
+	hash, err := a.hash(ctx, password)
+	if err != nil {
+		return store.User{}, err
+	}
+	return a.users.HireModerator(ctx, email, name, hash, time.Now().Truncate(time.Second))
+}
+
 // Login checks a password. from is the caller's address: failures are counted for
 // each account and address together, so nobody can lock another person out.
 func (a *Auth) Login(ctx context.Context, email, password, from string) (store.User, string, error) {

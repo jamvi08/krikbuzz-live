@@ -9,9 +9,9 @@ export interface Step {
   state?: MatchState;
 }
 
-/** Plays 200 matches with the Go simulator. */
-export async function* playInGo(): AsyncGenerator<Step> {
-  const go = spawn('go', ['run', './cmd/parity'], { cwd: 'backend', stdio: ['ignore', 'pipe', 'inherit'] });
+/** Plays 200 matches with the Go simulator, or 200 small ones that are scored by hand. */
+export async function* playInGo(...how: 'hand'[]): AsyncGenerator<Step> {
+  const go = spawn('go', ['run', './cmd/parity', ...how], { cwd: 'backend', stdio: ['ignore', 'pipe', 'inherit'] });
   const exit = new Promise((resolve) => go.on('close', resolve));
   try {
     let match: MatchInfo | undefined;

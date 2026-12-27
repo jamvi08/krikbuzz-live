@@ -2,9 +2,9 @@
 
 **Live: https://hyperfluid.live** (the API and the WebSocket are on the same address, and also on https://krik.hyperfluid.live)
 
-A live cricket match centre for phones. A fictional T20 match plays forever, one ball every 2.5 seconds, and every fan sees each ball as it is bowled. A phone that loses signal gets the balls it missed, in order, when it comes back.
+A live cricket match centre for phones. There can be many matches at once: some play by themselves, others are scored by hand, ball by ball, from the admin portal. A demo match plays forever, one ball every 2.5 seconds. Every fan sees each ball as it is bowled, and a phone that loses signal gets the balls it missed, in order, when it comes back.
 
-Built so far: the match engine, the live feed, accounts with roles, predictions with a live leaderboard, a moderated fan chat, AI commentary for every ball, AI innings summaries, voice commentary in ten languages, "Ask the match" by typing or by voice, the score on your lock screen, a night stadium with a cheer squad that celebrates (or suffers) with your team, and a scorecard that opens without a network.
+Built so far: the match engine, the live feed, many matches with an admin portal and moderators, accounts with roles, predictions with a live leaderboard, a moderated fan chat, AI commentary for every ball, AI innings summaries, voice commentary in ten languages, "Ask the match" by typing or by voice, the score on your lock screen, a night stadium with a cheer squad that celebrates (or suffers) with your team, and a scorecard that opens without a network.
 
 ## Run it on a Mac
 
@@ -21,7 +21,7 @@ Open the address Vite prints, usually http://localhost:5173. To try it on a phon
 
 `npm run dev` is for working on the code. To use the app the way fans get it, with the offline scorecard, run `npm start` instead and open http://localhost:4173.
 
-The first run writes a private `.env` file with random secrets and the admin login (`ADMIN_EMAIL` and `ADMIN_PASSWORD`). Everyone who signs up in the app is a fan.
+The first run writes a private `.env` file with random secrets and the admin login (`ADMIN_EMAIL` and `ADMIN_PASSWORD`). Everyone who signs up in the app is a fan. To run the matches, sign in as the admin and tap **Manage matches** on the Account page.
 
 For the AI, add two free keys to `.env` and restart: `GROQ_API_KEY` from https://console.groq.com and `GEMINI_API_KEY` from https://aistudio.google.com/apikey. Everything runs without them, but then commentary comes from a ready-made collection, chat is checked by a word list only, and "Ask the match" understands only the most common questions.
 
@@ -47,6 +47,29 @@ Mailgun sends two kinds of email, both with a six-digit code: one to confirm the
 - **Addresses made for tests**, such as `fan@example.com`, never get an email.
 
 The calls are `POST /api/auth/confirm {code}`, `/api/auth/confirm/send`, `/api/auth/forgot {email}` and `/api/auth/reset {email, code, password}`.
+
+## Many matches, and who runs them
+
+A fan picks a match on the Matches screen. Its address (`?match=...`) can be shared. The score, chat, predictions, Ask and alerts all belong to that match. If there is only one match, nothing asks.
+
+| Who | What they can do |
+|---|---|
+| Admin (one, from `ADMIN_EMAIL`) | Everything: add, copy, delete and switch matches on and off, the demo match too, and add moderators |
+| Moderator | Change, start, pause, end and score the matches the admin ticked for them. They do not see the others |
+| Fan | Watch, predict, chat and ask |
+
+The server checks this in the database for every request, so taking a match away from a moderator works at once. The page only hides what would be refused.
+
+- **What can be set:** both teams with their players and batting order, name, venue, 1 to 50 overs, a start time, and a message to fans. A match that plays by itself also has the seconds between balls, a pitch that helps batters or bowlers, a stronger team, and whether it starts again when it ends.
+- **By hand:** one tap for a run, two for an extra, a few for a wicket, and Undo. The rules of the game are checked on the server: who may bowl, what counts on a free hit, who can be out how. Nobody says what the shot was, so the commentary does not make one up.
+- **The life of a match** is coming up, live, paused (with a reason, such as rain) and finished. One with a start time starts by itself. Fans see every change within a second.
+- **A ball never meets old settings.** Every change by staff counts up a version of the match, and a ball is only saved if whoever bowled it knew the latest one. Two people who edit the same match do not overwrite each other: the second one is told.
+- **What has been played stays.** After the first ball, a change is only accepted if every ball so far still fits it. A player who has batted keeps their name, but the overs that are still to come can become fewer.
+- **Undo, and fans who were away.** A ball that is taken back leaves a gap in `seq`, and so does a new name for a team. Phones that had not seen that number get the whole scoreboard first, so everyone ends up with the same one. In a match that staff leave alone `seq` never has a gap.
+- **The demo match** always plays by itself and cannot be slower than a ball every 2.8 seconds. It can be switched off, and carries on when it is switched on again.
+- **Quiet matches.** While nothing is bowled the server sends a small sign of life every few seconds. A page takes ten seconds of silence for a dead connection.
+
+The calls are under `/api/admin` (`backend/internal/api/staff.go`).
 
 ## How predictions work
 
@@ -77,7 +100,7 @@ The AI never writes a number or a name. It writes blanks, and code fills them in
 
 ## Your team, and the stadium
 
-On the first visit the page asks which team the fan is with, and keeps the answer on the phone. It can be changed under Settings on the Account page, with or without an account. Every four, six and wicket then plays on the scoreboard as good or bad news for that team: a six by the other side is not a celebration. The rule for what is good news is in `web/src/moments.ts`.
+On the first visit the page asks which team the fan is with, and keeps the answer on the phone. In another match it only asks again if that team is not playing. It can be changed under Settings on the Account page, with or without an account. Every four, six and wicket then plays on the scoreboard as good or bad news for that team: a six by the other side is not a celebration. The rule for what is good news is in `web/src/moments.ts`.
 
 - **The stadium.** `web/src/stadium.ts` draws a night match on a canvas behind the score: stands that stir with every ball, and at the big moments floodlights, flags, ball and stumps.
 - **The show.** `web/src/squad.ts` puts you in the stands: a cheer squad dances over the whole screen behind the fans in front of you, with paper in the air. When your team suffers they stand in the rain with their pom-poms down. One looks and taps through all of it.
@@ -100,7 +123,8 @@ A commentator calls every ball. Liam speaks ten languages: English, Hindi, Marat
 - **An open app updates itself.** It asks for a new version every five minutes and whenever the fan comes back to it, and loads it while nobody is looking, or after a tap on Update (`web/src/fresh.ts`).
 - **Offline scorecard.** `web/sw.js` is a service worker: a small program the browser keeps even when no page is open. On the first visit it stores the app itself. The page saves the last scorecard, balls and commentary every 10 seconds and whenever it leaves the screen. Without a network the app opens as usual, and a label says from when the score is. A new version of the app is used at once, and the old one is thrown away.
 - **The score on the lock screen.** A signed-in fan chooses under Settings on the Account page: every wicket, or also the score after every over. iPhones offer only the wickets: they pop up every notification as a new one, and a card that stays and changes (a Live Activity) is only for native apps. The browser gives us an address at its maker (Google, Apple, Mozilla or Microsoft), and the server that bowls sends the news there, so it works with the app closed. Messages are locked with a key only that phone has (RFC 8291) and signed with ours, so nobody else can send alerts to our fans.
-  - There is always one notification, not a pile: each score takes the place of the last. iPhones cannot replace a notification by themselves, so the service worker removes the older one.
+  - Each match has a setting of its own, and a tap on a notification opens its match.
+  - There is always one notification for a match, not a pile: each score takes the place of the last. iPhones cannot replace a notification by themselves, so the service worker removes the older one.
   - Wickets make a sound, scores after an over do not.
   - They pause an hour after the fan last opened the app. The demo match never ends, so anything else would be a nuisance.
   - Phones tell us where to send alerts, so the server only accepts addresses of the four makers. Otherwise anyone could make it call any address.
@@ -126,10 +150,12 @@ A commentator calls every ball. Liam speaks ten languages: English, Hindi, Marat
 | `backend/internal/alerts` | Sends wickets and scores to lock screens |
 | `backend/internal/store` | Everything that talks to Postgres |
 | `backend/internal/live` | The live feed: bowling, WebSockets, catching up after a drop |
+| `backend/internal/rooms` | Keeps everything that one match needs, for as many matches as there are |
 | `backend/internal/api` | Which URL does what |
 | `deploy` | Docker, nginx and the scripts that put it online |
 | `.github/workflows` | Tests every push, then puts it online |
 | `web/src` | The React page |
+| `web/src/admin` | The admin portal. Only the people who use it download it |
 | `web/public/crowd` | The sounds of the crowd |
 | `web/public/voice` | The recordings of the commentators |
 | `voices` | What the commentators say in each language, and who they are |

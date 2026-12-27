@@ -52,7 +52,7 @@ A fictional T20 match plays forever, one ball every 2.5 seconds. Build in this o
 - The fan switches it on in Settings, and can stop it from the card itself. It ends by itself after the match.
 - Read Android's current rules for foreground service types and promoted notifications first, and pick what fits. If no library does it well, write a small Expo module in `app/modules`.
 
-Leave out the admin's match control, and push alerts from the server, which only speaks Web Push.
+Leave out the admin portal, and push alerts from the server, which only speaks Web Push.
 
 ## 4. Tools
 
@@ -77,7 +77,7 @@ Leave out the admin's match control, and push alerts from the server, which only
 
 ## 5. The server
 
-Base address `https://hyperfluid.live`, changeable with `EXPO_PUBLIC_API_URL`. The match id is `demo`. JSON everywhere. Errors are `{"error": "a sentence fit to show"}` with the status. Signed-in calls send `Authorization: Bearer <token>`; tokens last 7 days, and a 401 means signed out.
+Base address `https://hyperfluid.live`, changeable with `EXPO_PUBLIC_API_URL`. There can be several matches (see below); `demo` is the usual one. JSON everywhere. Errors are `{"error": "a sentence fit to show"}` with the status. Signed-in calls send `Authorization: Bearer <token>`; tokens last 7 days, and a 401 means signed out.
 
 | Request | Answer | Errors |
 |---|---|---|
@@ -88,7 +88,8 @@ Base address `https://hyperfluid.live`, changeable with `EXPO_PUBLIC_API_URL`. T
 | `POST /api/auth/confirm/send` (signed in) | 202 `{sent}` | 429, 503 |
 | `POST /api/auth/forgot` `{email}` | 202 `{sent: true}`, whether or not there is an account | 400, 429, 503 |
 | `POST /api/auth/reset` `{email, code, password}` | `{token, user}` | 400 |
-| `GET /api/matches/demo` | `{match, state, runRate, fans}` | 404 |
+| `GET /api/matches` | `{matches}`: see `MatchSummary` in `types.ts` | |
+| `GET /api/matches/demo` | `{match, state, status, runRate, fans}` | 404 |
 | `GET /api/matches/demo/balls?since=<seq>` | `{balls}` | 400, 404 |
 | `GET /api/matches/demo/leaderboard` | `{leaderboard}` | |
 | `GET /api/matches/demo/predictions` (signed in) | your own; see `predictions.ts` | 401 |
@@ -96,13 +97,21 @@ Base address `https://hyperfluid.live`, changeable with `EXPO_PUBLIC_API_URL`. T
 | `POST /api/matches/demo/chat` `{text}`, at most 5 in 10 s | 201 | 400, 401, 422 abusive, 429 |
 | `POST /api/matches/demo/ask` `{question}`, at most 10 a minute | `{answer, refused}` | 400, 401, 429 |
 
-`user` is `{id, email, name, role, confirmed}`. After signing up, `codeSent` says that a six-digit code is in their mailbox: ask for it, but always offer "Do this later". Nothing depends on `confirmed`. 503 means that no emails can be sent right now. `web/src/EmailForms.tsx` shows the whole flow.
+`user` is `{id, email, name, role, confirmed}`; `role` is `fan`, `moderator` or `admin`. After signing up, `codeSent` says that a six-digit code is in their mailbox: ask for it, but always offer "Do this later". Nothing depends on `confirmed`. 503 means that no emails can be sent right now. `web/src/EmailForms.tsx` shows the whole flow.
+
+**Several matches.** Staff can add matches on the website, score them by hand, pause them and switch them off, also the demo. Everything above works with any id from `GET /api/matches`. For the app this means:
+
+- Let the fan pick a match when there is more than one. Everything belongs to a match: the score, chat, predictions, questions, the team they are with and the lock screen score. `MatchesScreen.tsx`, `matches.ts` and `team.ts` show how the website does it.
+- `LiveView.play` says how the match is doing: `phase` is `upcoming`, `live`, `paused`, `finished` or `off`, with `startsAt`, a `note` such as "Rain", and `repeats`. The website shows all of these in `LiveScreen.tsx`. A match that is off or gone answers 404.
+- A ball that was scored by hand has no `shot`, `zone` or `speed`. `describeBall` knows that.
+- After a match that does not repeat there is no next over: `nextOver` can return null.
 
 **Live messages:** `wss://hyperfluid.live/ws?matchId=demo`, and after a break `&since=<last seq>`. Every message is JSON with a `type`; all of them are in `web/src/types.ts` as `ServerMessage`.
 
 - Without `since`, a `snapshot` comes first: the match, the whole scoreboard and the recent balls. With `since` come all the missed balls, in order.
 - Then `ready`: from here on it is live. Next to that: `leaderboard`, `chat-history`, `chat`, `commentary-history`, `commentary`, `summary`.
-- `ball.seq` goes up by exactly 1 and never resets. On a gap, connect again for a new snapshot. `LiveMatch` in `live.ts` already does all of this, and reconnects with growing, random waits.
+- `status` says how the match is doing, before `ready` and on every change. `beat` only means that the connection is fine while nothing is bowled.
+- `ball.seq` goes up by 1 and never resets. Where staff took a ball back or changed the match, a number is missing, and a `snapshot` comes before the next ball. On any other gap, connect again for a new snapshot. `LiveMatch` in `live.ts` already does all of this, and reconnects with growing, random waits.
 - No message for 10 seconds means that the connection is dead.
 
 **Sound files** are on the website: `/crowd/{hum,four,six,wicket,drums,groan,lost}.mp3` and `/voice/<liam|sarah>/<language>/<clip>.mp3`. `calls.ts` says which clips belong to a ball, and `commentators.json` who speaks what. Do not copy the voices into the app: they are 16 MB. Show "AI voice by elevenlabs.io" wherever a voice is chosen; the licence asks for it.

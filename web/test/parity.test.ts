@@ -3,11 +3,11 @@ import { applyBall, newLoop, runRate } from '../src/scoring.ts';
 import type { MatchState } from '../src/types.ts';
 import { playInGo } from './matches.ts';
 
-it('the browser and the Go server give the same scoreboard for 200 matches', async () => {
+it.each([['played by the computer', []], ['scored by hand', ['hand']]] as const)('the browser and the Go server give the same scoreboard for 200 matches %s', async (_, how) => {
   let state: MatchState | undefined;
   let balls = 0;
   let compared = 0;
-  for await (const step of playInGo()) {
+  for await (const step of playInGo(...how)) {
     state = applyBall(step.match, state ?? newLoop(step.match, 1), step.ball);
     balls++;
     if (step.state) {
@@ -16,7 +16,7 @@ it('the browser and the Go server give the same scoreboard for 200 matches', asy
     }
   }
   expect(state).toMatchObject({ loop: 200, seq: balls, result: expect.any(String) });
-  expect(compared).toBeGreaterThan(2000);
+  expect(compared).toBeGreaterThan(how.length ? 500 : 2000);
 }, 60_000);
 
 it('run rate divides by balls, not by the decimal overs figure', () => {

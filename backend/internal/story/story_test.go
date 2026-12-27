@@ -13,7 +13,7 @@ import (
 
 func prepared(t *testing.T) *Teller {
 	t.Helper()
-	teller := &Teller{Match: cricket.DemoMatch()}
+	teller := &Teller{MatchID: "demo", Match: cricket.DemoMatch}
 	if err := teller.Prepare(); err != nil {
 		t.Fatal(err)
 	}

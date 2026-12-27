@@ -43,7 +43,7 @@ func pick(t *testing.T, a *running, token string, innings, over int, bucket stri
 
 // next is the over that can be predicted now.
 func (a *running) next() cricket.OverID {
-	return a.state().NextOver(a.feeds["demo"].Match)
+	return a.state().NextOver(a.rooms.Feed("demo").Match())
 }
 
 func board(t *testing.T, a *running) []store.Standing {
@@ -366,7 +366,7 @@ func TestNoPredictionForAnInningsThatIsOver(t *testing.T) {
 	a, admin := bootWithAdmin(t, Config{DatabaseURL: db, BallInterval: slow, rng: fixed})
 	a.reaches(t, 1)
 	fan := signUp(t, a, "fan@example.com").User.ID
-	for !a.state().Current().Done || a.state().LastOver().Over == a.feeds["demo"].Match.Overs {
+	for !a.state().Current().Done || a.state().LastOver().Over == a.rooms.Feed("demo").Match().Overs {
 		a.bowl(t, admin)
 	}
 	last := a.state().LastOver()

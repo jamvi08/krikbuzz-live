@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
 import { useCrowd, wake } from './crowd.ts';
 import type { LiveView } from './live.ts';
+import { when } from './matches.ts';
 import { MomentBand, Show, Stands, useMoment } from './Moment.tsx';
 import type { Moment } from './moments.ts';
 import type { SavedMatch } from './saved.ts';
 import { ballSymbol, currentInnings, describeBall, oversText, plural, runRate, situation, surname, symbolName, teamById } from './scoring.ts';
 import { Batters, Bowlers, Scorecard } from './Scorecard.tsx';
-import type { Ball, Innings, InningsSummary, MatchInfo, MatchState } from './types.ts';
+import type { Ball, Innings, InningsSummary, MatchInfo, MatchState, MatchStatus, Player } from './types.ts';
 
 interface Props {
   view: LiveView;
@@ -20,18 +21,33 @@ interface Props {
 
 export function LiveScreen({ view, retry, saved = null, offline = false, team = null }: Props) {
   const moment = useMoment(view, team);
-  const { match, state, balls, lines, summary, lastResult } = view.state || !saved ? view : saved;
+  const { match, state, play, balls, lines, summary, lastResult } = view.state || !saved ? view : saved;
   if (match && state) {
     const old = !view.state || (view.status !== 'live' && (offline || view.failures >= 3));
     const inn = currentInnings(state);
+    const phase = play?.phase ?? 'live';
+    if (phase === 'upcoming') {
+      return (
+        <div className="live">
+          <Fixture match={match} play={play!} old={old} />
+          <LineUps match={match} />
+        </div>
+      );
+    }
+    // Staff can take back the ball that ended an innings. What was written about it is not true any more.
+    const ended = summary && (summary.loop !== state.loop || state.innings[summary.innings - 1]?.done);
     return (
       <div className="live">
         <div>
-          <Score match={match} state={state} lastResult={lastResult} ball={balls[0]} old={old} moment={moment} />
-          <ThisOver inn={inn} />
-          <AtTheCrease inn={inn} />
-          {summary && <Summary summary={summary} loop={state.loop} />}
-          <Scorecard match={match} state={state} />
+          <Score match={match} state={state} play={play} lastResult={lastResult} ball={balls[0]} old={old} moment={moment} />
+          {phase !== 'finished' && (
+            <>
+              <ThisOver inn={inn} />
+              <AtTheCrease inn={inn} />
+            </>
+          )}
+          {ended && <Summary summary={summary} loop={state.loop} />}
+          <Scorecard match={match} state={state} open={phase === 'finished'} />
         </div>
         <Feed match={match} inn={inn} balls={balls} lines={lines} />
         {view.state && <Announcer ball={balls[0]} />}
@@ -40,6 +56,21 @@ export function LiveScreen({ view, retry, saved = null, offline = false, team = 
     );
   }
   return <Waiting failures={view.failures} retry={retry} />;
+}
+
+/** A match that somebody asked for, and that is not shown (any more). */
+export function Gone({ others }: { others: boolean }) {
+  return (
+    <section className="notice" role="status">
+      <h1>This match is not on</h1>
+      <p>It may have been taken off, or the link is wrong. If it comes back while you are here, it will show by itself.</p>
+      {others && (
+        <a className="btn btn--primary" href="#matches">
+          See all matches
+        </a>
+      )}
+    </section>
+  );
 }
 
 /** What to show until the match has arrived. */
@@ -66,17 +97,68 @@ export function Waiting({ failures, retry, what = 'the match' }: { failures: num
   );
 }
 
-/** "2:32 pm", with the date if that was not today. */
-function when(ts: string): string {
-  const at = new Date(ts);
-  const time = { hour: 'numeric', minute: '2-digit' } as const;
-  const today = at.toDateString() === new Date().toDateString();
-  return at.toLocaleString([], today ? time : { day: 'numeric', month: 'short', ...time });
+/** What the people who run the match have to say, such as why play has stopped. */
+function word({ phase, note }: MatchStatus, over: boolean): string {
+  if (phase === 'paused') return note ? `Paused: ${note}` : 'Play is paused';
+  if (phase === 'finished' && !over) return note || 'The match was ended early.';
+  return note;
+}
+
+/** In place of the scoreboard, until the match starts. */
+function Fixture({ match, play, old }: { match: MatchInfo; play: MatchStatus; old: boolean }) {
+  const [one, two] = match.teams;
+  return (
+    <section className="score score--soon" aria-labelledby="match-name">
+      <Stands ball={undefined} />
+      <div className="score__text">
+        <p className="score__old" role="status">
+          {old ? 'No connection.' : play.note}
+        </p>
+        <h1 id="match-name">{match.title}</h1>
+        <p className="score__venue">
+          {match.venue}, {plural(match.overs, 'over')} a side
+        </p>
+        <p className="score__line">
+          <span className="score__runs">
+            {one.short} v {two.short}
+          </span>
+        </p>
+        <p className="score__need">{play.startsAt ? `Starts ${when(play.startsAt)}` : 'Starts soon'}</p>
+        <p className="score__last">It opens here by itself. You can already chat and predict the first over.</p>
+      </div>
+    </section>
+  );
+}
+
+const ROLES: Record<Player['role'], string> = { bat: 'Batter', wk: 'Wicket-keeper', all: 'All-rounder', bowl: 'Bowler' };
+
+function LineUps({ match }: { match: MatchInfo }) {
+  return (
+    <section className="block" aria-labelledby="teams-title">
+      <h2 id="teams-title">The teams</h2>
+      {match.teams.map(({ id, name, players }) => (
+        <details className="card" key={id}>
+          <summary>
+            {name}
+            <span className="card__score">{players.length} players</span>
+          </summary>
+          <ol className="lineup">
+            {players.map((player) => (
+              <li key={player.name}>
+                {player.name} <span>{ROLES[player.role]}</span>
+              </li>
+            ))}
+          </ol>
+        </details>
+      ))}
+    </section>
+  );
 }
 
 interface ScoreProps {
   match: MatchInfo;
   state: MatchState;
+  play: MatchStatus | null;
   lastResult: LiveView['lastResult'];
   /** The last ball we know of. */
   ball: Ball | undefined;
@@ -85,7 +167,7 @@ interface ScoreProps {
   moment: Moment | null;
 }
 
-function Score({ match, state, lastResult, ball, old, moment }: ScoreProps) {
+function Score({ match, state, play, lastResult, ball, old, moment }: ScoreProps) {
   const inn = currentInnings(state);
   const batting = teamById(match, inn.batting);
   const left = match.overs * 6 - inn.balls;
@@ -108,7 +190,7 @@ function Score({ match, state, lastResult, ball, old, moment }: ScoreProps) {
       <Stands ball={ball} />
       <div className="score__text">
         <p className="score__old" role="status">
-          {old && ball && `No connection. Score from ${when(ball.ts)}.`}
+          {old ? ball && `No connection. Score from ${when(ball.ts)}.` : play && word(play, state.result !== null)}
         </p>
         <h1 id="match-name">{match.title}</h1>
         <p className="score__venue">

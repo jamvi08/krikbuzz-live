@@ -22,6 +22,7 @@ func (a *API) predict(w http.ResponseWriter, r *http.Request) {
 	if feed == nil {
 		return
 	}
+	fixture := feed.Fixture()
 	var body struct {
 		Innings, Over int
 		Bucket        string
@@ -36,17 +37,21 @@ func (a *API) predict(w http.ResponseWriter, r *http.Request) {
 	case body.Innings != 1 && body.Innings != 2:
 		fail(w, http.StatusBadRequest, "innings must be 1 or 2.")
 		return
-	case body.Over < 1 || body.Over > feed.Match.Overs:
-		fail(w, http.StatusBadRequest, fmt.Sprintf("over must be a number from 1 to %d.", feed.Match.Overs))
+	case body.Over < 1 || body.Over > fixture.Overs:
+		fail(w, http.StatusBadRequest, fmt.Sprintf("over must be a number from 1 to %d.", fixture.Overs))
 		return
 	}
 
 	// This server's scoreboard may be a moment behind, so it only works out which over is
 	// meant. The database has the last word on whether that over has started.
-	over, open := feed.State().OpenOver(feed.Match, body.Innings, body.Over)
+	state := feed.State()
+	over, open := state.OpenOver(&fixture.Match, body.Innings, body.Over)
+	if fixture.Phase == store.Finished || over.Loop > state.Loop && !fixture.Repeats {
+		open = false // there is no next match
+	}
 	err := store.ErrOverStarted
 	if open {
-		err = a.Store.AddPrediction(r.Context(), feed.Match.ID, currentUser(r).ID, over, body.Bucket)
+		err = a.Store.AddPrediction(r.Context(), feed.ID, currentUser(r).ID, over, body.Bucket)
 	}
 	switch {
 	case errors.Is(err, store.ErrOverStarted):
@@ -68,12 +73,12 @@ func (a *API) ownPredictions(w http.ResponseWriter, r *http.Request) {
 	if feed == nil {
 		return
 	}
-	picks, err := a.Store.PredictionsBy(r.Context(), feed.Match.ID, currentUser(r).ID, ownLimit)
+	picks, err := a.Store.PredictionsBy(r.Context(), feed.ID, currentUser(r).ID, ownLimit)
 	if err != nil {
 		broken(w, r, err)
 		return
 	}
-	standing, err := a.Store.StandingOf(r.Context(), feed.Match.ID, currentUser(r).ID)
+	standing, err := a.Store.StandingOf(r.Context(), feed.ID, currentUser(r).ID)
 	if err != nil {
 		broken(w, r, err)
 		return
@@ -87,7 +92,7 @@ func (a *API) leaderboard(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// Read fresh every time: whoever has seen the last ball of an over also gets its points.
-	top, err := a.Store.Standings(r.Context(), feed.Match.ID, boardLimit)
+	top, err := a.Store.Standings(r.Context(), feed.ID, boardLimit)
 	if err != nil {
 		broken(w, r, err)
 		return

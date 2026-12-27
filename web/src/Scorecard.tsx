@@ -83,14 +83,15 @@ export function Bowlers({ lines }: { lines: BowlerLine[] }) {
   );
 }
 
-export function Scorecard({ match, state }: { match: MatchInfo; state: MatchState }) {
+/** `open`: the match is over, and this is what is left to read. */
+export function Scorecard({ match, state, open = false }: { match: MatchInfo; state: MatchState; open?: boolean }) {
   return (
     <section className="block" aria-labelledby="card-title">
       <h2 id="card-title">Scorecard</h2>
       {state.innings.map((inn) => {
         const { wide, noball, bye, legbye } = inn.extras;
         return (
-          <details className="card" key={`${state.loop}-${inn.number}`}>
+          <details className="card" key={`${state.loop}-${inn.number}-${open}`} open={open}>
             <summary>
               {teamById(match, inn.batting).name}
               <span className="card__score">

@@ -36,18 +36,20 @@ func Describe(b *cricket.Ball) Delivery {
 		return Delivery{Result: "run out"}
 	case b.Wicket != nil:
 		return Delivery{Result: b.Wicket.Kind, Length: b.Length}
-	case b.Extra == cricket.NoBall:
+	case b.Extra == cricket.NoBall && slices.Contains([]int{0, 1, 4, 6}, b.RunsBat):
 		return Delivery{Result: "no-ball" + map[int]string{1: " and a single", 4: " hit for four", 6: " hit for six"}[b.RunsBat]}
 	case b.Extra == cricket.Wide && b.Extras > 1:
 		return Delivery{Result: "wide with extra runs"}
 	case b.Extra == cricket.Wide:
 		return Delivery{Result: "wide"}
-	case b.Extra != "":
+	case (b.Extra == cricket.Bye || b.Extra == cricket.LegBye) && (b.Extras == 1 || b.Extras == 4):
 		name := map[cricket.Maybe]string{cricket.Bye: "bye", cricket.LegBye: "leg-bye"}[b.Extra]
 		if b.Extras > 1 {
 			name = "four " + name + "s"
 		}
 		return Delivery{Result: name}
+	case b.Extra != "" || b.RunsBat == 5:
+		return Delivery{} // the simulator never bowls these, so there are no lines about them
 	case b.RunsBat == 0 && to == "":
 		return Delivery{Result: "no run", Shot: shot, Length: b.Length}
 	}

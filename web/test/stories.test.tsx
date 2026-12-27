@@ -31,7 +31,7 @@ beforeAll(async () => {
 const live = (view: Partial<LiveView>) =>
   renderToStaticMarkup(
     <LiveScreen
-      view={{ status: 'live', match, state, balls, lines: new Map(), summary: null, caughtUp: null, lastResult: null, leaderboard: null, chat: null, failures: 0, ...view }}
+      view={{ status: 'live', match, state, play: null, balls, lines: new Map(), summary: null, caughtUp: null, lastResult: null, leaderboard: null, chat: null, failures: 0, ...view }}
       retry={() => {}}
     />,
   );
@@ -49,8 +49,9 @@ it('shows the line for a ball once there is one, and plain words until then', ()
 
 it('titles a summary by what it is about, and says who wrote it', () => {
   expect(live({})).not.toContain('Highlights');
-  expect(live({ summary: summary(state.loop, 1) })).toMatch(/First innings<\/h2>.*One\..*Two\..*Three\..*Written by AI/);
-  expect(live({ summary: summary(state.loop, 2) })).toContain('Match summary</h2>');
+  const done = (n: 1 | 2): MatchState => ({ ...state, innings: Array.from({ length: n }, (_, i) => ({ ...state.innings[0]!, number: (i + 1) as 1 | 2, done: true })) });
+  expect(live({ state: done(1), summary: summary(state.loop, 1) })).toMatch(/First innings<\/h2>.*One\..*Two\..*Three\..*Written by AI/);
+  expect(live({ state: done(2), summary: summary(state.loop, 2) })).toContain('Match summary</h2>');
   expect(live({ summary: summary(state.loop - 1, 2) })).toContain('Last match</h2>');
   expect(live({ summary: summary(state.loop, 1, 'code') })).not.toContain('Written by AI');
 });

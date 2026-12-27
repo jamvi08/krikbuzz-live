@@ -1,10 +1,13 @@
 import { applyBall } from './scoring.ts';
-import type { Ball, ChatMessage, CommentaryLine, InningsSummary, MatchInfo, MatchState, ServerMessage, Standing } from './types.ts';
+import type { Ball, ChatMessage, CommentaryLine, InningsSummary, MatchInfo, MatchState, MatchStatus, ServerMessage, Standing } from './types.ts';
 
 export interface LiveView {
+  /** Of the connection. How the match itself is doing is in `play`. */
   status: 'connecting' | 'live' | 'reconnecting';
   match: MatchInfo | null;
   state: MatchState | null;
+  /** Null until the server has sent it. */
+  play: MatchStatus | null;
   /** Newest first. */
   balls: Ball[];
   /** The commentary, by the seq of its ball. A line arrives after its ball, and may be missing. */
@@ -26,7 +29,7 @@ export interface LiveView {
 export interface LiveOptions {
   url: (since: number | null) => string;
   WebSocket?: typeof WebSocket;
-  /** A ball is due every few seconds, so silence this long means the connection is dead. */
+  /** The server says something every few seconds, even when nothing is played, so silence this long means the connection is dead. */
   staleMs?: number;
   backoffMs?: number;
 }
@@ -45,6 +48,7 @@ export class LiveMatch {
     status: 'connecting',
     match: null,
     state: null,
+    play: null,
     balls: [],
     lines: new Map(),
     summary: null,
@@ -132,8 +136,13 @@ export class LiveMatch {
     switch (message.type) {
       case 'snapshot':
         this.needSnapshot = false;
-        this.view = { ...this.view, match: message.match, state: message.state, balls: message.recent.toReversed() };
+        this.learn({ match: message.match, state: message.state, balls: message.recent.toReversed() });
         break;
+      case 'status': {
+        const { phase, startsAt, note, repeats } = message;
+        this.learn({ play: { phase, startsAt, note, repeats } });
+        break;
+      }
       case 'ready':
         this.update({
           status: 'live',
@@ -203,10 +212,14 @@ export class LiveMatch {
       balls: [ball, ...balls].slice(0, KEEP_BALLS),
       lastResult: after.result ? { loop: after.loop, text: after.result } : this.view.lastResult,
     };
-    if (this.replayed === null) return this.update(next);
-    // Hold the redraw until the whole replay is in.
-    this.replayed++;
-    this.view = { ...this.view, ...next };
+    if (this.replayed !== null) this.replayed++;
+    this.learn(next);
+  }
+
+  /** Holds the redraw until the whole replay is in. */
+  private learn(patch: Partial<LiveView>) {
+    if (this.replayed === null) this.update(patch);
+    else this.view = { ...this.view, ...patch };
   }
 
   private update(patch: Partial<LiveView>) {

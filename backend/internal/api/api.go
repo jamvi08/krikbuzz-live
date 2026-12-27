@@ -13,19 +13,18 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 
-	"github.com/jamvi08/krikbuzz-live/backend/internal/alerts"
 	"github.com/jamvi08/krikbuzz-live/backend/internal/ask"
 	"github.com/jamvi08/krikbuzz-live/backend/internal/auth"
 	"github.com/jamvi08/krikbuzz-live/backend/internal/cricket"
 	"github.com/jamvi08/krikbuzz-live/backend/internal/limit"
 	"github.com/jamvi08/krikbuzz-live/backend/internal/live"
 	"github.com/jamvi08/krikbuzz-live/backend/internal/moderation"
+	"github.com/jamvi08/krikbuzz-live/backend/internal/rooms"
 	"github.com/jamvi08/krikbuzz-live/backend/internal/store"
 )
 
 type API struct {
-	Feeds map[string]*live.Feed
-	Order []string // match ids, oldest first
+	Rooms *rooms.Rooms // the matches
 	Hub   *live.Hub
 	Auth  *auth.Auth
 	Store *store.Store
@@ -36,10 +35,6 @@ type API struct {
 	// AskRate is how fast one fan may ask the Desk questions about the match.
 	AskRate *limit.Rate
 	Desk    *ask.Desk
-	// Runners are the simulators, by match id.
-	Runners map[string]*live.Runner
-	// Alerts are the senders of wicket alerts, by match id. Empty without a key for them.
-	Alerts map[string]*alerts.Alerts
 	// ClientHeader is where the proxy in front of us writes a fan's own address. Empty means
 	// that there is no proxy: then a fan could write anything there, and we do not look.
 	ClientHeader string
@@ -84,6 +79,7 @@ func (a *API) Handler() http.Handler {
 			r.Post("/matches/{id}/ask", a.ask)
 			r.Post("/matches/{id}/alerts", a.alertsOn)
 			r.With(adminOnly).Post("/matches/{id}/simulate", a.simulate)
+			r.Route("/admin", a.staff)
 		})
 	})
 	r.NotFound(func(w http.ResponseWriter, _ *http.Request) { fail(w, http.StatusNotFound, "Not found.") })
@@ -101,7 +97,7 @@ func fromAnySite(next http.Handler) http.Handler {
 		h.Set("Access-Control-Allow-Origin", "*")
 		h.Set("Access-Control-Expose-Headers", "Retry-After")
 		if r.Method == http.MethodOptions { // the browser asks first
-			h.Set("Access-Control-Allow-Methods", "GET, POST, DELETE")
+			h.Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE")
 			h.Set("Access-Control-Allow-Headers", "Authorization, Content-Type")
 			h.Set("Access-Control-Max-Age", "7200")
 			w.WriteHeader(http.StatusNoContent)
@@ -142,25 +138,43 @@ type matchSummary struct {
 	Title   string        `json:"title"`
 	Venue   string        `json:"venue"`
 	Overs   int           `json:"overs"`
-	Status  string        `json:"status"`
+	Status  string        `json:"status"` // upcoming, live, paused or finished
 	Teams   []teamSummary `json:"teams"`
 	Score   scoreSummary  `json:"score"`
 	LastSeq int           `json:"lastSeq"`
+	Result  cricket.Maybe `json:"result"`
+	// First is the score of the first innings, once the second is under way.
+	First    *scoreSummary `json:"first"`
+	StartsAt *string       `json:"startsAt"`
+	Note     string        `json:"note"`
+}
+
+func scoreOf(inn *cricket.Innings) scoreSummary {
+	return scoreSummary{inn.Batting, inn.Number, inn.Runs, inn.Wickets, inn.Balls, cricket.OversText(inn.Balls)}
+}
+
+func summarize(feed *live.Feed) matchSummary {
+	m, state, status := feed.Match(), feed.State(), feed.Status()
+	summary := matchSummary{
+		ID: m.ID, Title: m.Title, Venue: m.Venue, Overs: m.Overs, Status: status.Phase, LastSeq: state.Seq,
+		Score: scoreOf(state.Current()), Result: state.Result, StartsAt: status.StartsAt, Note: status.Note,
+	}
+	if len(state.Innings) == 2 {
+		first := scoreOf(&state.Innings[0])
+		summary.First = &first
+	}
+	for _, t := range m.Teams {
+		summary.Teams = append(summary.Teams, teamSummary{t.ID, t.Name, t.Short})
+	}
+	return summary
 }
 
 func (a *API) matches(w http.ResponseWriter, _ *http.Request) {
-	list := make([]matchSummary, 0, len(a.Order))
-	for _, id := range a.Order {
-		m, state := a.Feeds[id].Match, a.Feeds[id].State()
-		inn := state.Current()
-		summary := matchSummary{
-			ID: m.ID, Title: m.Title, Venue: m.Venue, Overs: m.Overs, Status: "live", LastSeq: state.Seq,
-			Score: scoreSummary{inn.Batting, inn.Number, inn.Runs, inn.Wickets, inn.Balls, cricket.OversText(inn.Balls)},
+	list := []matchSummary{}
+	for _, room := range a.Rooms.All() {
+		if room.Feed.Fixture().Shown {
+			list = append(list, summarize(room.Feed))
 		}
-		for _, t := range m.Teams {
-			summary.Teams = append(summary.Teams, teamSummary{t.ID, t.Name, t.Short})
-		}
-		list = append(list, summary)
 	}
 	reply(w, http.StatusOK, map[string]any{"matches": list})
 }
@@ -170,10 +184,10 @@ func (a *API) match(w http.ResponseWriter, r *http.Request) {
 	if feed == nil {
 		return
 	}
-	state := feed.State()
-	inn := state.Current()
+	now := feed.Snapshot(0)
+	inn := now.State.Current()
 	reply(w, http.StatusOK, map[string]any{
-		"match": feed.Match, "state": state, "runRate": cricket.RunRate(inn.Runs, inn.Balls), "fans": a.Hub.Fans(),
+		"match": now.Match, "state": now.State, "status": feed.Status(), "runRate": cricket.RunRate(inn.Runs, inn.Balls), "fans": feed.Fans(),
 	})
 }
 
@@ -204,16 +218,16 @@ func (a *API) balls(w http.ResponseWriter, r *http.Request) {
 // simulate bowls the next ball at once instead of waiting for the timetable. It
 // cannot pause the match, so the promise of a ball every 3 seconds always holds.
 func (a *API) simulate(w http.ResponseWriter, r *http.Request) {
-	runner := a.Runners[chi.URLParam(r, "id")]
-	if runner == nil {
+	room := a.shown(chi.URLParam(r, "id"))
+	if room == nil {
 		fail(w, http.StatusNotFound, "No match with that id.")
 		return
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
-	ball, err := runner.BowlNow(ctx)
+	ball, err := room.Runner.BowlNow(ctx)
 	if err != nil {
-		broken(w, r, err)
+		refuse(w, r, err)
 		return
 	}
 	reply(w, http.StatusOK, map[string]cricket.Ball{"ball": ball})
@@ -231,12 +245,22 @@ func (a *API) watch(w http.ResponseWriter, r *http.Request) {
 	a.Hub.Serve(w, r, feed, since)
 }
 
-func (a *API) feed(w http.ResponseWriter, id string) *live.Feed {
-	feed := a.Feeds[id]
-	if feed == nil {
-		fail(w, http.StatusNotFound, "No match with that id.")
+// shown returns the room of a match, or nil if there is none that fans may see.
+func (a *API) shown(id string) *rooms.Room {
+	room := a.Rooms.Room(id)
+	if room == nil || !room.Feed.Fixture().Shown {
+		return nil
 	}
-	return feed
+	return room
+}
+
+func (a *API) feed(w http.ResponseWriter, id string) *live.Feed {
+	room := a.shown(id)
+	if room == nil {
+		fail(w, http.StatusNotFound, "No match with that id.")
+		return nil
+	}
+	return room.Feed
 }
 
 // parseSince returns nil when there is no since, which is different from since=0.

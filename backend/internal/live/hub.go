@@ -1,6 +1,7 @@
 package live
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"log/slog"
@@ -10,12 +11,11 @@ import (
 	"time"
 
 	"github.com/coder/websocket"
-
-	"github.com/jamvi08/krikbuzz-live/backend/internal/cricket"
 )
 
 const (
 	pingEvery    = 25 * time.Second
+	beatEvery    = 3 * time.Second  // pages take ten seconds of silence for a dead connection
 	writeTimeout = 10 * time.Second // a phone that cannot take a ball for this long is gone
 	snapshotSize = 60
 )
@@ -51,8 +51,10 @@ func (h *Hub) Serve(w http.ResponseWriter, r *http.Request, feed *Feed, since *i
 	}
 	h.open.Add(1)
 	h.fans.Add(1)
+	feed.fans.Add(1)
 	defer h.open.Done()
 	defer h.fans.Add(-1)
+	defer feed.fans.Add(-1)
 	defer conn.CloseNow()
 
 	// ctx ends when the fan leaves or the server shuts down.
@@ -82,36 +84,50 @@ func (h *Hub) Serve(w http.ResponseWriter, r *http.Request, feed *Feed, since *i
 // follow is the whole live feed. seq is a bookmark: the last ball this fan was sent.
 // Send everything after the bookmark, wait for more, repeat. Catching up after a
 // drop and watching live are the same loop, so no ball can fall between the two. The
-// leaderboard, the commentary and the chat have bookmarks too, but balls go first: after
-// anything else is sent, the loop looks for a new ball again.
+// status of the match, the leaderboard, the commentary and the chat have bookmarks too, but
+// balls go first: after anything else is sent, the loop looks for a new ball again.
 // It returns when ctx ends or the fan can no longer be reached.
 func (h *Hub) follow(ctx context.Context, conn *websocket.Conn, feed *Feed, since *int) {
-	seq := 0
+	// known is how far this fan's scoreboard is right. Someone new has none, and nor has
+	// someone with a number we have never given out.
+	seq, known := 0, -1
 	if since != nil && *since <= feed.State().Seq {
-		seq = *since
-	} else {
-		// A first visit, or a number we have never given out: send the whole scoreboard.
-		state, recent := feed.Snapshot(snapshotSize)
-		if sendJSON(conn, snapshot{"snapshot", feed.Match, state, recent}) != nil {
-			return
-		}
-		seq = state.Seq
+		seq, known = *since, *since
 	}
-
-	ping := time.NewTicker(pingEvery)
+	ping, beat := time.NewTicker(pingEvery), time.NewTicker(beatEvery)
 	defer ping.Stop()
-	ready, shown := false, 0
+	defer beat.Stop()
+	ready, shown, quiet := false, 0, false
+	var status []byte
 	stories := bookmark{feed.Writing, -1, storyHistory}
 	chat := bookmark{feed.Chat, -1, chatHistory}
 	for ctx.Err() == nil {
-		balls, more, ok := feed.After(seq)
-		if !ok {
+		news := feed.Look(seq)
+		if known < news.Reset || known < 0 {
+			// The scoreboard changed by something else than the next ball, so send all of it. The
+			// balls this fan has not been sent still follow: a page skips those it has.
+			whole := feed.Snapshot(snapshotSize)
+			if sendJSON(conn, whole) != nil {
+				return
+			}
+			if known < 0 {
+				seq = whole.State.Seq
+			}
+			known, quiet = whole.State.Seq, false
+			continue
+		}
+		balls := news.Balls
+		if !news.Whole {
 			var err error
 			if balls, err = feed.Since(ctx, seq); err != nil {
 				if ctx.Err() == nil {
-					slog.Error("replay failed", "match", feed.Match.ID, "since", seq, "err", err)
+					slog.Error("replay failed", "match", feed.ID, "since", seq, "err", err)
 				}
 				return
+			}
+			if len(balls) == 0 { // all of them were taken back
+				seq = feed.State().Seq
+				continue
 			}
 		}
 		for _, b := range balls {
@@ -121,7 +137,15 @@ func (h *Hub) follow(ctx context.Context, conn *websocket.Conn, feed *Feed, sinc
 			seq = b.Ball.Seq
 		}
 		if len(balls) > 0 {
+			known, quiet = max(known, seq), false
 			continue // more may have been bowled while we were sending
+		}
+		if !bytes.Equal(status, news.Status) {
+			if status = news.Status; send(conn, status) != nil {
+				return
+			}
+			quiet = false
+			continue
 		}
 		if !ready {
 			ready = true
@@ -152,22 +176,21 @@ func (h *Hub) follow(ctx context.Context, conn *websocket.Conn, feed *Feed, sinc
 			continue
 		}
 		select {
-		case <-more:
+		case <-news.More:
 		case <-newBoard:
 		case <-newStory:
 		case <-newChat:
+		case <-beat.C:
+			// While nothing is played, this is how a page knows that it is still connected.
+			if quiet && sendJSON(conn, map[string]string{"type": "beat"}) != nil {
+				return
+			}
+			quiet = true
 		case <-ping.C:
 			go pingFan(conn)
 		case <-ctx.Done():
 		}
 	}
-}
-
-type snapshot struct {
-	Type   string         `json:"type"`
-	Match  *cricket.Match `json:"match"`
-	State  *cricket.State `json:"state"`
-	Recent []Delivery     `json:"recent"`
 }
 
 // caughtUp says the replay is finished and everything after it is live.

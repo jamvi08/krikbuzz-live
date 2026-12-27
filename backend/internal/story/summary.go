@@ -135,13 +135,13 @@ var owners = map[string]string{
 
 func (t *Teller) summarize(ctx context.Context, s *cricket.State) Summary {
 	inn := s.Current()
-	facts, numbers := factsOf(t.Match, s)
+	facts, numbers := factsOf(t.Match(), s)
 	blanks := Blanks{}
 	for _, f := range facts {
 		blanks[f.name] = f.value
 	}
 	sum := Summary{
-		Type: "summary", MatchID: t.Match.ID, Seq: s.Seq, Loop: s.Loop, Innings: inn.Number,
+		Type: "summary", MatchID: t.MatchID, Seq: s.Seq, Loop: s.Loop, Innings: inn.Number,
 		Team: blanks["team"], Score: blanks["total"] + " in " + blanks["overs"],
 	}
 	if t.Summaries != nil {

@@ -76,6 +76,8 @@ export function App() {
     navigator.serviceWorker?.addEventListener('message', show);
     return () => navigator.serviceWorker?.removeEventListener('message', show);
   }, []);
+  useEffect(() => setChoosing(false), [screen]); // Back closes the picker too
+  const match = view.match ?? saved?.match;
   const picks = usePicks(view.match, view.state, user, screen === 'predict', say);
   const { questions, ask } = useQuestions(view.match?.id, user);
 
@@ -99,7 +101,7 @@ export function App() {
     setChoosing(false);
     if (id === null && team !== null) return; // they looked and kept their team
     choose(id ?? NEUTRAL);
-    const name = view.match?.teams.find((t) => t.id === id)?.name;
+    const name = match?.teams.find((t) => t.id === id)?.name;
     if (name) say(`You are with ${name}`);
   };
 
@@ -134,19 +136,7 @@ export function App() {
       </header>
       <main id="main" ref={main} tabIndex={-1}>
         {screen === 'live' ? (
-          <LiveScreen
-            view={view}
-            retry={retry}
-            saved={saved}
-            offline={offline}
-            team={team}
-            settings={
-              <>
-                <TeamRow match={view.match} team={team} onChange={() => setChoosing(true)} />
-                <AlertsSetting alerts={alerts} signedIn={user !== null} />
-              </>
-            }
-          />
+          <LiveScreen view={view} retry={retry} saved={saved} offline={offline} team={team} />
         ) : screen === 'predict' ? (
           <PredictScreen view={view} retry={retry} user={user} picks={picks} />
         ) : screen === 'chat' ? (
@@ -154,10 +144,24 @@ export function App() {
         ) : screen === 'ask' ? (
           <AskScreen view={view} retry={retry} user={user} questions={questions} ask={ask} />
         ) : (
-          <AccountScreen mode={screen} onSignedIn={signedIn} onSignedOut={() => main.current!.focus()} />
+          <AccountScreen
+            mode={screen}
+            onSignedIn={signedIn}
+            onSignedOut={() => main.current!.focus()}
+            settings={
+              match && (
+                <>
+                  <TeamRow match={match} team={team} onChange={() => setChoosing(true)} />
+                  <AlertsSetting alerts={alerts} signedIn={user !== null} />
+                </>
+              )
+            }
+          />
         )}
       </main>
-      {screen === 'live' && view.match && (team === null || choosing) && <TeamPicker match={view.match} team={team} onPick={pick} />}
+      {match && (choosing || (screen === 'live' && view.match && team === null)) && (
+        <TeamPicker match={match} team={team} later={choosing ? undefined : user ? 'Account' : 'Sign in'} onPick={pick} />
+      )}
     </div>
   );
 }

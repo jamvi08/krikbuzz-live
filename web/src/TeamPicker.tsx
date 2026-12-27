@@ -5,12 +5,14 @@ import type { MatchInfo } from './types.ts';
 interface Props {
   match: MatchInfo;
   team: string | null;
+  /** On the first visit: what to tap at the top of the page to change it later. */
+  later?: string;
   /** Gets null if the fan closed it without choosing. */
   onPick: (team: string | null) => void;
 }
 
 /** Asks which team the fan is with: once on the first visit, and again whenever they want to change it. */
-export function TeamPicker({ match, team, onPick }: Props) {
+export function TeamPicker({ match, team, later, onPick }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
@@ -35,7 +37,10 @@ export function TeamPicker({ match, team, onPick }: Props) {
         <h2 id="picker-title" ref={title} tabIndex={-1}>
           Which team are you with?
         </h2>
-        <p>Fours, sixes and wickets will show as good or bad news for your team.</p>
+        <p>
+          Fours, sixes and wickets will show as good or bad news for your team.
+          {later && ` To change it later, tap ${later} at the top.`}
+        </p>
         {match.teams.map(({ id, name, short }) => (
           <button key={id} className="picker__team" type="button" aria-pressed={id === team} onClick={() => onPick(id)}>
             <span>{name}</span>
@@ -52,12 +57,12 @@ export function TeamPicker({ match, team, onPick }: Props) {
   );
 }
 
-export function TeamRow({ match, team, onChange }: { match: MatchInfo | null; team: string | null; onChange: () => void }) {
-  const name = match?.teams.find(({ id }) => id === team)?.name;
+export function TeamRow({ match, team, onChange }: { match: MatchInfo; team: string | null; onChange: () => void }) {
+  const name = match.teams.find(({ id }) => id === team)?.name;
   return (
     <section className="setting" aria-labelledby="team-title">
       <div className="setting__row">
-        <h2 id="team-title">{name ?? 'Just watching'}</h2>
+        <h3 id="team-title">{name ?? 'Just watching'}</h3>
         <button className="btn" type="button" onClick={onChange} aria-describedby="team-note">
           {name ? 'Change' : 'Pick a team'}
         </button>

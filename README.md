@@ -61,7 +61,7 @@ The AI never writes a number or a name. It writes blanks, and code fills them in
 
 ## Your team, and the stadium
 
-On the first visit the page asks which team the fan is with, and keeps the answer on the phone. Every four, six and wicket then plays on the scoreboard as good or bad news for that team: a six by the other side is not a celebration. The rule for what is good news is in `web/src/moments.ts`.
+On the first visit the page asks which team the fan is with, and keeps the answer on the phone. It can be changed under Settings on the Account page, with or without an account. Every four, six and wicket then plays on the scoreboard as good or bad news for that team: a six by the other side is not a celebration. The rule for what is good news is in `web/src/moments.ts`.
 
 - **The stadium.** `web/src/stadium.ts` draws a night match on a canvas behind the score: stands that stir with every ball, and at the big moments floodlights, flags, ball and stumps.
 - **The show.** `web/src/squad.ts` puts you in the stands: a cheer squad dances over the whole screen behind the fans in front of you, with paper in the air. When your team suffers they stand in the rain with their pom-poms down. One looks and taps through all of it.
@@ -72,7 +72,7 @@ On the first visit the page asks which team the fan is with, and keeps the answe
 ## Offline, lock screen and voice
 
 - **Offline scorecard.** `web/sw.js` is a service worker: a small program the browser keeps even when no page is open. On the first visit it stores the app itself. The page saves the last scorecard, balls and commentary every 10 seconds and whenever it leaves the screen. Without a network the app opens as usual, and a label says from when the score is. A new version of the app is used at once, and the old one is thrown away.
-- **The score on the lock screen.** A signed-in fan chooses on the Live screen: every wicket, or also the score after every over. iPhones offer only the wickets: they pop up every notification as a new one, and a card that stays and changes (a Live Activity) is only for native apps. The browser gives us an address at its maker (Google, Apple, Mozilla or Microsoft), and the server that bowls sends the news there, so it works with the app closed. Messages are locked with a key only that phone has (RFC 8291) and signed with ours, so nobody else can send alerts to our fans.
+- **The score on the lock screen.** A signed-in fan chooses under Settings on the Account page: every wicket, or also the score after every over. iPhones offer only the wickets: they pop up every notification as a new one, and a card that stays and changes (a Live Activity) is only for native apps. The browser gives us an address at its maker (Google, Apple, Mozilla or Microsoft), and the server that bowls sends the news there, so it works with the app closed. Messages are locked with a key only that phone has (RFC 8291) and signed with ours, so nobody else can send alerts to our fans.
   - There is always one notification, not a pile: each score takes the place of the last. iPhones cannot replace a notification by themselves, so the service worker removes the older one.
   - Wickets make a sound, scores after an over do not.
   - They pause an hour after the fan last opened the app. The demo match never ends, so anything else would be a nuisance.

@@ -66,6 +66,7 @@ export function useAccount(): Account {
       };
     },
     () => account,
+    () => account,
   );
 }
 

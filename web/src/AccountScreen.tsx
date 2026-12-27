@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { describeBall } from './scoring.ts';
 import { ApiError, request, signIn, signOut, signUp, useAccount, type User } from './session.ts';
 import type { Ball } from './types.ts';
@@ -7,12 +7,26 @@ interface Props {
   mode: 'account' | 'signup';
   onSignedIn: (user: User) => void;
   onSignedOut: () => void;
+  /** This phone's own choices, which also work without an account. */
+  settings?: ReactNode;
 }
 
-export function AccountScreen({ mode, onSignedIn, onSignedOut }: Props) {
+export function AccountScreen({ mode, onSignedIn, onSignedOut, settings }: Props) {
   const { user, expired } = useAccount();
-  if (user) return <Profile user={user} onSignedOut={onSignedOut} />;
-  return <SignInForm key={mode} joining={mode === 'signup'} expired={expired} onSignedIn={onSignedIn} />;
+  const joining = mode === 'signup';
+  return (
+    <div className="account">
+      {user ? <Profile user={user} /> : <SignInForm key={mode} joining={joining} expired={expired} onSignedIn={onSignedIn} />}
+      {settings && (user || !joining) && (
+        <section className="block" aria-labelledby="settings-title">
+          <h2 id="settings-title">Settings</h2>
+          <div className="settings">{settings}</div>
+        </section>
+      )}
+      {user && <SignOut onSignedOut={onSignedOut} />}
+      {user?.role === 'admin' && <MatchControl />}
+    </div>
+  );
 }
 
 /** Which field a refusal from the server is about. */
@@ -70,7 +84,7 @@ function SignInForm(props: { joining: boolean; expired: boolean; onSignedIn: (us
   });
 
   return (
-    <section className="account" aria-labelledby="account-title">
+    <section aria-labelledby="account-title">
       <h1 id="account-title">{joining ? 'Create an account' : 'Sign in'}</h1>
       <p className="lede">
         {joining
@@ -125,13 +139,9 @@ function SignInForm(props: { joining: boolean; expired: boolean; onSignedIn: (us
   );
 }
 
-function Profile({ user, onSignedOut }: { user: User; onSignedOut: () => void }) {
-  const leave = () => {
-    signOut();
-    onSignedOut();
-  };
+function Profile({ user }: { user: User }) {
   return (
-    <section className="account" aria-labelledby="account-title">
+    <section aria-labelledby="account-title">
       <h1 id="account-title">Your account</h1>
       <dl className="details">
         <div>
@@ -147,11 +157,19 @@ function Profile({ user, onSignedOut }: { user: User; onSignedOut: () => void })
           <dd>{user.role === 'admin' ? 'Admin' : 'Fan'}</dd>
         </div>
       </dl>
-      <button className="btn" type="button" onClick={leave}>
-        Sign out
-      </button>
-      {user.role === 'admin' && <MatchControl />}
     </section>
+  );
+}
+
+function SignOut({ onSignedOut }: { onSignedOut: () => void }) {
+  const leave = () => {
+    signOut();
+    onSignedOut();
+  };
+  return (
+    <button className="btn leave" type="button" onClick={leave}>
+      Sign out
+    </button>
   );
 }
 

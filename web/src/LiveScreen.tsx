@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState } from 'react';
 import { useCrowd, wake } from './crowd.ts';
 import type { LiveView } from './live.ts';
 import { MomentBand, Show, Stands, useMoment } from './Moment.tsx';
@@ -16,11 +16,9 @@ interface Props {
   offline?: boolean;
   /** The team this fan is with, which decides what is good news. */
   team?: string | null;
-  /** Their team, and what they get on their lock screen. */
-  settings?: ReactNode;
 }
 
-export function LiveScreen({ view, retry, saved = null, offline = false, team = null, settings }: Props) {
+export function LiveScreen({ view, retry, saved = null, offline = false, team = null }: Props) {
   const moment = useMoment(view, team);
   const { match, state, balls, lines, summary, lastResult } = view.state || !saved ? view : saved;
   if (match && state) {
@@ -32,7 +30,6 @@ export function LiveScreen({ view, retry, saved = null, offline = false, team = 
           <Score match={match} state={state} lastResult={lastResult} ball={balls[0]} old={old} moment={moment} />
           <ThisOver inn={inn} />
           <AtTheCrease inn={inn} />
-          {!old && settings && <div className="settings">{settings}</div>}
           {summary && <Summary summary={summary} loop={state.loop} />}
           <Scorecard match={match} state={state} />
         </div>

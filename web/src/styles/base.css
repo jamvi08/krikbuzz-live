@@ -6,9 +6,10 @@ body { margin: 0; background: var(--color-paper); color: var(--color-ink); font-
 :focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 [tabindex="-1"]:focus { outline: none; }
 
-h1, h2 { margin: 0; font-family: var(--font-display); font-weight: var(--display-weight); font-synthesis: none; letter-spacing: var(--tracking-display); line-height: 1.02; text-transform: uppercase; text-wrap: balance; overflow-wrap: break-word; }
+h1, h2, h3 { margin: 0; font-family: var(--font-display); font-weight: var(--display-weight); font-synthesis: none; letter-spacing: var(--tracking-display); line-height: 1.02; text-transform: uppercase; text-wrap: balance; overflow-wrap: break-word; }
 h1 { font-size: var(--text-xl); }
 h2 { font-size: var(--text-lg); }
+h3 { font-size: var(--text-md); }
 p { margin: 0; text-wrap: pretty; }
 ol, dl, dd { margin: 0; padding: 0; }
 ol { list-style: none; }

@@ -34,7 +34,7 @@ beforeAll(async () => {
 const live = (): LiveView => ({ ...NOTHING, status: 'live', match, state, balls, lines: new Map(balls.map(({ seq }) => [seq, `line ${seq}`])) });
 
 const screen = (view: LiveView, more: { saved?: SavedMatch | null; offline?: boolean } = {}) =>
-  renderToStaticMarkup(<LiveScreen view={view} retry={() => {}} settings={<p>switch</p>} {...more} />);
+  renderToStaticMarkup(<LiveScreen view={view} retry={() => {}} {...more} />);
 
 it('brings back the scorecard it saved', () => {
   expect(loadMatch()).toBeNull();
@@ -51,7 +51,6 @@ it('brings back the scorecard it saved', () => {
   expect(page).toMatch(/No connection\. Score from .*\d/);
   expect(page).toContain(`${balls[0]!.score.runs}/${balls[0]!.score.wickets}`);
   expect(page).toContain(`line ${balls[0]!.seq}<`);
-  expect(page).not.toContain('switch'); // nothing here works without a network
   expect(page).not.toContain('aria-live'); // an old wicket is not news
 });
 
@@ -66,7 +65,6 @@ it('has no copy if storage is damaged or blocked', () => {
 it('says that a score is old only when it is', () => {
   const old = /No connection/;
   expect(screen(live())).not.toMatch(old);
-  expect(screen(live())).toContain('switch');
   expect(screen({ ...live(), status: 'reconnecting', failures: 1 })).not.toMatch(old); // over in a moment
   expect(screen({ ...live(), status: 'reconnecting', failures: 3 })).toMatch(old);
   expect(screen({ ...live(), status: 'reconnecting', failures: 1 }, { offline: true })).toMatch(old);
@@ -141,9 +139,14 @@ it('shows every over on phones that turned alerts on before there was a choice',
 
 it('offers every over only where a new score can quietly replace the last', () => {
   const alerts: Alerts = { state: 'ready', level: 'wickets', busy: false, problem: '', choose: async () => {} };
-  const choices = () => renderToStaticMarkup(<AlertsSetting alerts={alerts} signedIn />);
+  const choices = (signedIn = true) => renderToStaticMarkup(<AlertsSetting alerts={alerts} signedIn={signedIn} />);
   vi.stubGlobal('navigator', {}); // Android
   expect(choices()).toContain('Every over');
+  // A fan who has signed out can still turn them off, but not on.
+  expect(choices(false)).toContain('Every over');
+  alerts.level = 'off';
+  expect(choices(false)).not.toContain('Every over');
+  expect(choices(false)).toContain('Sign in to turn this on.');
   vi.stubGlobal('navigator', { standalone: true }); // an iPhone, which pops up every one of them
   expect(choices()).not.toContain('Every over');
   expect(choices()).toContain('Wickets on your lock screen');

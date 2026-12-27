@@ -65,14 +65,6 @@
 
 .feed__by { margin: calc(var(--space-2xs) * -1) 0 var(--space-xs); }
 
-/* The fan's own choices: their team, and what comes to the lock screen. */
-.settings { margin-top: var(--space-xl); border-block: var(--rule-bar) solid var(--color-rule-2); }
-.setting { padding-block: var(--space-md); }
-.seg.seg--words { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); margin-top: var(--space-sm); }
-.seg--words label span { min-height: 48px; font: 500 var(--text-md)/1 var(--font-body); }
-.setting + .setting { border-top: var(--rule-hair) solid var(--color-rule); }
-.setting__row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); }
-
 .summary__score { margin-bottom: var(--space-sm); font-weight: 500; }
 .summary__score span { margin-left: var(--space-2xs); font-family: var(--font-outlier); }
 .highlights { margin-top: var(--space-md); border-block: var(--rule-bar) solid var(--color-rule-2); }

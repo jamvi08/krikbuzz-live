@@ -19,14 +19,7 @@ export function AlertsSetting({ alerts, signedIn }: { alerts: Alerts; signedIn: 
   const canChoose = state === 'ready' && (signedIn || level !== 'off');
   return (
     <section className="setting" aria-labelledby="alerts-title">
-      <div className="setting__row">
-        <h2 id="alerts-title">{popsUp() ? 'Wickets' : 'Score'} on your lock screen</h2>
-        {state === 'ready' && !canChoose && (
-          <a className="btn" href="#account">
-            Sign in
-          </a>
-        )}
-      </div>
+      <h3 id="alerts-title">{popsUp() ? 'Wickets' : 'Score'} on your lock screen</h3>
       {canChoose && (
         <fieldset className="seg seg--words" aria-labelledby="alerts-title" aria-describedby="alerts-note" aria-busy={busy}>
           {levels.map(([id, label]) => (
@@ -44,9 +37,11 @@ export function AlertsSetting({ alerts, signedIn }: { alerts: Alerts; signedIn: 
             ? 'Notifications are blocked for this page. You can allow them in your browser’s settings.'
             : busy
               ? 'One moment.'
-              : canChoose && !signedIn
-                ? 'On for now. Sign in to keep it on.'
-                : NOTES[level]}
+              : signedIn
+                ? NOTES[level]
+                : canChoose
+                  ? 'On for now. Sign in to keep it on.'
+                  : 'Sign in to turn this on.'}
       </p>
       <p className="form__error" role="alert">
         {problem}

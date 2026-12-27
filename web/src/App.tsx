@@ -8,6 +8,8 @@ import { CommentarySetting } from './CommentarySetting.tsx';
 import { sit } from './crowd.ts';
 import { useNewVersion } from './fresh.ts';
 import { useFives } from './fives.ts';
+import { AppSheet } from './GetApp.tsx';
+import { useInstall } from './install.ts';
 import type { LiveView } from './live.ts';
 import { Gone, LiveScreen } from './LiveScreen.tsx';
 import { fallBack, firstChoice, PHASES, refreshMatches, useMatches, useWatched, watchMatch } from './matches.ts';
@@ -142,6 +144,7 @@ function MatchApp({ matchId, screen, page, game, matches, failed, gone }: Props)
   const [notice, say] = useNotice();
   const { team, choose } = useTeam(match);
   const [choosing, setChoosing] = useState(false);
+  const install = useInstall();
   const moment = useMoment(view, team);
   useEffect(() => sit(() => {}), []); // the stadium can be heard in every tab
   useScoreInTitle(view);
@@ -306,6 +309,8 @@ function MatchApp({ matchId, screen, page, game, matches, failed, gone }: Props)
       {match && (choosing || (screen === 'live' && view.match && !off && team === null)) && (
         <TeamPicker match={match} team={team} later={choosing ? undefined : user ? 'Account' : 'Sign in'} onPick={pick} />
       )}
+      {/* After the question about the team, never on top of it. */}
+      {install.ask && screen === 'live' && view.match && !off && team !== null && !choosing && <AppSheet />}
     </div>
   );
 }

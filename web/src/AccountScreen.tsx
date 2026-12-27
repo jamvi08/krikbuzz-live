@@ -1,6 +1,8 @@
 import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { ContactLink } from './Contact.tsx';
 import { ConfirmEmail, ForgotPassword } from './EmailForms.tsx';
+import { AppLinks } from './GetApp.tsx';
+import { installed } from './install.ts';
 import { waitingQuestion } from './questions.ts';
 import { ApiError, signIn, signOut, signUp, useAccount, type User } from './session.ts';
 
@@ -34,6 +36,12 @@ export function AccountScreen({ mode, onSignedIn, onConfirmed, codeSent, onSigne
         <section className="block" aria-labelledby="settings-title">
           <h2 id="settings-title">Settings</h2>
           <div className="settings">{settings}</div>
+        </section>
+      )}
+      {!installed && (
+        <section className="block" aria-labelledby="getapp-title">
+          <h2 id="getapp-title">Get the app</h2>
+          <AppLinks />
         </section>
       )}
       {user && <SignOut onSignedOut={onSignedOut} />}

@@ -1,0 +1,5 @@
+/* The ways to get the app: in the sheet that asks once, and on the Account page. */
+.getapp { display: grid; gap: var(--space-md); }
+.getapp .btn { width: 100%; min-height: 56px; font-size: var(--text-lg); }
+.getapp .note { margin: var(--space-xs) 0 0; }
+.block .getapp { margin-top: var(--space-md); }

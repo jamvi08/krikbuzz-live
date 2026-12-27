@@ -6,6 +6,14 @@ A live cricket match centre for phones. There can be many matches at once: some 
 
 Built so far: the match engine, the live feed, many matches with an admin portal and moderators, teams with owners who look after them, a page for every team and every player with photos and history, accounts with roles, two games with live tables (predict the runs of the next over, and My Five: pick five players and play against the other fans), a moderated fan chat, AI commentary for every ball, AI innings summaries, voice commentary in ten languages, "Ask the match" by typing or by voice, the score on your lock screen, a night stadium with a cheer squad that celebrates (or suffers) with your team, and a scorecard that opens without a network.
 
+## Get the app
+
+| Phone | Where | Good to know |
+|---|---|---|
+| Android 8 or newer | [Download the APK](https://github.com/jamvi08/krikbuzz-live/releases/latest/download/krikbuzz-live.apk), always the newest one from the [Releases page](https://github.com/jamvi08/krikbuzz-live/releases) | Open the file on the phone. Android asks once if your browser may install apps |
+| iPhone | [Join on TestFlight](https://testflight.apple.com/join/cwrucZWC) | It needs Apple's free TestFlight app. New testers can join as soon as Apple has approved the build for them |
+| Any phone | https://hyperfluid.live, then **Add to Home Screen** | Nothing to download: the website, with an icon of its own |
+
 ## Test logins
 
 | Where | Who | Email | Password |
@@ -34,7 +42,7 @@ Everything in the brief is built and runs on the live site.
 | G2 | AI summary with three highlights after an innings | Done | Live, when an innings ends |
 | Bonus | Wicket alerts, an offline scorecard, and asking by voice | Done | Settings on the Account page, the installed page without a network, and the microphone in Ask |
 | Extra | Many matches with an admin portal, pages for teams and players, voice commentary in ten languages, a night stadium | Done | Matches, the scorecard, and Settings |
-| Extra | A phone app for Android and iPhone | Built, not in a store yet | [app/README.md](app/README.md) |
+| Extra | A phone app for Android and iPhone | Built, not in a store yet | [Get the app](#get-the-app), and how it is built in [app/README.md](app/README.md) |
 
 What we know is not perfect: nobody who speaks each of the ten languages has checked the commentary yet, and opening the live connection takes one to three seconds on the live site (the score itself comes sooner).
 

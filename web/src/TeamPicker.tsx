@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { Sheet } from './Sheet.tsx';
 import { NEUTRAL } from './team.ts';
 import type { MatchInfo } from './types.ts';
 
@@ -13,47 +13,24 @@ interface Props {
 
 /** Asks which team the fan is with: once on the first visit, and again whenever they want to change it. */
 export function TeamPicker({ match, team, later, onPick }: Props) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  const title = useRef<HTMLHeadingElement>(null);
-  useEffect(() => {
-    const sheet = dialog.current!;
-    sheet.showModal();
-    title.current!.focus(); // not the first team, which would look chosen
-    return () => sheet.close();
-  }, []);
-
   return (
-    <dialog
-      ref={dialog}
-      className="picker"
-      aria-labelledby="picker-title"
-      onCancel={(event) => {
-        event.preventDefault();
-        onPick(null);
-      }}
-      onClick={(event) => event.target === dialog.current && onPick(null)}
-    >
-      <div className="picker__sheet">
-        <h2 id="picker-title" ref={title} tabIndex={-1}>
-          Which team are you with?
-        </h2>
-        <p>
-          Fours, sixes and wickets will show as good or bad news for your team.
-          {later && ` To change it later, tap ${later} at the top.`}
-        </p>
-        {match.teams.map(({ id, name, short }) => (
-          <button key={id} className="picker__team" type="button" aria-pressed={id === team} onClick={() => onPick(id)}>
-            <span>{name}</span>
-            <span className="picker__short" aria-hidden="true">
-              {short}
-            </span>
-          </button>
-        ))}
-        <button className="picker__none" type="button" aria-pressed={team === NEUTRAL} onClick={() => onPick(NEUTRAL)}>
-          No team, just watching
+    <Sheet id="picker" title="Which team are you with?" onClose={() => onPick(null)}>
+      <p>
+        Fours, sixes and wickets will show as good or bad news for your team.
+        {later && ` To change it later, tap ${later} at the top.`}
+      </p>
+      {match.teams.map(({ id, name, short }) => (
+        <button key={id} className="picker__team" type="button" aria-pressed={id === team} onClick={() => onPick(id)}>
+          <span>{name}</span>
+          <span className="picker__short" aria-hidden="true">
+            {short}
+          </span>
         </button>
-      </div>
-    </dialog>
+      ))}
+      <button className="picker__none" type="button" aria-pressed={team === NEUTRAL} onClick={() => onPick(NEUTRAL)}>
+        No team, just watching
+      </button>
+    </Sheet>
   );
 }
 

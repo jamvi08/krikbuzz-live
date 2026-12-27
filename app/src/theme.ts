@@ -33,6 +33,8 @@ export const HAIR = 1;
 export const BAR = 2;
 /** The smallest thing a thumb should have to hit. */
 export const TOUCH = 48;
+/** The tab bar, without the phone's own strip below it. */
+export const TABS = 58;
 
 const face = (fontFamily: string, fontWeight: TextStyle['fontWeight']) => ({ fontFamily, fontWeight, includeFontPadding: false }) as const;
 export const font = {

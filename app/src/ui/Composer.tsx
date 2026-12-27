@@ -21,14 +21,17 @@ interface Props {
 
 /** The box at the foot of the chat and of Ask. */
 export function Composer({ label, max, action, busyAction, empty, submit }: Props) {
-  const [text, setText] = useState('');
+  const [length, setLength] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const input = useRef<TextInput>(null);
-  const left = max - text.length;
+  const typed = useRef('');
+  const left = max - length;
 
   const send = async () => {
     if (busy) return;
+    // What is really in the box: the last render may be a few letters behind a fast typist.
+    const text = typed.current;
     if (!text.trim()) {
       setError(empty);
       return input.current?.focus();
@@ -37,7 +40,12 @@ export function Composer({ label, max, action, busyAction, empty, submit }: Prop
     setError('');
     try {
       await submit(text.trim());
-      setText('');
+      // The keyboard stays open meanwhile. If more was typed, that is the next message.
+      if (typed.current === text) {
+        typed.current = '';
+        setLength(0);
+        input.current?.clear();
+      }
     } catch (err) {
       setError((err as ApiError).message);
     }
@@ -55,12 +63,11 @@ export function Composer({ label, max, action, busyAction, empty, submit }: Prop
           ref={input}
           accessibilityLabel={label}
           style={styles.input}
-          value={text}
           onChangeText={(next) => {
-            setText(next);
+            typed.current = next;
+            setLength(next.length);
             setError('');
           }}
-          editable={!busy}
           invalid={error !== ''}
           maxLength={max}
           returnKeyType="send"

@@ -23,6 +23,11 @@ export function SignInForm({ joining = false }: { joining?: boolean }) {
   const emailInput = useRef<TextInput>(null);
   const passwordInput = useRef<TextInput>(null);
 
+  /** The complaint goes as soon as you start to mend it. */
+  const typing = (set: (text: string) => void) => (text: string) => {
+    set(text);
+    if (error) setError(null);
+  };
   const refuse = (wrong: Wrong) => {
     setError(wrong);
     if (wrong.field === 'email') emailInput.current?.focus();
@@ -50,8 +55,7 @@ export function SignInForm({ joining = false }: { joining?: boolean }) {
         <Field
           label="Name"
           hint="Other fans see it in chat and on the leaderboard."
-          value={name}
-          onChangeText={setName}
+          onChangeText={typing(setName)}
           invalid={error?.field === 'name'}
           autoComplete="username-new"
           maxLength={40}
@@ -63,8 +67,7 @@ export function SignInForm({ joining = false }: { joining?: boolean }) {
       <Field
         ref={emailInput}
         label="Email address"
-        value={email}
-        onChangeText={setEmail}
+        onChangeText={typing(setEmail)}
         invalid={error?.field === 'email'}
         keyboardType="email-address"
         autoComplete="email"
@@ -79,8 +82,7 @@ export function SignInForm({ joining = false }: { joining?: boolean }) {
           ref={passwordInput}
           label="Password"
           hint={joining ? 'At least 6 characters.' : undefined}
-          value={password}
-          onChangeText={setPassword}
+          onChangeText={typing(setPassword)}
           invalid={error?.field === 'password'}
           secureTextEntry={!show}
           autoComplete={joining ? 'new-password' : 'current-password'}

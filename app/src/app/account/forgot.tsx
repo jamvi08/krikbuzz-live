@@ -23,7 +23,7 @@ export default function Forgot() {
   };
   return (
     <FormPage title="Forgot your password?" lede="Enter your email address, and we will send you a code to choose a new one.">
-      <Field label="Email address" value={email} onChangeText={setEmail} invalid={error?.field === 'email'} keyboardType="email-address" autoComplete="email" autoCapitalize="none" autoCorrect={false} returnKeyType="send" onSubmitEditing={ask} />
+      <Field label="Email address" defaultValue={email} onChangeText={setEmail} invalid={error?.field === 'email'} keyboardType="email-address" autoComplete="email" autoCapitalize="none" autoCorrect={false} returnKeyType="send" onSubmitEditing={ask} />
       <Submit error={error} busy={busy} title="Send the code" onPress={ask} />
       <Link title="Back to sign in" onPress={() => router.back()} />
     </FormPage>
@@ -53,12 +53,11 @@ function Choose({ email, onOther }: { email: string; onOther: () => void }) {
         </>
       }
     >
-      <CodeField value={code} onChange={setCode} invalid={error?.field === 'code'} />
+      <CodeField onChange={setCode} invalid={error?.field === 'code'} />
       <View>
         <Field
           label="New password"
           hint="At least 6 characters. Everyone else who is signed in to this account is signed out."
-          value={password}
           onChangeText={setPassword}
           invalid={error?.field === 'password'}
           secureTextEntry={!show}

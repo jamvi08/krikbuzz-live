@@ -51,12 +51,11 @@ export function Submit({ error, busy, title, onPress }: { error: Wrong | null; b
 }
 
 /** The phone offers the code by itself when it can. */
-export function CodeField({ value, onChange, invalid, onSubmit }: { value: string; onChange: (code: string) => void; invalid: boolean; onSubmit?: () => void }) {
+export function CodeField({ onChange, invalid, onSubmit }: { onChange: (code: string) => void; invalid: boolean; onSubmit?: () => void }) {
   return (
     <Field
       label="Code"
       hint="Six digits. It works for 10 minutes."
-      value={value}
       onChangeText={onChange}
       invalid={invalid}
       autoFocus

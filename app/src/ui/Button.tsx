@@ -15,7 +15,7 @@ export function Button({ title, onPress, primary = false, busy = false, label, s
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={label}
+      accessibilityLabel={label ?? title}
       accessibilityState={{ disabled: busy, busy }}
       onPress={busy ? undefined : onPress}
       style={({ pressed }) => [styles.button, primary && styles.primary, pressed && (primary ? styles.primaryPressed : styles.pressed), busy && styles.busy, style]}

@@ -3,7 +3,7 @@ import { useEffect, type ComponentProps } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { visited } from '../account/way.ts';
-import { BAR, color, space } from '../theme.ts';
+import { BAR, color, space, TABS } from '../theme.ts';
 import { useNotice } from './notice.ts';
 import { Text } from './Text.tsx';
 
@@ -57,7 +57,7 @@ function Notice() {
 
 const styles = StyleSheet.create({
   tabs: { flexDirection: 'row', borderTopWidth: BAR, borderColor: color.rule2, backgroundColor: color.paper },
-  tab: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 56, borderTopWidth: 4, borderColor: 'transparent', paddingBottom: 4 },
+  tab: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: TABS - BAR, borderTopWidth: 4, borderColor: 'transparent', paddingBottom: 4 },
   lit: { backgroundColor: color.paper2 },
   open: { borderColor: color.ink },
   quiet: { color: color.muted },

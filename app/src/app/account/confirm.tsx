@@ -36,7 +36,7 @@ export default function Confirm() {
         </>
       }
     >
-      {waiting && <CodeField value={code} onChange={setCode} invalid={error?.field === 'code'} onSubmit={submit} />}
+      {waiting && <CodeField onChange={setCode} invalid={error?.field === 'code'} onSubmit={submit} />}
       <Submit error={error} busy={busy} onPress={submit} title={waiting ? 'Confirm' : 'Send the code'} />
       {waiting && <Again send={session.sendCode} />}
       <Link title="Do this later" onPress={goBack} />

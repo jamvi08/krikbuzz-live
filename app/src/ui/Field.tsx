@@ -3,7 +3,10 @@ import { StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
 import { BAR, color, font, HAIR, RADIUS, space, TOUCH, type } from '../theme.ts';
 import { Text } from './Text.tsx';
 
-interface Props extends TextInputProps {
+/** Without `value`: the phone alone owns the text while you type. Written back by React, fast typing swaps letters. */
+type Typed = Omit<TextInputProps, 'value'>;
+
+interface Props extends Typed {
   label: string;
   hint?: string;
   invalid?: boolean;
@@ -20,7 +23,7 @@ export function Field({ label, hint, invalid = false, style, ref, ...input }: Pr
   );
 }
 
-export function Input({ invalid = false, style, ref, ...input }: TextInputProps & { invalid?: boolean; ref?: Ref<TextInput> }) {
+export function Input({ invalid = false, style, ref, ...input }: Typed & { invalid?: boolean; ref?: Ref<TextInput> }) {
   const [focused, setFocused] = useState(false);
   return (
     <TextInput

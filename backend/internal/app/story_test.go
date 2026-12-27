@@ -220,8 +220,6 @@ func TestAMatchNobodyWatchesSparesTheAI(t *testing.T) {
 	robot.write = honestAI
 	cfg := Config{DatabaseURL: db, RedisURL: redis, BallInterval: 10 * time.Millisecond, GeminiKey: "k", aiURL: robot.URL}
 	a := boot(t, cfg)
-	a.reaches(t, 5)
-	b := boot(t, cfg)
 	a.reaches(t, 300)
 	if n := len(robot.asked()); n != 0 {
 		t.Errorf("the AI was asked %d times with nobody watching", n)
@@ -230,8 +228,13 @@ func TestAMatchNobodyWatchesSparesTheAI(t *testing.T) {
 	if get(t, a, "/api/matches/demo/commentary", &page); len(page.Lines) != 60 || page.Lines[59].Live {
 		t.Errorf("%d lines, the last one %+v", len(page.Lines), page.Lines)
 	}
+	// Only the newest ball gets a live line, so from here on there must be time to write one.
+	a.shut(t)
+	cfg.BallInterval = 3 * ballEvery
+	bowls := boot(t, cfg)
+	bowls.reaches(t, 302)
 	// A fan on the other server counts too, and gets the summary that was put off for them.
-	f := join(t, b, "")
+	f := join(t, boot(t, cfg), "")
 	waitFor(t, "a summary", func() bool { return len(f.summed()) > 0 })
 	waitFor(t, "a live line", func() bool { return slices.ContainsFunc(f.written(), func(l story.Line) bool { return l.Live }) })
 }

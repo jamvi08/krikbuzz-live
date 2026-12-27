@@ -29,10 +29,6 @@ jobs:
         env: { POSTGRES_USER: krikbuzz, POSTGRES_PASSWORD: test, POSTGRES_DB: krikbuzz_test }
         ports: ["5432:5432"]
         options: --health-cmd "pg_isready -U krikbuzz" --health-interval 2s --health-retries 20
-      redis:
-        image: redis:8-alpine
-        ports: ["6379:6379"]
-        options: --health-cmd "redis-cli ping" --health-interval 2s --health-retries 20
     env:
       TEST_DATABASE_URL: postgres://krikbuzz:test@localhost:5432/krikbuzz_test
     steps:
@@ -41,6 +37,7 @@ jobs:
         with: { go-version-file: backend/go.mod, cache-dependency-path: backend/go.sum }
       - uses: actions/setup-node@v7
         with: { node-version: 24, cache: npm }
+      - run: sudo apt-get update -qq && sudo apt-get install -qqy redis-server # the tests start their own
       - run: npm ci
       - run: ${{ matrix.run }}
 

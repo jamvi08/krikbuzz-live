@@ -95,13 +95,6 @@
           "imageWidth": 160
         }
       ],
-      [
-        "expo-audio",
-        {
-          "microphonePermission": false,
-          "recordAudioAndroid": false
-        }
-      ],
       "expo-secure-store",
       "expo-status-bar",
       "expo-asset"

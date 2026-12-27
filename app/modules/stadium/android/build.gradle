@@ -12,6 +12,8 @@ android {
     versionCode 1
     versionName "1.0.0"
   }
+  // The sounds of the crowd come straight from the website, so there is only one copy of them.
+  sourceSets.main.assets.srcDir "../../../../web/public/crowd"
 }
 
 dependencies {

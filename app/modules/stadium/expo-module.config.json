@@ -1,4 +1,4 @@
 {
   "platforms": ["android"],
-  "android": { "modules": ["live.hyperfluid.stadium.StadiumModule"] }
+  "android": { "modules": ["live.hyperfluid.stadium.StadiumModule", "live.hyperfluid.stadium.SoundModule"] }
 }

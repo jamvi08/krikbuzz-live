@@ -5,6 +5,7 @@ import { team } from '@/live/team.ts';
 import { BAR, color, space } from '@/theme.ts';
 import { Button } from '@/ui/Button.tsx';
 import { TeamPicker } from '@/ui/TeamPicker.tsx';
+import { Commentary } from './Commentary.tsx';
 import { Setting } from './Setting.tsx';
 
 /** This phone's own choices, which also work without an account. */
@@ -12,6 +13,7 @@ export function Settings() {
   return (
     <View style={styles.settings}>
       <Team />
+      <Commentary />
     </View>
   );
 }

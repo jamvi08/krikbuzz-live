@@ -5,6 +5,7 @@ import { isOld, type Board } from '@/live/store.ts';
 import { color, font, HAIR, space, type } from '@/theme.ts';
 import { Text } from '@/ui/Text.tsx';
 import { Stands } from '../../../modules/stadium';
+import { SoundButton } from './SoundButton.tsx';
 
 /** "2:32 pm", with the date if that was not today. */
 function when(ts: string): string {
@@ -21,6 +22,7 @@ export function Score() {
   return (
     <View style={styles.band}>
       <Behind />
+      <SoundButton />
       <Old />
       <Title />
       <Line />

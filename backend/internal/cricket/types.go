@@ -37,6 +37,9 @@ const (
 
 // Player names are unique within a match, so the name doubles as the id.
 type Player struct {
+	// ID is that of the player's own page, which stays when they play another match or get
+	// another name.
+	ID    string `json:"id,omitempty"`
 	Name  string `json:"name"`
 	Role  string `json:"role"`            // bat, wk, all or bowl
 	Bowls string `json:"bowls,omitempty"` // pace, spin or nothing

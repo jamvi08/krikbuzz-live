@@ -25,6 +25,34 @@ func fits(text string, longest int) bool {
 	return n >= 1 && n <= longest && !strings.ContainsAny(text, "{}<>")
 }
 
+// Check says what is wrong with a player, if anything.
+func (p *Player) Check() error {
+	switch {
+	case !fits(p.Name, 30):
+		return Refused("Every player needs a name of up to 30 characters.")
+	case !slices.Contains([]string{"bat", "wk", "all", "bowl"}, p.Role):
+		return Refused("Choose a role for " + p.Name + ".")
+	case !slices.Contains([]string{"", "pace", "spin"}, p.Bowls):
+		return Refused(p.Name + " can bowl pace, spin or nothing.")
+	case p.Bowls == "" && (p.Role == "bowl" || p.Role == "all"):
+		return Refused("Choose pace or spin for " + p.Name + ".")
+	case p.Bowls != "" && p.Role == "wk":
+		return Refused(p.Name + " cannot keep wicket and bowl.")
+	}
+	return nil
+}
+
+// CheckNames says what is wrong with the names of a team, if anything.
+func (t *Team) CheckNames() error {
+	switch {
+	case !fits(t.Name, 40):
+		return Refused("Give the team a name of up to 40 characters.")
+	case !shortName.MatchString(t.Short):
+		return Refused("The short name of " + t.Name + " needs 2 to 4 letters, such as IND.")
+	}
+	return nil
+}
+
 // Check says what is wrong with the way a match is set up, if anything, in words for whoever
 // set it up. A match that passes can always be played to its end.
 func (m *Match) Check() error {
@@ -57,14 +85,9 @@ func (m *Match) Check() error {
 				return Refused("Every player of " + t.Name + " needs a name of up to 30 characters.")
 			case names[key]:
 				return Refused(p.Name + " is in this match twice. Every player needs a name of their own.")
-			case !slices.Contains([]string{"bat", "wk", "all", "bowl"}, p.Role):
-				return Refused("Choose a role for " + p.Name + ".")
-			case !slices.Contains([]string{"", "pace", "spin"}, p.Bowls):
-				return Refused(p.Name + " can bowl pace, spin or nothing.")
-			case p.Bowls == "" && (p.Role == "bowl" || p.Role == "all"):
-				return Refused("Choose pace or spin for " + p.Name + ".")
-			case p.Bowls != "" && p.Role == "wk":
-				return Refused(p.Name + " cannot keep wicket and bowl.")
+			}
+			if err := p.Check(); err != nil {
+				return err
 			}
 			names[key] = true
 			if p.Role == "wk" {

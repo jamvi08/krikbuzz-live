@@ -4,7 +4,7 @@
 
 A live cricket match centre for phones. There can be many matches at once: some play by themselves, others are scored by hand, ball by ball, from the admin portal. A demo match plays forever, one ball every 2.5 seconds. Every fan sees each ball as it is bowled, and a phone that loses signal gets the balls it missed, in order, when it comes back.
 
-Built so far: the match engine, the live feed, many matches with an admin portal and moderators, accounts with roles, My Five (pick five players and play against the computer) with a live table, a prediction API with a leaderboard, a moderated fan chat, AI commentary for every ball, AI innings summaries, voice commentary in ten languages, "Ask the match" by typing or by voice, the score on your lock screen, a night stadium with a cheer squad that celebrates (or suffers) with your team, and a scorecard that opens without a network.
+Built so far: the match engine, the live feed, many matches with an admin portal and moderators, teams and players that the admin looks after, a page for every player with their photo and history, accounts with roles, My Five (pick five players and play against the computer) with a live table, a prediction API with a leaderboard, a moderated fan chat, AI commentary for every ball, AI innings summaries, voice commentary in ten languages, "Ask the match" by typing or by voice, the score on your lock screen, a night stadium with a cheer squad that celebrates (or suffers) with your team, and a scorecard that opens without a network.
 
 ## Run it on a Mac
 
@@ -54,7 +54,7 @@ A fan picks a match on the Matches screen. Its address (`?match=...`) can be sha
 
 | Who | What they can do |
 |---|---|
-| Admin (one, from `ADMIN_EMAIL`) | Everything: add, copy, delete and switch matches on and off, the demo match too, and add moderators |
+| Admin (one, from `ADMIN_EMAIL`) | Everything: add, copy, delete and switch matches on and off, the demo match too, look after the teams and players, and add moderators |
 | Moderator | Change, start, pause, end and score the matches the admin ticked for them. They do not see the others |
 | Fan | Watch, predict, chat and ask |
 
@@ -70,6 +70,18 @@ The server checks this in the database for every request, so taking a match away
 - **Quiet matches.** While nothing is bowled the server sends a small sign of life every few seconds. A page takes ten seconds of silence for a dead connection.
 
 The calls are under `/api/admin` (`backend/internal/api/staff.go`).
+
+## Teams and players
+
+Every player has a page: tap a name on the scorecard. It has their photo, details, career numbers, and what they did match by match. The admin changes all of it under **Teams** in the portal.
+
+- **What can be set:** for a team its names, logo, players and batting order. For a player their name, team, photo, role, shirt number, birthday, home town, batting and bowling style, a text, and up to 12 details with any name, such as a nickname.
+- **History comes from the balls.** When a match ends, what each player did is saved in the same database transaction as the last ball. If staff take that ball back, it goes away again. A match that is deleted takes its lines with it.
+- **A new name shows everywhere**, also in a match that is being played. Fans keep the same player and the same page, because a player is known by an id and not by the name.
+- **CSV files.** Many players, or scores from before this app, can be uploaded at once. The page first shows what would change, or which lines have a problem and why. Then all of the file is saved, or nothing. It reads what Excel, Google Sheets and Numbers write, and a file with what is there now can be downloaded as a start. Unknown columns in a file of players become details on their pages.
+- **Photos** are cut to a square and made small in the browser. The server checks each one, draws it anew as a JPEG (so nothing hidden in the file survives, such as where it was taken) and keeps it in Postgres, so both servers have it. Only use photos that you have the right to use.
+
+Everybody can read `GET /api/teams`, `/api/players/:id` and `/api/photos/:id.jpg`. Only the admin can change anything (`backend/internal/api/roster.go`).
 
 ## How predictions work
 
@@ -161,6 +173,7 @@ A commentator calls every ball. Liam speaks ten languages: English, Hindi, Marat
 | `backend/internal/ask` | Reads a question and looks up the answer |
 | `backend/cmd/lines` | Asks an AI for more lines for the collection (`npm run write:lines`) |
 | `backend/internal/alerts` | Sends wickets and scores to lock screens |
+| `backend/internal/roster` | Teams, players and their history, and reading CSV files |
 | `backend/internal/store` | Everything that talks to Postgres |
 | `backend/internal/live` | The live feed: bowling, WebSockets, catching up after a drop |
 | `backend/internal/rooms` | Keeps everything that one match needs, for as many matches as there are |

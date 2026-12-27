@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import type { Club } from '../players.ts';
 import type { ApiError } from '../session.ts';
 import type { Player } from '../types.ts';
-import { addMatch, editMatch, oneMatch, setPhase, type Details, type Pitch, type Scoring, type Settings } from './api.ts';
+import { addMatch, allTeams, editMatch, oneMatch, setPhase, type Details, type Pitch, type Scoring, type Settings } from './api.ts';
 import { Choice, Loading, useAction } from './parts.tsx';
-import { BLANK, SQUADS, type Squad } from './teams.ts';
+import { BLANK, fromKind, homeOf, kindOf, KINDS, renamed, sideOf, type Squad } from './teams.ts';
 
 /** What the form holds: as it is typed, and only made into settings when it is saved. */
 interface Draft {
@@ -33,10 +34,10 @@ const nextHour = () => {
   return forField(at);
 };
 
-const FRESH: Draft = {
-  title: '', venue: 'Sahyadri Stadium', overs: '10', teams: [SQUADS[2]!, SQUADS[3]!], scoring: 'manual', repeats: false,
+const fresh = (clubs: Club[]): Draft => ({
+  title: '', venue: 'Sahyadri Stadium', overs: '10', teams: [0, 1].map((i) => (clubs[i] ? sideOf(clubs[i]) : BLANK)) as [Squad, Squad], scoring: 'manual', repeats: false,
   seconds: '', pitch: '', favourite: '', start: 'self', startsAt: '', note: '', shown: true,
-};
+});
 
 const draftOf = ({ settings: s, match }: Details, copy: boolean): Draft => ({
   title: s.title, venue: s.venue, overs: String(s.overs), teams: match.teams, scoring: s.scoring, repeats: s.repeats && !(copy && s.demo),
@@ -82,15 +83,14 @@ interface Props {
 
 export function MatchForm({ edit, copyOf, say }: Props) {
   const from = edit || copyOf;
-  const [loaded, setLoaded] = useState<Details | null>(null);
+  const [loaded, setLoaded] = useState<{ clubs: Club[]; details: Details | null } | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
   const [turn, setTurn] = useState(0);
   useEffect(() => {
-    if (!from) return;
     let gone = false;
     setError(null);
-    oneMatch(from).then(
-      (details) => gone || setLoaded(details),
+    Promise.all([allTeams(), from ? oneMatch(from) : null]).then(
+      ([clubs, details]) => gone || setLoaded({ clubs, details }),
       (err: ApiError) => gone || setError(err),
     );
     return () => void (gone = true);
@@ -99,11 +99,12 @@ export function MatchForm({ edit, copyOf, say }: Props) {
     setLoaded(null);
     setTurn(turn + 1);
   };
-  if (from && !loaded) return <Loading error={error} retry={again} />;
-  return <Form key={turn} was={edit ? loaded : null} first={loaded ? draftOf(loaded, !edit) : FRESH} again={again} say={say} />;
+  if (!loaded) return <Loading error={error} retry={again} />;
+  const { clubs, details } = loaded;
+  return <Form key={turn} clubs={clubs} was={edit ? details : null} first={details ? draftOf(details, !edit) : fresh(clubs)} again={again} say={say} />;
 }
 
-function Form({ was, first, again, say }: { was: Details | null; first: Draft; again: () => void; say: (text: string) => void }) {
+function Form({ clubs, was, first, again, say }: { clubs: Club[]; was: Details | null; first: Draft; again: () => void; say: (text: string) => void }) {
   const [draft, setDraft] = useState(first);
   const { busy, error, setError, run } = useAction();
   const [stale, setStale] = useState(false);
@@ -147,6 +148,7 @@ function Form({ was, first, again, say }: { was: Details | null; first: Draft; a
           <TeamFields
             key={i}
             title={i === 0 ? 'Bats first' : 'Bats second'}
+            clubs={clubs}
             team={draft.teams[i]}
             id={`team${i}`}
             started={started}
@@ -291,29 +293,20 @@ function Form({ was, first, again, say }: { was: Details | null; first: Draft; a
   );
 }
 
-const KINDS: [value: string, label: string][] = [
-  ['bat', 'Batter'],
-  ['wk', 'Wicket-keeper'],
-  ['all pace', 'All-rounder, pace'],
-  ['all spin', 'All-rounder, spin'],
-  ['bowl pace', 'Bowler, pace'],
-  ['bowl spin', 'Bowler, spin'],
-  ['bat pace', 'Batter who bowls pace'],
-  ['bat spin', 'Batter who bowls spin'],
-];
-const kindOf = ({ role, bowls }: Player) => (bowls ? `${role} ${bowls}` : role);
-
 interface TeamProps {
   id: string;
   title: string;
+  /** All teams there are. */
+  clubs: Club[];
   team: Squad;
   started: boolean;
   onChange: (team: Squad) => void;
 }
 
-function TeamFields({ id, title, team, started, onChange }: TeamProps) {
+function TeamFields({ id, title, clubs, team, started, onChange }: TeamProps) {
   const { name, short, players } = team;
-  const known = SQUADS.findIndex((squad) => squad.name === name);
+  const home = homeOf(team, clubs);
+  const bench = home?.players.filter((mate) => !players.some((player) => player.id === mate.id)) ?? [];
   const list = useRef<HTMLOListElement>(null);
   const put = (next: Player[]) => onChange({ ...team, players: next });
   const swap = (i: number, j: number) => put(players.map((player, at) => (at === i ? players[j]! : at === j ? players[i]! : player)));
@@ -323,13 +316,13 @@ function TeamFields({ id, title, team, started, onChange }: TeamProps) {
       {!started && (
         <div className="field">
           <label htmlFor={`${id}-from`}>Team</label>
-          <select id={`${id}-from`} className="input" value={known} onChange={({ target }) => onChange(SQUADS[Number(target.value)] ?? BLANK)}>
-            {SQUADS.map((squad, i) => (
-              <option key={squad.short} value={i}>
-                {squad.name}
+          <select id={`${id}-from`} className="input" value={home?.id ?? ''} onChange={({ target }) => onChange(clubs[target.selectedIndex] ? sideOf(clubs[target.selectedIndex]!) : BLANK)}>
+            {clubs.map((club) => (
+              <option key={club.id} value={club.id}>
+                {club.name}
               </option>
             ))}
-            <option value={-1}>A team of your own</option>
+            <option value="">A new team</option>
           </select>
         </div>
       )}
@@ -348,7 +341,12 @@ function TeamFields({ id, title, team, started, onChange }: TeamProps) {
           Players
           <span className="card__score">{players.length}</span>
         </summary>
-        <p className="note">In the order they bat. 5 to 11 players, one of them the wicket-keeper, and at least two who bowl.</p>
+        <p className="note">In the order they bat. 5 to 11 players, one of them the wicket-keeper, and at least two who bowl. A new name gets a page of its own.</p>
+        <datalist id={`${id}-bench`}>
+          {bench.map((mate) => (
+            <option key={mate.id} value={mate.name} />
+          ))}
+        </datalist>
         <ol className="squad" ref={list}>
           {players.map((player, i) => (
             <li key={i}>
@@ -358,7 +356,8 @@ function TeamFields({ id, title, team, started, onChange }: TeamProps) {
                 placeholder={`Player ${i + 1}`}
                 maxLength={30}
                 value={player.name}
-                onChange={({ target }) => put(players.map((one, at) => (at === i ? { ...one, name: target.value } : one)))}
+                list={bench.length ? `${id}-bench` : undefined}
+                onChange={({ target }) => put(players.map((one, at) => (at === i ? renamed(one, target.value, home) : one)))}
                 autoComplete="off"
               />
               <select
@@ -366,8 +365,8 @@ function TeamFields({ id, title, team, started, onChange }: TeamProps) {
                 aria-label={`What ${player.name || `player ${i + 1}`} does`}
                 value={kindOf(player)}
                 onChange={({ target }) => {
-                  const [role, bowls] = target.value.split(' ') as [Player['role'], Player['bowls']?];
-                  put(players.map((one, at) => (at === i ? { name: one.name, role, ...(bowls && { bowls }) } : one)));
+                  const { role, bowls } = fromKind(target.value);
+                  put(players.map((one, at) => (at === i ? { ...(one.id && { id: one.id }), name: one.name, role, ...(bowls && { bowls }) } : one)));
                 }}
               >
                 {KINDS.map(([value, label]) => (

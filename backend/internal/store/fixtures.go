@@ -135,11 +135,23 @@ func milliseconds(f *Fixture) *int64 {
 func (s *Store) AddMatch(ctx context.Context, f *Fixture) error {
 	ctx, cancel := context.WithTimeout(ctx, queryTimeout)
 	defer cancel()
-	_, err := s.pool.Exec(ctx, `
-		insert into matches (id, title, venue, overs, teams, phase, shown, scoring, repeats, interval_ms, pitch, favourite, starts_at, note)
-		values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`,
-		f.ID, f.Title, f.Venue, f.Overs, f.Teams, f.Phase, f.Shown, f.Scoring, f.Repeats, milliseconds(f),
-		f.Conditions.Pitch, f.Conditions.Favourite, f.StartsAt, f.Note)
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, lockRoster); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `
+			insert into matches (id, title, venue, overs, teams, phase, shown, scoring, repeats, interval_ms, pitch, favourite, starts_at, note)
+			values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`,
+			f.ID, f.Title, f.Venue, f.Overs, f.Teams, f.Phase, f.Shown, f.Scoring, f.Repeats, milliseconds(f),
+			f.Conditions.Pitch, f.Conditions.Favourite, f.StartsAt, f.Note); err != nil {
+			return err
+		}
+		if err := linkPlayers(ctx, tx, nil, &f.Match); err != nil {
+			return err
+		}
+		_, err := tx.Exec(ctx, `update matches set teams = $2 where id = $1`, f.ID, f.Teams)
+		return err
+	})
 	if refused, ok := errors.AsType[*pgconn.PgError](err); ok && refused.Code == uniqueViolation {
 		return ErrTaken
 	}
@@ -154,43 +166,57 @@ func (s *Store) EditMatch(ctx context.Context, id string, change func(f *Fixture
 	ctx, cancel := context.WithTimeout(ctx, queryTimeout)
 	defer cancel()
 	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
-		was, balls, err := fixture(ctx, tx, id, "for no key update")
-		if err != nil {
+		if _, err := tx.Exec(ctx, lockRoster); err != nil {
 			return err
 		}
-		f := *was
-		for i := range f.Teams { // the copy must not share the players
-			f.Teams[i].Players = append([]cricket.Player{}, was.Teams[i].Players...)
-		}
-		if err := change(&f, balls); err != nil {
-			return err
-		}
-		if !f.SameScoreboard(&was.Match) {
-			// Fans work out the scoreboard by themselves, ball by ball, from the names and overs
-			// they were sent. So this takes a number of its own in the sequence, and whoever has
-			// not seen that number is sent everything again.
-			f.LastSeq++
-			f.ResetSeq = f.LastSeq
-		}
-		_, err = tx.Exec(ctx, `
+		return editMatch(ctx, tx, id, change)
+	})
+}
+
+// editMatch needs lockRoster.
+func editMatch(ctx context.Context, tx pgx.Tx, id string, change func(f *Fixture, balls []cricket.Ball) error) error {
+	was, balls, err := fixture(ctx, tx, id, "for no key update")
+	if err != nil {
+		return err
+	}
+	f := *was
+	for i := range f.Teams { // the copy must not share the players
+		f.Teams[i].Players = append([]cricket.Player{}, was.Teams[i].Players...)
+	}
+	if err := change(&f, balls); err != nil {
+		return err
+	}
+	if err := linkPlayers(ctx, tx, &was.Match, &f.Match); err != nil {
+		return err
+	}
+	if !f.SameScoreboard(&was.Match) {
+		// Fans work out the scoreboard by themselves, ball by ball, from the names and overs
+		// they were sent. So this takes a number of its own in the sequence, and whoever has
+		// not seen that number is sent everything again.
+		f.LastSeq++
+		f.ResetSeq = f.LastSeq
+	}
+	_, err = tx.Exec(ctx, `
 			update matches set title = $2, venue = $3, overs = $4, teams = $5, phase = $6, shown = $7, scoring = $8, repeats = $9,
 			  interval_ms = $10, pitch = $11, favourite = $12, starts_at = $13, note = $14, last_seq = $15, reset_seq = $16, version = version + 1
 			where id = $1`,
-			id, f.Title, f.Venue, f.Overs, f.Teams, f.Phase, f.Shown, f.Scoring, f.Repeats, milliseconds(&f),
-			f.Conditions.Pitch, f.Conditions.Favourite, f.StartsAt, f.Note, f.LastSeq, f.ResetSeq)
-		if err != nil {
-			return err
-		}
-		if err := editFives(ctx, tx, &was.Match, &f.Match); err != nil || f.Overs >= was.Overs {
-			return err
-		}
-		// Overs that are not going to be played after all.
-		if _, err := tx.Exec(ctx, closePredictions, id); err != nil {
-			return err
-		}
-		_, err = tx.Exec(ctx, `update predictions set points = 0 where match_id = $1 and over > $2 and points is null`, id, f.Overs)
+		id, f.Title, f.Venue, f.Overs, f.Teams, f.Phase, f.Shown, f.Scoring, f.Repeats, milliseconds(&f),
+		f.Conditions.Pitch, f.Conditions.Favourite, f.StartsAt, f.Note, f.LastSeq, f.ResetSeq)
+	if err != nil {
 		return err
-	})
+	}
+	if err := renewScores(ctx, tx, &f, balls); err != nil {
+		return err
+	}
+	if err := editFives(ctx, tx, &was.Match, &f.Match); err != nil || f.Overs >= was.Overs {
+		return err
+	}
+	// Overs that are not going to be played after all.
+	if _, err := tx.Exec(ctx, closePredictions, id); err != nil {
+		return err
+	}
+	_, err = tx.Exec(ctx, `update predictions set points = 0 where match_id = $1 and over > $2 and points is null`, id, f.Overs)
+	return err
 }
 
 // UndoBall takes back the last ball, as if it had never been bowled, together with the points
@@ -236,6 +262,9 @@ func (s *Store) UndoBall(ctx context.Context, id string, seq int) error {
 		if _, err := tx.Exec(ctx, `update fives set points = null, rival_points = null where match_id = $1 and loop = $2`, id, loop); err != nil {
 			return err
 		}
+		if _, err := tx.Exec(ctx, forgetScores, id, loop); err != nil {
+			return err
+		}
 		_, err = tx.Exec(ctx, `
 			update matches set last_seq = last_seq + 1, reset_seq = last_seq + 1, version = version + 1,
 			  phase = case phase when 'finished' then 'live' else phase end
@@ -260,7 +289,7 @@ func (s *Store) DeleteMatch(ctx context.Context, id string) error {
 		if _, err := tx.Exec(ctx, lockStories, id); err != nil { // they belong to a ball, so they do not wait for the other one
 			return err
 		}
-		for _, table := range []string{"stories", "balls", "predictions", "fives", "chat_messages", "push_subscriptions"} {
+		for _, table := range []string{"stories", "balls", "predictions", "fives", "scores", "chat_messages", "push_subscriptions"} {
 			if _, err := tx.Exec(ctx, `delete from `+table+` where match_id = $1`, id); err != nil {
 				return err
 			}

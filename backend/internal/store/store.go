@@ -156,8 +156,8 @@ func (s *Store) ReleaseMatch(ctx context.Context, matchID, runnerID string) erro
 }
 
 // SaveBall stores a ball, moves the match forward, scores the predictions if the ball
-// ended an over and the fives if it ended the match, and keeps the right to bowl for another hold: all of it or none. after
-// is the scoreboard with this ball on it. The update only works if we still hold the
+// ended an over, the fives and what everybody did if it ended the match, and keeps the right to
+// bowl for another hold: all of it or none. after is the scoreboard with this ball on it. The update only works if we still hold the
 // match and it is exactly one ball behind, and that is what guarantees seq never has a
 // gap or a duplicate. It also needs f to be the latest version of the match, so no ball is
 // bowled after staff have paused it. If this ball decides the match, it is finished.
@@ -199,6 +199,9 @@ func (s *Store) SaveBall(ctx context.Context, b cricket.Ball, after *cricket.Sta
 		if err := scorePredictions(ctx, tx, after); err != nil || after.Result == "" {
 			return err
 		}
-		return finishFives(ctx, tx, f, after)
+		if err := finishFives(ctx, tx, f, after); err != nil {
+			return err
+		}
+		return recordScores(ctx, tx, f, after, b.TS)
 	})
 }

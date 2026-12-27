@@ -154,6 +154,9 @@ func (a *App) start(ctx context.Context, cfg Config) error {
 	if err := a.store.AddMatch(ctx, demo); err != nil && !errors.Is(err, store.ErrTaken) {
 		return err
 	}
+	if err := a.store.LinkMatches(ctx); err != nil {
+		slog.Error("some players have no page yet", "err", err) // the matches go on without
+	}
 	var history live.History = a.store
 	if cfg.history != nil {
 		history = cfg.history(history)
@@ -254,6 +257,7 @@ func (a *App) start(ctx context.Context, cfg Config) error {
 	a.background.Go(func() { messenger.Listen(work, a.rooms) })
 	a.background.Go(func() { messenger.Watch(work, a.rooms) })
 	a.background.Go(func() { a.rooms.Run(work) })
+	a.background.Go(func() { a.catchUp(work) })
 	if web.Moderator != nil {
 		a.background.Go(func() { web.Moderator.Run(work) })
 	}
@@ -263,6 +267,21 @@ func (a *App) start(ctx context.Context, cfg Config) error {
 		}
 	})
 	return nil
+}
+
+// catchUp writes down what players did in matches that ended without that: now, and once more
+// for those that an older server still ends while it is being replaced.
+func (a *App) catchUp(ctx context.Context) {
+	for _, wait := range []time.Duration{0, 15 * time.Minute} {
+		select {
+		case <-time.After(wait):
+		case <-ctx.Done():
+			return
+		}
+		if err := a.store.CatchUpScores(ctx); err != nil && ctx.Err() == nil {
+			slog.Error("some scores of players are missing", "err", err)
+		}
+	}
 }
 
 // Close hands the matches to another server, tells fans to reconnect, then lets go of

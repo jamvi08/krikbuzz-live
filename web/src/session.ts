@@ -85,29 +85,42 @@ export class ApiError extends Error {
   }
 }
 
-/** Calls the API with the fan's token. Failures are ApiErrors with a message fit to show. */
-export async function request<T>(method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: string, body?: unknown): Promise<T> {
+type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+
+async function ask(method: Method, path: string, body?: unknown): Promise<Response> {
   const token = session?.token;
+  const file = body instanceof Blob;
   const headers: Record<string, string> = {};
   if (token) headers.Authorization = `Bearer ${token}`;
-  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  if (body !== undefined) headers['Content-Type'] = file ? body.type || 'application/octet-stream' : 'application/json';
 
   let res: Response;
   try {
     res = await fetch(path, {
       method,
       headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
-      signal: AbortSignal.timeout(15_000),
+      body: body === undefined ? undefined : file ? body : JSON.stringify(body),
+      signal: AbortSignal.timeout(file ? 60_000 : 15_000),
     });
   } catch {
     throw new ApiError(0, 'No answer from the server. Check your connection and try again.');
   }
-  const data = (await res.json().catch(() => null)) as (T & { error?: string }) | null;
-  if (res.ok && data) return data;
+  if (res.ok) return res;
+  const problem = (await res.json().catch(() => null)) as { error?: string } | null;
   if (res.status === 401 && token && token === session?.token) save(null, true);
-  throw new ApiError(res.status, data?.error ?? 'Something went wrong. Try again.');
+  throw new ApiError(res.status, problem?.error ?? 'Something went wrong. Try again.');
 }
+
+/** Calls the API with the fan's token. Failures are ApiErrors with a message fit to show. A Blob is sent as it is. */
+export async function request<T>(method: Method, path: string, body?: unknown): Promise<T> {
+  const res = await ask(method, path, body);
+  const data = (await res.json().catch(() => null)) as T | null;
+  if (!data) throw new ApiError(res.status, 'Something went wrong. Try again.');
+  return data;
+}
+
+/** For an answer that is not JSON. */
+export const requestFile = (path: string) => ask('GET', path).then((res) => res.blob());
 
 export async function signIn(email: string, password: string): Promise<User> {
   const next = await request<Session>('POST', '/api/auth/login', { email, password });

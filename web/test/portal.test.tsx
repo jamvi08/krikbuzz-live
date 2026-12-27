@@ -1,9 +1,13 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterAll, afterEach, beforeAll, expect, it, vi } from 'vitest';
-import { addMatch, addModerator, allMatches, editMatch, giveMatches, oneMatch, scoreBall, setPhase, undoBall, type Details, type Play } from '../src/admin/api.ts';
+import {
+  addMatch, addModerator, addPlayer, addTeam, allMatches, allTeams, deletePlayer, deleteScore, deleteTeam, editMatch, editPlayer, editTeam, getFile, giveMatches,
+  oneMatch, scoreBall, sendFile, setPhase, undoBall, uploadedScores, type Details, type Play,
+} from '../src/admin/api.ts';
 import { settingsOf } from '../src/admin/MatchForm.tsx';
 import { Scorer } from '../src/admin/Scorer.tsx';
-import { SQUADS } from '../src/admin/teams.ts';
+import { homeOf, renamed, sideOf, type Squad } from '../src/admin/teams.ts';
+import { profileOf, type Club } from '../src/players.ts';
 import { LiveMatch } from '../src/live.ts';
 import { firstChoice, refreshMatches } from '../src/matches.ts';
 import { MatchesScreen, standing } from '../src/MatchesScreen.tsx';
@@ -15,11 +19,18 @@ import { admin, startServer, until } from './server.ts';
 /** Many matches: the portal's requests and the phone's live client, against the real Go server. */
 
 let server: Awaited<ReturnType<typeof startServer>>;
+let clubs: Club[];
+let SQUADS: Squad[];
 const real = globalThis.fetch;
 beforeAll(async () => {
   server = await startServer();
   vi.stubGlobal('fetch', (path: string, init?: RequestInit) => real(server.http + path, init));
   await signIn(admin.email, admin.password);
+  clubs = await allTeams();
+  // The server has them by name. The tests start with the two of the demo match.
+  const first = ['kok', 'dec', 'kav'];
+  clubs = [...first.map((id) => clubs.find((club) => club.id === id)!), ...clubs.filter(({ id }) => !first.includes(id))];
+  SQUADS = clubs.map(sideOf);
 }, 60_000);
 afterAll(async () => {
   signOut();
@@ -59,6 +70,52 @@ it('can set up a match with any of the ready-made teams', async () => {
   }
   expect(new Set(SQUADS.flatMap(({ players }) => players.map(({ name }) => name))).size).toBe(SQUADS.length * 11);
   expect((await allMatches()).map(({ id }) => id)).toEqual(['demo', ...made]);
+});
+
+it('puts a team into a match', () => {
+  const player = (name: string, role: Club['players'][number]['role'], bowls?: 'pace') => ({ id: name.toLowerCase(), name, role, ...(bowls && { bowls }), photo: 'x', shirt: 7 });
+  const many = Array.from({ length: 12 }, (_, i) => player(`Bat${i}`, 'bat'));
+  const club: Club = { id: 'big', name: 'Big Team', short: 'BIG', photo: '', players: [...many, player('Keeper', 'wk'), player('Fast', 'bowl', 'pace')] };
+  const side = sideOf(club);
+  expect(side.players).toHaveLength(11);
+  expect(side.players.at(-1)).toEqual({ id: 'keeper', name: 'Keeper', role: 'wk' }); // further down the list, but there has to be one
+  expect(sideOf({ ...club, players: many }).players).toHaveLength(11);
+  expect(homeOf(side, [...clubs, club])).toBe(club);
+  expect(homeOf({ ...side, players: [{ name: 'Nobody', role: 'bat' }] }, clubs)).toBeUndefined();
+  // Another name is another player: one of the team, or somebody new in the same place.
+  expect(renamed(side.players[0]!, 'fast', club)).toEqual({ id: 'fast', name: 'Fast', role: 'bowl', bowls: 'pace' });
+  expect(renamed(side.players[0]!, 'Someone New', club)).toEqual({ name: 'Someone New', role: 'bat' });
+});
+
+it('changes teams and players, and fans see it', async () => {
+  const { id: team, teams } = await addTeam('Goa Gulls', 'GOA');
+  expect(teams.at(-1)).toMatchObject({ id: team, players: [] });
+  await expect(addTeam('Goa Gulls', 'GUL')).rejects.toMatchObject({ status: 409 });
+  const { id } = await addPlayer({ teamId: team, name: 'Rui Fernandes', role: 'all', bowls: 'spin' });
+  const { id: second } = await addPlayer({ teamId: team, name: 'Joao Dias', role: 'wk', bowls: '' });
+  const sorted = await editTeam(team, 'Goa Gulls', 'GOA', [second, id]);
+  expect(sorted.find((club) => club.id === team)!.players.map(({ name }) => name)).toEqual(['Joao Dias', 'Rui Fernandes']);
+  const { player } = await profileOf(id);
+  const saved = await editPlayer({ ...player, shirt: 9, born: '1999-02-28', bats: 'left', style: 'Left-arm spin', about: 'Turns it both ways.', facts: [{ label: 'Nickname', value: 'Rocket' }, { label: '', value: '' }] });
+  expect(saved.player).toMatchObject({ shirt: 9, born: '1999-02-28', facts: [{ label: 'Nickname', value: 'Rocket' }] });
+  expect(saved.career.matches).toBe(0);
+
+  const file = (text: string) => new File([text], 'scores.csv', { type: 'text/csv' });
+  const wrong = await sendFile(file('date,player,match,runs\n2025-11-30,Rui Fernandes,Cup final,many\n'), true);
+  expect(wrong).toMatchObject({ kind: 'scores', saved: false, problems: [{ line: 2 }] });
+  const right = file('date,player,match,against,runs,balls,fours\n30/11/2025,Rui Fernandes,Cup final,Panaji,45*,30,6\n');
+  expect(await sendFile(right, false)).toMatchObject({ added: 1, saved: false, problems: [] });
+  expect((await profileOf(id)).scores).toEqual([]);
+  expect(await sendFile(right, true)).toMatchObject({ added: 1, saved: true });
+  const after = await profileOf(id);
+  expect(after).toMatchObject({ career: { matches: 1, runs: 45, notOut: 1 }, scores: [{ matchId: null, title: 'Cup final', against: 'Panaji', runs: 45, out: '' }] });
+  expect(await (await getFile('scores')).text()).toContain('Cup final');
+  expect(await deleteScore(id, (await uploadedScores(id))[0]!.id)).toEqual([]);
+
+  await deletePlayer(second);
+  await deleteTeam(team);
+  await expect(profileOf(id)).rejects.toMatchObject({ status: 404 });
+  expect((await allTeams()).some((club) => club.id === team)).toBe(false);
 });
 
 it('keeps a fan up to date through a match that is scored by hand', async () => {

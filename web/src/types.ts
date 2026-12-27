@@ -3,6 +3,8 @@ export type WicketKind = 'bowled' | 'caught' | 'lbw' | 'runout' | 'stumped';
 
 /** Player names are unique within a match, so the name doubles as the id. */
 export interface Player {
+  /** Of the player's own page. Missing in what a phone saved long ago. */
+  id?: string;
   name: string;
   role: 'bat' | 'wk' | 'all' | 'bowl';
   bowls?: 'pace' | 'spin';

@@ -99,6 +99,9 @@ The ball is always saved before it is shown. A fan can never see a ball that a c
 | `users` | Name, email, password hash, role (fan or admin) |
 | `matches` | Teams, players, last `seq`, and how staff have set the match up |
 | `match_moderators` | Which matches each moderator may change |
+| `teams`, `players` | Who can play: names, details, and the order they bat |
+| `scores` | What each player did in each match that is over, and older matches from CSV files |
+| `photos` | Small pictures of players and teams, by a hash of what is in them |
 | `balls` | Every delivery with its `seq` |
 | `predictions` | One row per fan per over, with the points earned |
 | `fives` | One row per fan per match for My Five: the players, the five of the computer, the over it starts with, and the final points |
@@ -133,6 +136,8 @@ The judges' tests use these exactly, so we do not change them.
 | `GET /api/matches/:id/five` | Logged-in fan | Their own fives, the newest two | 401 |
 | `POST /api/matches/:id/five` `{players,captain,vice}` | Logged-in fan | Saved, and starts with the next over | 401, 400 not allowed, 409 already has one |
 | `GET /api/matches/:id/form` | Anyone | Average points of each player in the last matches | |
+| `GET /api/teams` | Anyone | Every team with its players | |
+| `GET /api/players/:id` | Anyone | The player, their career and their latest matches | 404 |
 | `POST /api/matches/:id/chat` `{text}` | Logged-in fan | Saved and sent to all | 401, 429 too fast, 422 abusive |
 | `POST /api/matches/:id/ask` `{question}` | Logged-in fan | `{ "answer": "..." }` | 401, 400 empty question |
 | `POST /api/matches/:id/simulate` | Admin only | Simulator control | 401 logged out, 403 fan |

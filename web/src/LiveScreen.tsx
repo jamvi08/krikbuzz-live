@@ -1,14 +1,16 @@
 import { useEffect, useState } from 'react';
 import { useCrowd, wake } from './crowd.ts';
+import { Face, Who } from './Face.tsx';
 import type { Gain } from './fives.ts';
 import type { LiveView } from './live.ts';
 import { when } from './matches.ts';
 import { MomentBand, Show, Stands, useMoment } from './Moment.tsx';
 import type { Moment } from './moments.ts';
+import { ROLES, usePhotos } from './players.ts';
 import type { SavedMatch } from './saved.ts';
 import { ballSymbol, currentInnings, describeBall, oversText, plural, runRate, situation, surname, symbolName, teamById } from './scoring.ts';
 import { Batters, Bowlers, Scorecard } from './Scorecard.tsx';
-import type { Ball, Innings, InningsSummary, MatchInfo, MatchState, MatchStatus, Player } from './types.ts';
+import type { Ball, Innings, InningsSummary, MatchInfo, MatchState, MatchStatus } from './types.ts';
 
 interface Props {
   view: LiveView;
@@ -46,7 +48,7 @@ export function LiveScreen({ view, retry, saved = null, offline = false, team = 
           {phase !== 'finished' && (
             <>
               <ThisOver inn={inn} />
-              <AtTheCrease inn={inn} />
+              <AtTheCrease match={match} inn={inn} />
             </>
           )}
           {ended && <Summary summary={summary} loop={state.loop} />}
@@ -133,9 +135,8 @@ function Fixture({ match, play, old }: { match: MatchInfo; play: MatchStatus; ol
   );
 }
 
-export const ROLES: Record<Player['role'], string> = { bat: 'Batter', wk: 'Wicket-keeper', all: 'All-rounder', bowl: 'Bowler' };
-
 function LineUps({ match }: { match: MatchInfo }) {
+  const photos = usePhotos(match);
   return (
     <section className="block" aria-labelledby="teams-title">
       <h2 id="teams-title">The teams</h2>
@@ -148,7 +149,8 @@ function LineUps({ match }: { match: MatchInfo }) {
           <ol className="lineup">
             {players.map((player) => (
               <li key={player.name}>
-                {player.name} <span>{ROLES[player.role]}</span>
+                {photos && <Face name={player.name} photo={photos[player.id ?? '']} />}
+                <Who match={match} name={player.name} /> <span>{ROLES[player.role]}</span>
               </li>
             ))}
           </ol>
@@ -280,12 +282,12 @@ function ThisOver({ inn }: { inn: Innings }) {
   );
 }
 
-function AtTheCrease({ inn }: { inn: Innings }) {
+function AtTheCrease({ match, inn }: { match: MatchInfo; inn: Innings }) {
   return (
     <section className="block" aria-labelledby="crease-title">
       <h2 id="crease-title">At the crease</h2>
-      <Batters lines={inn.batters.filter((b) => !b.out)} striker={inn.striker} />
-      {inn.over.bowler && <Bowlers lines={inn.bowlers.filter((b) => b.name === inn.over.bowler)} />}
+      <Batters match={match} lines={inn.batters.filter((b) => !b.out)} striker={inn.striker} />
+      {inn.over.bowler && <Bowlers match={match} lines={inn.bowlers.filter((b) => b.name === inn.over.bowler)} />}
       <p className="note">
         Partnership {inn.partnership.runs} from {plural(inn.partnership.balls, 'ball')}
       </p>

@@ -12,6 +12,7 @@ import { Gone, LiveScreen } from './LiveScreen.tsx';
 import { fallBack, firstChoice, PHASES, refreshMatches, useMatches, useWatched, watchMatch } from './matches.ts';
 import { MatchesScreen } from './MatchesScreen.tsx';
 import { pointsNow } from './MyFive.tsx';
+import { PlayerScreen, TeamScreen } from './PlayerScreen.tsx';
 import { PredictScreen } from './PredictScreen.tsx';
 import { useQuestions } from './questions.ts';
 import { useSavedMatch } from './saved.ts';
@@ -44,23 +45,39 @@ const TABS = [
   ['ask', 'Ask'],
 ] as const;
 type Tab = (typeof TABS)[number][0];
-type Screen = Tab | 'matches' | 'account' | 'signup' | 'confirm' | 'forgot' | 'admin';
+const OWN = ['account', 'signup', 'confirm', 'forgot', 'admin'] as const;
+/** With an id behind them: #player/ishaan-velkar. */
+const PAGES = ['player', 'team'] as const;
+type Screen = Tab | (typeof OWN)[number] | (typeof PAGES)[number] | 'matches';
 
-const SCREENS: Screen[] = [...TABS.map(([id]) => id), 'matches', 'account', 'signup', 'confirm', 'forgot', 'admin'];
+const SCREENS: Screen[] = [...TABS.map(([id]) => id), 'matches', ...PAGES, ...OWN];
+const isPage = (screen: Screen) => PAGES.some((id) => id === screen);
+const isOwn = (screen: Screen) => OWN.some((id) => id === screen);
 const isTab = (screen: Screen): screen is Tab => TABS.some(([id]) => id === screen);
 
+/** How far down each address was when they left it. */
+const leftAt = new Map<string, number>();
+
 /** The open screen lives in the address (#chat), so Back, reload and shared links all work. */
-function useScreen(): Screen {
+function useScreen(): { screen: Screen; id: string } {
   const follow = (changed: () => void) => {
-    window.addEventListener('hashchange', changed);
-    return () => window.removeEventListener('hashchange', changed);
+    const moved = (event: HashChangeEvent) => {
+      if (event.oldURL) leftAt.set(event.oldURL, window.scrollY);
+      changed();
+    };
+    window.addEventListener('hashchange', moved);
+    return () => window.removeEventListener('hashchange', moved);
   };
   // The portal has pages of its own: #admin/new.
   const screen = useSyncExternalStore(follow, () => SCREENS.find((id) => `#${id}` === location.hash.split('/')[0]) ?? 'live');
+  const id = useSyncExternalStore(follow, () => (isPage(screen) ? (location.hash.split('/')[1] ?? '') : ''));
   useEffect(() => {
-    if (screen !== 'chat' && screen !== 'ask') window.scrollTo(0, 0); // these open at their end
-  }, [screen]);
-  return screen;
+    // We leave a note in the history, so if there is one, they came back to where they were.
+    const back = (history.state as { seen?: boolean } | null)?.seen;
+    if (!back) history.replaceState({ seen: true }, '');
+    if (screen !== 'chat' && screen !== 'ask') window.scrollTo(0, (back && leftAt.get(location.href)) || 0); // these open at their end
+  }, [screen, id]);
+  return { screen, id };
 }
 
 /** True when the phone itself says that it has no network. */
@@ -78,7 +95,7 @@ const useOffline = () =>
   );
 
 export function App() {
-  const screen = useScreen();
+  const { screen, id: page } = useScreen();
   const { id, asked } = useWatched();
   const { list, failed } = useMatches(screen === 'matches');
   const listed = !list || list.some((match) => match.id === id);
@@ -88,7 +105,7 @@ export function App() {
     if (instead) fallBack(instead);
   }, [instead]);
   // Nothing of one match may end up in the next, so each gets an app of its own.
-  return <MatchApp key={id} matchId={id} screen={screen} matches={list} failed={failed} gone={!listed} />;
+  return <MatchApp key={id} matchId={id} screen={screen} page={page} matches={list} failed={failed} gone={!listed} />;
 }
 
 /** The first one is there when the page opens. The others come after a tap, and take the focus. */
@@ -97,6 +114,8 @@ let opened = false;
 interface Props {
   matchId: string;
   screen: Screen;
+  /** Which player or team, on their pages. */
+  page: string;
   matches: MatchSummary[] | null;
   /** The list could not be loaded. */
   failed: boolean;
@@ -104,7 +123,7 @@ interface Props {
   gone: boolean;
 }
 
-function MatchApp({ matchId, screen, matches, failed, gone }: Props) {
+function MatchApp({ matchId, screen, page, matches, failed, gone }: Props) {
   const { view, retry, hear } = useLiveMatch(matchId);
   const main = useRef<HTMLElement>(null);
   const { user } = useAccount();
@@ -209,7 +228,7 @@ function MatchApp({ matchId, screen, matches, failed, gone }: Props) {
           ))}
         </nav>
         <Status view={view} offline={offline} off={off} />
-        <a className="bar__link" href="#account" aria-current={isTab(screen) ? undefined : 'page'}>
+        <a className="bar__link" href="#account" aria-current={isOwn(screen) ? 'page' : undefined}>
           {user ? 'Account' : 'Sign in'}
         </a>
         <p className="notice-strip" role="status">
@@ -235,6 +254,10 @@ function MatchApp({ matchId, screen, matches, failed, gone }: Props) {
       <main id="main" ref={main} tabIndex={-1}>
         {screen === 'matches' ? (
           <MatchesScreen matches={matches} failed={failed} retry={() => void refreshMatches()} watching={matchId} onWatch={watchMatch} />
+        ) : screen === 'player' ? (
+          <PlayerScreen key={page} id={page} view={view} />
+        ) : screen === 'team' ? (
+          <TeamScreen key={page} id={page} />
         ) : screen === 'admin' ? (
           <Suspense fallback={<div className="skel skel--row" />}>
             <Admin user={user} say={say} />

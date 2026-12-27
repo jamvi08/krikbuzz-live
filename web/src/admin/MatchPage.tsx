@@ -237,7 +237,7 @@ function Delete({ id, title, say }: { id: string; title: string; say: (text: str
   }
   return (
     <div>
-      <Sure question="Delete the match with its score, chat and predictions? This cannot be undone." yes="Delete it" busy={busy} onYes={() => void remove()} onNo={() => setAsking(false)} />
+      <Sure question="Delete the match with its score, chat and predictions? It also goes from the pages of the players. This cannot be undone." yes="Delete it" busy={busy} onYes={() => void remove()} onNo={() => setAsking(false)} />
       <p className="form__error" role="alert">
         {error}
       </p>

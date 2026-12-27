@@ -22,7 +22,8 @@ import (
 )
 
 // This is the admin portal. The admin may do everything here. A moderator may set up, run and
-// score the matches the admin gave them, and does not even learn that there are others.
+// score the matches the admin gave them, and does not even learn that there are others. What
+// there is about teams and players is in roster.go.
 
 const (
 	maxMatches = 30 // each one costs every server a little work, even when nobody watches it
@@ -35,6 +36,7 @@ func (a *API) staff(r chi.Router) {
 	r.Use(staffOnly)
 	r.Get("/matches", a.managed)
 	r.With(adminOnly).Post("/matches", a.addMatch)
+	r.Get("/teams", a.allTeams) // to set up a match with
 	r.Route("/matches/{id}", func(r chi.Router) {
 		r.Use(a.ownMatch)
 		r.Get("/", a.manage)
@@ -50,6 +52,7 @@ func (a *API) staff(r chi.Router) {
 		r.Post("/moderators", a.addModerator)
 		r.Put("/moderators/{user}", a.giveMatches)
 		r.Delete("/moderators/{user}", a.removeModerator)
+		a.roster(r)
 	})
 }
 
@@ -516,6 +519,12 @@ func refuse(w http.ResponseWriter, r *http.Request, err error) {
 		fail(w, http.StatusNotFound, "No match with that id.")
 	case errors.Is(err, store.ErrNoUser):
 		fail(w, http.StatusNotFound, "That person is not a moderator.")
+	case errors.Is(err, store.ErrNoTeam):
+		fail(w, http.StatusNotFound, "There is no such team.")
+	case errors.Is(err, store.ErrNoPlayer):
+		fail(w, http.StatusNotFound, "There is no such player.")
+	case errors.Is(err, store.ErrNameTaken):
+		fail(w, http.StatusConflict, "That name is taken already.")
 	default:
 		broken(w, r, err)
 	}

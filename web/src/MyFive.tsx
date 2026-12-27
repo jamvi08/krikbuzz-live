@@ -3,9 +3,10 @@ import {
   begun, doing, earnedBy, fiveStart, number, PER_TEAM, place, playerOf, RIVAL, sideOf, signed, SIZE, sorted, standing, surprise, timesOf,
   type Five, type Fives, type Form, type MyFive,
 } from './fives.ts';
+import { Face, Who } from './Face.tsx';
 import type { LiveView } from './live.ts';
-import { ROLES } from './LiveScreen.tsx';
 import { matchLink } from './matches.ts';
+import { ROLES, usePhotos } from './players.ts';
 import { overName, whenItStarts } from './predictions.ts';
 import { currentInnings, plural, POINTS, surname } from './scoring.ts';
 import type { ApiError, User } from './session.ts';
@@ -192,6 +193,7 @@ function Mark({ five, name }: { five: Five; name: string }) {
 }
 
 function Squad({ match, state, five, gains }: { match: MatchInfo; state: MatchState; five: MyFive; gains: Fives['gains'] }) {
+  const photos = usePhotos(match);
   const list = (of: Five, live: boolean) => (
     <ol className="five">
       {of.players.map((name) => {
@@ -201,9 +203,10 @@ function Squad({ match, state, five, gains }: { match: MatchInfo; state: MatchSt
         const gain = live && here ? gains.find((g) => g.player === name && g.seq === state.seq) : undefined;
         return (
           <li key={name} data-busy={now?.busy || undefined}>
+            {photos && <Face name={name} photo={photos[player?.id ?? '']} />}
             <span className="five__who">
               <span className="five__name">
-                {name} <Mark five={of} name={name} />
+                <Who match={match} name={name} /> <Mark five={of} name={name} />
               </span>
               <small>{[sideOf(match, name), now?.text || (player && ROLES[player.role])].filter(Boolean).join(', ')}</small>
             </span>

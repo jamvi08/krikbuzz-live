@@ -1,4 +1,19 @@
 {
   "model": "eleven_v4_turbo",
-  "voices": []
+  "voices": [
+    {
+      "id": "liam",
+      "name": "Liam",
+      "about": "young and full of energy",
+      "elevenlabs": "TX3LPaxmHKxFdv7VOQHJ",
+      "languages": ["en", "hi", "mr", "ta", "te", "bn", "gu", "kn", "ml", "pa"]
+    },
+    {
+      "id": "sarah",
+      "name": "Sarah",
+      "about": "warm and confident",
+      "elevenlabs": "EXAVITQu4vr4xnSDxMaL",
+      "languages": ["en", "hi", "mr"]
+    }
+  ]
 }

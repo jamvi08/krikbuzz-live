@@ -140,7 +140,7 @@ it('records what is missing, once, and says the price first', async () => {
   const { asked, log, run, root, offered } = await studio([asha]);
   await run();
   expect(asked).toEqual([]); // only looking
-  expect(log.join('\n')).toMatch(/Missing: 182, with (\d+) characters[^]*costs \d+ credits[^]*9900 credits left/);
+  expect(log.join('\n')).toMatch(/Missing: 182, with (\d+) characters[^]*costs at most \d+ credits[^]*9900 credits left/);
 
   await run({ go: true, only: 'asha/hi' });
   expect(asked).toHaveLength(91);

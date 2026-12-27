@@ -106,7 +106,7 @@ export async function record({ root, key, go = false, only = '', max = Infinity,
     const models = await get<{ model_id: string; model_rates?: { character_cost_multiplier: number } }[]>('/v1/models').catch(() => null);
     const account = await get<{ tier: string; character_count: number; character_limit: number }>('/v1/user/subscription').catch(() => null);
     const rate = models?.find(({ model_id }) => model_id === model)?.model_rates?.character_cost_multiplier;
-    if (rate !== undefined) log(`With ${model} that costs ${Math.ceil(characters * rate)} credits.`);
+    if (rate !== undefined) log(`With ${model} that costs at most ${Math.ceil(characters * rate)} credits.`);
     if (account) log(`Your plan (${account.tier}) has ${account.character_limit - account.character_count} credits left.`);
     else log('The key may not read your credits, so look at them on the ElevenLabs page.');
   }

@@ -4,7 +4,7 @@
 
 A live cricket match centre for phones. A fictional T20 match plays forever, one ball every 2.5 seconds, and every fan sees each ball as it is bowled. A phone that loses signal gets the balls it missed, in order, when it comes back.
 
-Built so far: the match engine, the live feed, accounts with roles, predictions with a live leaderboard, a moderated fan chat, AI commentary for every ball, AI innings summaries, "Ask the match" by typing or by voice, the score on your lock screen, a night stadium with a cheer squad that celebrates (or suffers) with your team, and a scorecard that opens without a network.
+Built so far: the match engine, the live feed, accounts with roles, predictions with a live leaderboard, a moderated fan chat, AI commentary for every ball, AI innings summaries, voice commentary in ten languages, "Ask the match" by typing or by voice, the score on your lock screen, a night stadium with a cheer squad that celebrates (or suffers) with your team, and a scorecard that opens without a network.
 
 ## Run it on a Mac
 
@@ -73,12 +73,13 @@ On the first visit the page asks which team the fan is with, and keeps the answe
 
 ## Commentary in Indian languages
 
-A commentator calls every ball. There are phrase books for English, Hindi, Marathi, Tamil, Telugu, Bengali, Gujarati, Kannada, Malayalam and Punjabi, and the app offers those that have been recorded. A fan picks the language and the voice under Settings on the Account page. Before that it is the language of the phone, or English.
+A commentator calls every ball. Liam speaks ten languages: English, Hindi, Marathi, Tamil, Telugu, Bengali, Gujarati, Kannada, Malayalam and Punjabi. Sarah speaks English, Hindi and Marathi. A fan picks the language and the voice under Settings on the Account page. Before that it is the language of the phone, or English.
 
 - **Recorded once, played forever.** Live AI speech for a ball every 2.5 seconds would cost money for every minute of the match. Instead ElevenLabs records a phrase book: 91 short lines for each voice and language, about 1,700 characters. After that a million fans cost nothing, there is no waiting, and no key is needed on any server.
 - **It cannot say what did not happen.** `web/src/calls.ts` picks the recordings from the ball itself: what it was, and which player. No AI decides anything while the match runs.
-- **It behaves like a commentator.** Big moments interrupt, and the crowd gets quieter while he speaks. If he is still busy when an ordinary ball is bowled, he leaves it out.
+- **It behaves like a commentator.** Big moments interrupt, and the crowd gets quieter meanwhile. An ordinary ball is left out if the commentator is still talking.
 - **To add a voice:** put `ELEVENLABS_API_KEY` in `.env`, add the voice to `voices/voices.json`, and run `npm run record` to see the price, then `npm run record -- --go`. It never records the same line twice, and the app only offers a language once it is complete. The words are in `voices/lines`.
+- **Credit:** the AI voices are by [elevenlabs.io](https://elevenlabs.io), recorded on its free plan, so they are not for commercial use.
 
 ## Offline, lock screen and voice
 

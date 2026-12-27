@@ -9,7 +9,7 @@ async function page(role: 'fan' | 'admin' | null, mode: 'account' | 'signup' = '
   vi.resetModules();
   const { AccountScreen } = await import('../src/AccountScreen.tsx');
   const html = renderToStaticMarkup(
-    <AccountScreen mode={mode} onSignedIn={() => {}} onSignedOut={() => {}} settings={<p>choices</p>} />,
+    <AccountScreen mode={mode} onSignedIn={() => {}} onConfirmed={() => {}} codeSent={false} onSignedOut={() => {}} settings={<p>choices</p>} />,
   );
   return ['choices', 'Sign out', 'Match control', 'Show password'].filter((text) => html.includes(text));
 }

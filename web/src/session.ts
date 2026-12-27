@@ -7,6 +7,8 @@ export interface User {
   email: string;
   name: string;
   role: 'fan' | 'admin';
+  /** They have shown that the email is theirs. Missing in what a phone saved long ago. */
+  confirmed?: boolean;
 }
 
 interface Session {
@@ -112,8 +114,25 @@ export async function signIn(email: string, password: string): Promise<User> {
   return next.user;
 }
 
-export async function signUp(name: string, email: string, password: string): Promise<User> {
-  const next = await request<Session>('POST', '/api/auth/signup', { name, email, password });
+/** `codeSent`: we have emailed them a code to confirm the address. */
+export async function signUp(name: string, email: string, password: string): Promise<{ user: User; codeSent: boolean }> {
+  const { codeSent = false, ...next } = await request<Session & { codeSent?: boolean }>('POST', '/api/auth/signup', { name, email, password });
+  save(next);
+  return { user: next.user, codeSent };
+}
+
+export const sendCode = () => request('POST', '/api/auth/confirm/send');
+
+export async function confirmEmail(code: string) {
+  const { user } = await request<{ user: User }>('POST', '/api/auth/confirm', { code });
+  if (session) save({ ...session, user });
+}
+
+/** The server never says whether there is such an account. */
+export const forgotPassword = (email: string) => request('POST', '/api/auth/forgot', { email });
+
+export async function resetPassword(email: string, code: string, password: string): Promise<User> {
+  const next = await request<Session>('POST', '/api/auth/reset', { email, code, password });
   save(next);
   return next.user;
 }

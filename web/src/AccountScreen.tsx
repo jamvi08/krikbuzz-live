@@ -1,19 +1,31 @@
 import { useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { ConfirmEmail, ForgotPassword } from './EmailForms.tsx';
 import { describeBall } from './scoring.ts';
 import { ApiError, request, signIn, signOut, signUp, useAccount, type User } from './session.ts';
 import type { Ball } from './types.ts';
 
 interface Props {
-  mode: 'account' | 'signup';
-  onSignedIn: (user: User) => void;
+  mode: 'account' | 'signup' | 'confirm' | 'forgot';
+  /** `codeSent`: they are new, and have an email from us. */
+  onSignedIn: (user: User, codeSent?: boolean) => void;
+  /** The code screen is done: the email is confirmed, or they want to do it later. */
+  onConfirmed: (confirmed: boolean) => void;
+  codeSent: boolean;
   onSignedOut: () => void;
   /** This phone's own choices, which also work without an account. */
   settings?: ReactNode;
 }
 
-export function AccountScreen({ mode, onSignedIn, onSignedOut, settings }: Props) {
+export function AccountScreen({ mode, onSignedIn, onConfirmed, codeSent, onSignedOut, settings }: Props) {
   const { user, expired } = useAccount();
   const joining = mode === 'signup';
+  if (mode === 'forgot' || (mode === 'confirm' && user && !user.confirmed)) {
+    return (
+      <div className="account">
+        {mode === 'forgot' ? <ForgotPassword onSignedIn={onSignedIn} /> : <ConfirmEmail user={user!} sent={codeSent} onDone={onConfirmed} />}
+      </div>
+    );
+  }
   return (
     <div className="account">
       {user ? <Profile user={user} /> : <SignInForm key={mode} joining={joining} expired={expired} onSignedIn={onSignedIn} />}
@@ -39,7 +51,7 @@ function complaint(input: HTMLInputElement): string {
 }
 
 /** While busy, buttons are only marked as disabled, so the keyboard does not lose its place. */
-function SignInForm(props: { joining: boolean; expired: boolean; onSignedIn: (user: User) => void }) {
+function SignInForm(props: { joining: boolean; expired: boolean; onSignedIn: Props['onSignedIn'] }) {
   const { joining, expired, onSignedIn } = props;
   const form = useRef<HTMLFormElement>(null);
   const [busy, setBusy] = useState(false);
@@ -62,11 +74,12 @@ function SignInForm(props: { joining: boolean; expired: boolean; onSignedIn: (us
     setBusy(true);
     setError(null);
     try {
-      onSignedIn(
-        joining
-          ? await signUp(value('name'), value('email'), value('password'))
-          : await signIn(value('email'), value('password')),
-      );
+      if (joining) {
+        const { user, codeSent } = await signUp(value('name'), value('email'), value('password'));
+        onSignedIn(user, codeSent);
+      } else {
+        onSignedIn(await signIn(value('email'), value('password')));
+      }
     } catch (err) {
       setBusy(false);
       const { message, status } = err as ApiError;
@@ -131,7 +144,12 @@ function SignInForm(props: { joining: boolean; expired: boolean; onSignedIn: (us
           </button>
         </div>
       </form>
-      <p className="alt">
+      {!joining && (
+        <p className="alt">
+          <a href="#forgot">Forgot your password?</a>
+        </p>
+      )}
+      <p className={joining ? 'alt' : undefined}>
         {joining ? 'Already have an account?' : 'New here?'}{' '}
         <a href={joining ? '#account' : '#signup'}>{joining ? 'Sign in' : 'Create an account'}</a>
       </p>
@@ -150,7 +168,10 @@ function Profile({ user }: { user: User }) {
         </div>
         <div>
           <dt>Email</dt>
-          <dd>{user.email}</dd>
+          <dd>
+            {user.email}
+            {user.role === 'fan' && user.confirmed !== undefined && (user.confirmed ? <small>Confirmed</small> : <a href="#confirm">Confirm it</a>)}
+          </dd>
         </div>
         <div>
           <dt>Role</dt>

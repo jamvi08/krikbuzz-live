@@ -2,6 +2,7 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"errors"
@@ -22,6 +23,7 @@ import (
 	"github.com/jamvi08/krikbuzz-live/backend/internal/cricket"
 	"github.com/jamvi08/krikbuzz-live/backend/internal/limit"
 	"github.com/jamvi08/krikbuzz-live/backend/internal/live"
+	"github.com/jamvi08/krikbuzz-live/backend/internal/mail"
 	"github.com/jamvi08/krikbuzz-live/backend/internal/moderation"
 	"github.com/jamvi08/krikbuzz-live/backend/internal/store"
 	"github.com/jamvi08/krikbuzz-live/backend/internal/story"
@@ -41,6 +43,9 @@ type Config struct {
 	// The private key for wicket alerts, and how the browser makers can reach us about them.
 	// Without a key there are no alerts.
 	AlertKey, AlertContact string
+	// The key for Mailgun and the domain that is set up there. Without them no emails are sent.
+	MailKey, MailDomain string
+	MailURL             string // for a domain in the EU
 	// ClientHeader is where our proxy writes a fan's own address, if there is a proxy.
 	ClientHeader string
 
@@ -52,7 +57,8 @@ type Config struct {
 	bcryptCost  int
 	aiURL       string // for every provider
 	chatWindow  time.Duration
-	anyService  bool // alerts may go to a stand-in for Google and the others
+	mailAgain   time.Duration // before the same address gets another email
+	anyService  bool          // alerts may go to a stand-in for Google and the others
 }
 
 type App struct {
@@ -63,6 +69,7 @@ type App struct {
 	server     *http.Server
 	store      *store.Store
 	redis      *redis.Client
+	post       *api.Post // nil without a key for it
 	stopWork   context.CancelFunc
 	background sync.WaitGroup
 }
@@ -80,6 +87,9 @@ func Start(ctx context.Context, cfg Config) (*App, error) {
 	}
 	if cfg.bcryptCost == 0 {
 		cfg.bcryptCost = bcrypt.DefaultCost
+	}
+	if cfg.mailAgain == 0 {
+		cfg.mailAgain = 30 * time.Second
 	}
 	if cfg.chatWindow == 0 {
 		cfg.chatWindow = 10 * time.Second
@@ -210,6 +220,18 @@ func (a *App) start(ctx context.Context, cfg Config) error {
 		Runners: map[string]*live.Runner{demo.ID: runner}, Alerts: senders,
 		ClientHeader: cfg.ClientHeader,
 	}
+	if cfg.MailKey != "" && cfg.MailDomain != "" {
+		a.post = &api.Post{
+			Mailgun: &mail.Mailgun{Key: cfg.MailKey, Domain: cfg.MailDomain, URL: cmp.Or(cfg.MailURL, "https://api.mailgun.net")},
+			Limits: []api.Limit{
+				{By: "address", Rate: &limit.Rate{Redis: a.redis, Max: 1, Window: cfg.mailAgain}},
+				{By: "address", Rate: &limit.Rate{Redis: a.redis, Max: 10, Window: 24 * time.Hour}},
+				{By: "client", Rate: &limit.Rate{Redis: a.redis, Max: 20, Window: time.Hour}},
+			},
+			All: &limit.Rate{Redis: a.redis, Max: 100, Window: 24 * time.Hour}, // Mailgun's free plan
+		}
+		web.Post = a.post
+	}
 	if cfg.GroqKey != "" {
 		web.Moderator = moderation.New(&ai.Client{
 			Providers: providers, PerTry: moderation.PerTry, Models: moderation.Models,
@@ -257,6 +279,9 @@ func (a *App) Close() error {
 	defer cancel()
 	err := a.server.Shutdown(ctx)
 	a.background.Wait()
+	if a.post != nil {
+		a.post.Wait()
+	}
 	a.redis.Close()
 	a.store.Close()
 	return err

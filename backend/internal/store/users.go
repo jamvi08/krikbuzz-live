@@ -28,6 +28,8 @@ type User struct {
 	Email string `json:"email"`
 	Name  string `json:"name"`
 	Role  string `json:"role"`
+	// Confirmed: they have shown that the email is theirs. Nothing depends on it.
+	Confirmed bool `json:"confirmed"`
 }
 
 // Credentials are for checking a login and never leave the server.
@@ -36,7 +38,7 @@ type Credentials struct {
 	PasswordChangedAt time.Time
 }
 
-const selectUser = `select id::text, email, name, role, password_hash, password_changed_at from users `
+const selectUser = `select id::text, email, name, role, email_confirmed, password_hash, password_changed_at from users `
 
 func (s *Store) user(ctx context.Context, where string, arg any) (User, Credentials, error) {
 	ctx, cancel := context.WithTimeout(ctx, queryTimeout)
@@ -44,7 +46,7 @@ func (s *Store) user(ctx context.Context, where string, arg any) (User, Credenti
 	var u User
 	var c Credentials
 	err := s.pool.QueryRow(ctx, selectUser+where, arg).
-		Scan(&u.ID, &u.Email, &u.Name, &u.Role, &c.PasswordHash, &c.PasswordChangedAt)
+		Scan(&u.ID, &u.Email, &u.Name, &u.Role, &u.Confirmed, &c.PasswordHash, &c.PasswordChangedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		err = ErrNoUser
 	}

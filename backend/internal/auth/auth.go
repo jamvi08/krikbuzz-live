@@ -135,7 +135,11 @@ func (a *Auth) Login(ctx context.Context, email, password, from string) (store.U
 	if err := a.failures.Clear(ctx, key); err != nil {
 		slog.Warn("login failures not cleared", "err", err)
 	}
-	token, err := a.issue(user.ID, time.Now())
+	now := time.Now()
+	if now.Before(credentials.PasswordChangedAt) {
+		now = credentials.PasswordChangedAt // changed this very second: see ResetPassword
+	}
+	token, err := a.issue(user.ID, now)
 	return user, token, err
 }
 

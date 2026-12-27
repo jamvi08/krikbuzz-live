@@ -35,6 +35,8 @@ func CleanEmail(raw string) string {
 type session struct {
 	Token string     `json:"token"`
 	User  store.User `json:"user"`
+	// CodeSent says that a code to confirm the email is on its way.
+	CodeSent bool `json:"codeSent,omitempty"`
 }
 
 func (a *API) signUp(w http.ResponseWriter, r *http.Request) {
@@ -48,11 +50,8 @@ func (a *API) signUp(w http.ResponseWriter, r *http.Request) {
 	case email == "":
 		fail(w, http.StatusBadRequest, "Enter a valid email address.")
 		return
-	case utf8.RuneCountInString(body.Password) < minPassword:
-		fail(w, http.StatusBadRequest, "Use at least 6 characters for the password.")
-		return
-	case len(body.Password) > auth.MaxPassword:
-		fail(w, http.StatusBadRequest, "That password is too long. Use at most 72 characters.")
+	case passwordProblem(body.Password) != "":
+		fail(w, http.StatusBadRequest, passwordProblem(body.Password))
 		return
 	case name == "" || strings.ContainsFunc(name, unicode.IsControl):
 		fail(w, http.StatusBadRequest, "Enter your name.")
@@ -68,7 +67,7 @@ func (a *API) signUp(w http.ResponseWriter, r *http.Request) {
 	case err != nil:
 		broken(w, r, err)
 	default:
-		reply(w, http.StatusCreated, session{token, user})
+		reply(w, http.StatusCreated, session{token, user, a.welcome(r, user)})
 	}
 }
 
@@ -91,7 +90,7 @@ func (a *API) login(w http.ResponseWriter, r *http.Request) {
 	case err != nil:
 		broken(w, r, err)
 	default:
-		reply(w, http.StatusOK, session{token, user})
+		reply(w, http.StatusOK, session{Token: token, User: user})
 	}
 }
 

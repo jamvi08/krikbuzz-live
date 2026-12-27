@@ -25,9 +25,9 @@ const TABS = [
   ['ask', 'Ask'],
 ] as const;
 type Tab = (typeof TABS)[number][0];
-type Screen = Tab | 'account' | 'signup';
+type Screen = Tab | 'account' | 'signup' | 'confirm' | 'forgot';
 
-const SCREENS: Screen[] = [...TABS.map(([id]) => id), 'account', 'signup'];
+const SCREENS: Screen[] = [...TABS.map(([id]) => id), 'account', 'signup', 'confirm', 'forgot'];
 const isTab = (screen: Screen): screen is Tab => TABS.some(([id]) => id === screen);
 
 /** The open screen lives in the address (#chat), so Back, reload and shared links all work. */
@@ -89,9 +89,16 @@ export function App() {
   useEffect(() => {
     if (isTab(screen)) lastTab.current = screen;
   }, [screen]);
-  const signedIn = ({ name }: User) => {
+  const [codeSent, setCodeSent] = useState(false);
+  const signedIn = ({ name }: User, code = false) => {
     say(`Signed in as ${name}`);
-    location.replace(`#${lastTab.current}`); // so that Back does not return to the form
+    setCodeSent(code);
+    location.replace(`#${code ? 'confirm' : lastTab.current}`); // so that Back does not return to the form
+    main.current!.focus();
+  };
+  const confirmed = (done: boolean) => {
+    if (done) say('Your email is confirmed');
+    location.replace(`#${lastTab.current}`);
     main.current!.focus();
   };
 
@@ -160,6 +167,8 @@ export function App() {
           <AccountScreen
             mode={screen}
             onSignedIn={signedIn}
+            onConfirmed={confirmed}
+            codeSent={codeSent}
             onSignedOut={() => main.current!.focus()}
             settings={
               match && (

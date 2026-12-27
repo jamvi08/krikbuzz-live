@@ -17,11 +17,20 @@
 .alt { margin-top: var(--space-lg); }
 .alt a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 500; }
 
+.alt + p a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 500; }
+.linklike { min-height: 44px; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 500; text-decoration: underline; cursor: pointer; }
+.linklike[aria-disabled="true"] { opacity: 0.55; cursor: not-allowed; }
+.again { margin-top: var(--space-md); font-size: var(--text-sm); }
+.input--code { max-width: 12rem; min-height: 56px; font: 500 var(--text-2xl)/1 var(--font-outlier); letter-spacing: 0.12em; }
+.lede strong { color: var(--color-ink); font-weight: 500; overflow-wrap: anywhere; }
+
 .details { margin-block: var(--space-lg); border-block: var(--rule-bar) solid var(--color-rule-2); }
 .details div { display: flex; justify-content: space-between; gap: var(--space-md); padding-block: var(--space-sm); }
 .details div + div { border-top: var(--rule-hair) solid var(--color-rule); }
 .details dt { color: var(--color-muted); }
 .details dd { min-width: 0; font-weight: 500; text-align: right; overflow-wrap: anywhere; }
+.details dd small { display: block; color: var(--color-muted); font-size: var(--text-sm); font-weight: 400; }
+.details dd a { display: flex; align-items: center; justify-content: flex-end; min-height: 44px; margin-bottom: calc(-1 * var(--space-xs)); font-size: var(--text-sm); }
 
 /* The fan's own choices: their team, and what comes to the lock screen. */
 .settings { border-block: var(--rule-bar) solid var(--color-rule-2); }

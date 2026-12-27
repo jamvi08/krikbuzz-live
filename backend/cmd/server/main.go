@@ -44,6 +44,9 @@ func run() error {
 		GeminiKey:     os.Getenv("GEMINI_API_KEY"),
 		AlertKey:      os.Getenv("VAPID_PRIVATE_KEY"),
 		AlertContact:  env("VAPID_CONTACT", "alerts@example.com"),
+		MailKey:       os.Getenv("MAILGUN_API_KEY"),
+		MailDomain:    os.Getenv("MAILGUN_DOMAIN"),
+		MailURL:       os.Getenv("MAILGUN_URL"),
 		ClientHeader:  os.Getenv("CLIENT_IP_HEADER"),
 	})
 	if err != nil {
@@ -57,6 +60,9 @@ func run() error {
 	}
 	if os.Getenv("VAPID_PRIVATE_KEY") == "" {
 		slog.Warn("VAPID_PRIVATE_KEY is not set: there are no wicket alerts")
+	}
+	if os.Getenv("MAILGUN_API_KEY") == "" || os.Getenv("MAILGUN_DOMAIN") == "" {
+		slog.Warn("MAILGUN_API_KEY or MAILGUN_DOMAIN is not set: no emails, so nobody can reset a forgotten password")
 	}
 	slog.Info("Krikbuzz Live is up", "address", "http://"+server.Addr)
 	<-ctx.Done()

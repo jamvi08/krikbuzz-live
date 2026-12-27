@@ -250,6 +250,7 @@ Finished on 26 December, on this Mac. Still to try on a real phone, once the app
 - [x] Voice commentary, recorded once with ElevenLabs: Liam in 10 languages, Sarah in English, Hindi and Marathi. Still to do: somebody who speaks each language to check the lines.
 - [x] A cheer squad over the whole screen, translucent, with the fans in front of you; sad in the rain when your team suffers.
 - [x] A quiet stadium hum all the time, drums with the dance, and a clear button that asks for the first click (the Mac was silent without it).
+- [x] Emails through Mailgun: a code to confirm the address after signing up, and one for a forgotten password.
 - [x] Crowd sound: roars for good news, groans for bad news, with a mute button on the scoreboard.
 
 ### Phase 9: Final checks and docs (Engineering: 15 points)

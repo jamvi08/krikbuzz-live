@@ -27,16 +27,20 @@ const (
 )
 
 type reply struct {
-	Status  int
-	Raw     string
-	Token   string
-	Error   string
-	User    struct{ ID, Email, Name, Role string }
-	Ball    cricket.Ball
-	Message store.ChatMessage
-	Answer  string
-	Refused bool
-	Header  http.Header `json:"-"`
+	Status int
+	Raw    string
+	Token  string
+	Error  string
+	User   struct {
+		ID, Email, Name, Role string
+		Confirmed             bool
+	}
+	CodeSent bool
+	Ball     cricket.Ball
+	Message  store.ChatMessage
+	Answer   string
+	Refused  bool
+	Header   http.Header `json:"-"`
 }
 
 func call(t *testing.T, a *running, method, path, token string, body any) reply {

@@ -44,6 +44,9 @@ type API struct {
 	// that there is no proxy: then a fan could write anything there, and we do not look.
 	ClientHeader string
 
+	// Post sends the emails. It is nil on a server that has no key for that.
+	Post *Post
+
 	results results
 }
 
@@ -67,10 +70,14 @@ func (a *API) Handler() http.Handler {
 
 		r.Post("/auth/signup", a.signUp)
 		r.Post("/auth/login", a.login)
+		r.Post("/auth/forgot", a.forgot)
+		r.Post("/auth/reset", a.reset)
 
 		r.Group(func(r chi.Router) {
 			r.Use(a.signedIn)
 			r.Get("/auth/me", a.me)
+			r.Post("/auth/confirm", a.confirm)
+			r.Post("/auth/confirm/send", a.sendConfirm)
 			r.Get("/matches/{id}/predictions", a.ownPredictions)
 			r.Post("/matches/{id}/predictions", a.predict)
 			r.Post("/matches/{id}/chat", a.say)

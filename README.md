@@ -34,6 +34,19 @@ npm run check:moderation   # sample messages against the real AI; uses some of t
 npm run check:ai     # the same for commentary, summaries and tricky questions; takes a few minutes
 ```
 
+## Emails: confirming an address, and a forgotten password
+
+Mailgun sends two kinds of email, both with a six-digit code: one to confirm the address after signing up, and one to choose a new password.
+
+- **Signing up never waits for an email.** The fan is signed in at once, and nothing depends on confirming. An address can always be confirmed later, on the Account page.
+- **A code cannot be guessed.** It works for 10 minutes, once, and for five tries. The try is counted in the database before anyone looks at the code, so sending many at once does not help. The database only has a keyed hash of it.
+- **Nobody learns who has an account.** "Forgot your password?" gives the same answer, just as fast, for every address.
+- **A new password signs everyone else out**, by the same rule that ends old tokens.
+- **Nobody can be flooded.** One email per address every 30 seconds and 10 a day, 20 an hour from one place, and 100 a day in all, which is what the free plan allows. Without Redis to count with, nothing is sent. The email contains nothing a stranger typed, not even the name of the account.
+- **Addresses made for tests**, such as `fan@example.com`, never get an email.
+
+The calls are `POST /api/auth/confirm {code}`, `/api/auth/confirm/send`, `/api/auth/forgot {email}` and `/api/auth/reset {email, code, password}`.
+
 ## How predictions work
 
 - Before an over, a fan picks a range of runs for it: 0-5, 6-10 or 11+. The right range earns 10 points, the one beside it 3.
@@ -101,9 +114,10 @@ A commentator calls every ball. Liam speaks ten languages: English, Hindi, Marat
 | Folder | What is in it |
 |---|---|
 | `backend/internal/cricket` | Scoring rules and the ball simulator |
-| `backend/internal/auth` | Passwords and login tokens |
-| `backend/internal/limit` | Limits on wrong passwords, chat messages and questions |
+| `backend/internal/auth` | Passwords, login tokens and emailed codes |
+| `backend/internal/limit` | Limits on wrong passwords, chat messages, questions and emails |
 | `backend/internal/ai` | Talks to the AI models and switches when one is busy |
+| `backend/internal/mail` | The emails and how they are sent |
 | `backend/internal/moderation` | Decides whether a chat message is abusive |
 | `backend/internal/story` | Commentary and innings summaries, with the rules that keep them true |
 | `backend/internal/ask` | Reads a question and looks up the answer |
@@ -156,6 +170,7 @@ Environment variables for the Go server.
 | `GROQ_API_KEY` | None: chat is checked by the word list only |
 | `GEMINI_API_KEY` | None: no live commentary lines |
 | `VAPID_PRIVATE_KEY` | None: nothing on the lock screen. `npm run dev` makes one. If it changes, phones get a new one the next time a signed-in fan opens the app |
+| `MAILGUN_API_KEY`, `MAILGUN_DOMAIN` | None: no emails, so nobody can reset a forgotten password. The domain is the one that is set up at Mailgun; the emails come from `noreply@` there. For a domain in the EU also set `MAILGUN_URL=https://api.eu.mailgun.net` |
 | `VAPID_CONTACT` | `alerts@example.com`. Use a real email or an https link once the app is online, so that the browser makers can reach you |
 | `CLIENT_IP_HEADER` | None. Behind a proxy: the header in which it writes a fan's own address |
 | `ADDR` | `localhost:8080` |

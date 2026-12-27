@@ -1,6 +1,7 @@
 import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { ContactLink } from './Contact.tsx';
 import { ConfirmEmail, ForgotPassword } from './EmailForms.tsx';
+import { waitingQuestion } from './questions.ts';
 import { ApiError, signIn, signOut, signUp, useAccount, type User } from './session.ts';
 
 interface Props {
@@ -57,6 +58,7 @@ function complaint(input: HTMLInputElement): string {
 /** While busy, buttons are only marked as disabled, so the keyboard does not lose its place. */
 function SignInForm(props: { joining: boolean; expired: boolean; onSignedIn: Props['onSignedIn'] }) {
   const { joining, expired, onSignedIn } = props;
+  const question = waitingQuestion();
   const form = useRef<HTMLFormElement>(null);
   const [busy, setBusy] = useState(false);
   const [show, setShow] = useState(false);
@@ -107,8 +109,10 @@ function SignInForm(props: { joining: boolean; expired: boolean; onSignedIn: Pro
         {joining
           ? 'It takes a name, an email and a password.'
           : expired
-            ? 'Your last sign-in has ended. Sign in again to carry on.'
-            : 'Sign in to predict, chat and ask.'}
+            ? `Your last sign-in has ended. Sign in again to ${question ? `ask: “${question}”` : 'carry on.'}`
+            : question
+              ? `Sign in to ask: “${question}”`
+              : 'Sign in to predict, chat and ask.'}
       </p>
       <form className="form" ref={form} onSubmit={submit} noValidate aria-busy={busy}>
         {joining && (

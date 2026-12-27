@@ -94,7 +94,8 @@ it('covers every state of Ask', () => {
   expect(ask({ match: null, failures: 3 })).toContain('We can’t reach the match');
   const out = ask({}, [], null);
   expect(out).toContain('Sign in to ask');
-  expect(out).not.toMatch(/<input|<button/);
+  expect(out).not.toContain('<input');
+  expect(out.match(/<button/g)).toHaveLength(3); // the questions to try lead to the sign-in
   expect(ask({})).toContain('What is the run rate?');
   expect(ask({ state: { ...state, innings: [...state.innings, ...state.innings] } })).toContain('What is the required rate?');
   expect(ask({}, [question({})])).toMatch(/qa--quiet.*Who\?.*Looking at the scorecard/);

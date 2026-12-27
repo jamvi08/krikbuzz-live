@@ -11,7 +11,7 @@ interface Props {
   retry: () => void;
   user: User | null;
   questions: Question[];
-  /** Resolves to the answer. `again` is the id of the question this one replaces. */
+  /** Resolves to the answer. Whoever is not signed in goes there first. `again` is the id of the question this one replaces. */
   ask: (text: string, again?: number) => Promise<string>;
 }
 
@@ -32,19 +32,15 @@ export function AskScreen({ view, retry, user, questions, ask }: Props) {
     <div className="talk">
       <h1>Ask the match</h1>
       <p className="lede">Answers come only from this match’s scorecard. The AI reads your question, and never makes up a number.</p>
-      {user ? (
-        <ul className="examples" aria-label="Questions to try">
-          {examples.map((text) => (
-            <li key={text}>
-              <button className="pill" type="button" onClick={() => void ask(text)}>
-                {text}
-              </button>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="note">For example: {examples.join(' ')}</p>
-      )}
+      <ul className="examples" aria-label="Questions to try">
+        {examples.map((text) => (
+          <li key={text}>
+            <button className="pill" type="button" onClick={() => void ask(text)}>
+              {text}
+            </button>
+          </li>
+        ))}
+      </ul>
       <div role="log" aria-label="Questions and answers">
         <ol>
           {questions.map((q) => (

@@ -3,7 +3,7 @@ import { Composer, toBottom } from './Composer.tsx';
 import type { LiveView } from './live.ts';
 import { Waiting } from './LiveScreen.tsx';
 import { plural } from './scoring.ts';
-import { request, type User } from './session.ts';
+import { request, type ApiError, type User } from './session.ts';
 import type { ChatMessage } from './types.ts';
 
 interface Props {
@@ -17,8 +17,13 @@ export function ChatScreen({ view, retry, user, onSent }: Props) {
   const { match, chat } = view;
   if (!match || !chat) return <Waiting failures={view.failures} retry={retry} what="the chat" />;
   const send = async (text: string) => {
-    const { message } = await request<{ message: ChatMessage }>('POST', `/api/matches/${match.id}/chat`, { text });
-    onSent(message);
+    try {
+      const { message } = await request<{ message: ChatMessage }>('POST', `/api/matches/${match.id}/chat`, { text });
+      onSent(message);
+    } catch (err) {
+      if ((err as ApiError).status === 401) location.hash = '#account'; // their last sign-in has ended
+      throw err;
+    }
   };
   return (
     <div className="talk">

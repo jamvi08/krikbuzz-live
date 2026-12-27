@@ -169,14 +169,14 @@ func (h *Hub) follow(ctx context.Context, conn *websocket.Conn, feed *Feed, sinc
 			five = version
 			continue
 		}
-		sent, newStory, err := stories.send(conn)
+		sent, newStory, err := stories.send(conn, seq)
 		if err != nil {
 			return
 		}
 		if sent {
 			continue
 		}
-		sent, newChat, err := chat.send(conn)
+		sent, newChat, err := chat.send(conn, seq)
 		if err != nil {
 			return
 		}

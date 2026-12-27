@@ -210,6 +210,10 @@ func (s *Store) UndoBall(ctx context.Context, id string, seq int) error {
 		if _, err := tx.Exec(ctx, closePredictions, id); err != nil {
 			return err
 		}
+		// A line about this ball may be on its way.
+		if _, err := tx.Exec(ctx, lockStories, id); err != nil {
+			return err
+		}
 		if _, err := tx.Exec(ctx, `delete from stories where match_id = $1 and seq = (select max(seq) from balls where match_id = $1)`, id); err != nil {
 			return err
 		}
@@ -251,6 +255,9 @@ func (s *Store) DeleteMatch(ctx context.Context, id string) error {
 			err = ErrNoMatch
 		}
 		if err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, lockStories, id); err != nil { // they belong to a ball, so they do not wait for the other one
 			return err
 		}
 		for _, table := range []string{"stories", "balls", "predictions", "fives", "chat_messages", "push_subscriptions"} {

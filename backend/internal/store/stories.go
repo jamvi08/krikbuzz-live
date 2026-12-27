@@ -18,9 +18,14 @@ const (
 // Story is something written about a ball or an innings, ready to send.
 type Story struct {
 	ID   int64 // goes up with every story, but can skip numbers
+	Seq  int   // the ball it is about
 	Kind string
 	Body json.RawMessage
 }
+
+// lockStories waits until no story of this match is being saved, and keeps others out until the
+// transaction ends.
+const lockStories = `select pg_advisory_xact_lock('stories'::regclass::oid::int, hashtext($1))`
 
 // AddStory saves a story, unless there is one of that kind for that ball already. Like chat
 // messages, the stories of one match are saved one at a time, so that "everything after id
@@ -29,7 +34,7 @@ func (s *Store) AddStory(ctx context.Context, matchID string, seq int, kind stri
 	ctx, cancel := context.WithTimeout(ctx, queryTimeout)
 	defer cancel()
 	batch := &pgx.Batch{} // sent together, these run as one transaction
-	batch.Queue(`select pg_advisory_xact_lock('stories'::regclass::oid::int, hashtext($1))`, matchID)
+	batch.Queue(lockStories, matchID)
 	batch.Queue(`insert into stories (match_id, seq, kind, body) values ($1, $2, $3, $4)
 		on conflict (match_id, seq, kind) do nothing`, matchID, seq, kind, body)
 	return s.pool.SendBatch(ctx, batch).Close()
@@ -47,13 +52,13 @@ func (s *Store) stories(ctx context.Context, query string, args ...any) ([]Story
 
 // StoriesAfter returns the stories that follow id, oldest first.
 func (s *Store) StoriesAfter(ctx context.Context, matchID string, id int64, limit int) ([]Story, error) {
-	return s.stories(ctx, `select id, kind, body from stories where match_id = $1 and id > $2 order by id limit $3`, matchID, id, limit)
+	return s.stories(ctx, `select id, seq, kind, body from stories where match_id = $1 and id > $2 order by id limit $3`, matchID, id, limit)
 }
 
 // LatestStories returns the newest stories, oldest first.
 func (s *Store) LatestStories(ctx context.Context, matchID string, limit int) ([]Story, error) {
 	return s.stories(ctx, `
-		select * from (select id, kind, body from stories where match_id = $1 order by id desc limit $2) as latest
+		select * from (select id, seq, kind, body from stories where match_id = $1 order by id desc limit $2) as latest
 		order by id`, matchID, limit)
 }
 

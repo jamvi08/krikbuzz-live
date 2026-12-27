@@ -24,6 +24,7 @@ const (
 // Entry is one thing that was added to the match besides a ball, ready to send.
 type Entry struct {
 	id   int64
+	seq  int // the ball it is about, or 0
 	kind string
 	json []byte
 }
@@ -121,9 +122,11 @@ type bookmark struct {
 }
 
 // send sends the fan the next thing they have not seen, if there is any: the whole history
-// for someone who has just arrived, and otherwise one entry.
-func (b *bookmark) send(conn *websocket.Conn) (sent bool, more <-chan struct{}, err error) {
+// for someone who has just arrived, and otherwise one entry. What is about a ball after seq
+// has to wait until they have been sent that ball.
+func (b *bookmark) send(conn *websocket.Conn, seq int) (sent bool, more <-chan struct{}, err error) {
 	entries, more := b.tail.After(b.at)
+	entries = upTo(entries, seq)
 	switch {
 	case entries == nil || len(entries) == 0 && b.at >= 0:
 		return false, more, nil
@@ -136,6 +139,15 @@ func (b *bookmark) send(conn *websocket.Conn) (sent bool, more <-chan struct{}, 
 		b.at = entries[len(entries)-1].id
 	}
 	return true, more, sendJSON(conn, b.history(entries))
+}
+
+func upTo(entries []Entry, seq int) []Entry {
+	for i, e := range entries {
+		if e.seq > seq {
+			return entries[:i]
+		}
+	}
+	return entries
 }
 
 func latest(entries []Entry, kind string, limit int) []json.RawMessage {
@@ -202,7 +214,7 @@ func StoriesOf(db *store.Store, matchID string) Source {
 			stories, err = db.StoriesAfter(ctx, matchID, after, limit)
 		}
 		for _, s := range stories {
-			entries = append(entries, Entry{s.ID, s.Kind, s.Body})
+			entries = append(entries, Entry{s.ID, s.Seq, s.Kind, s.Body})
 		}
 		return entries, err
 	}

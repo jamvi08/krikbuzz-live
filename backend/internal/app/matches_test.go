@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/coder/websocket"
+	"github.com/jackc/pgx/v5"
 
 	"github.com/jamvi08/krikbuzz-live/backend/internal/cricket"
 	"github.com/jamvi08/krikbuzz-live/backend/internal/live"
@@ -536,6 +537,61 @@ func TestScoringByHand(t *testing.T) {
 	fan.sees(t, empty)
 	score(fields{"bowler": "BB E", "runs": 2})
 	fan.sees(t, a.rooms.Feed(id).State())
+}
+
+// Lines are written beside the match, so one can be on its way about the very ball that is taken back.
+func TestALineOnItsWayStopsNothing(t *testing.T) {
+	t.Parallel()
+	redis, _ := startRedis(t)
+	db := freshDatabase(t)
+	a := boot(t, Config{DatabaseURL: db, RedisURL: redis, AdminEmail: adminEmail, AdminPassword: adminPassword, BallInterval: time.Second})
+	admin := login(t, a, adminEmail, adminPassword).Token
+	path := "/matches/" + manage(t, a, 201, "POST", "/matches", admin, newMatch(fields{"scoring": "manual"})).Settings.ID
+	id := strings.TrimPrefix(path, "/matches/")
+	manage(t, a, 200, "POST", path+"/phase", admin, fields{"phase": "live"})
+	seq := manage(t, a, 201, "POST", path+"/ball", admin, fields{"seq": 0, "play": fields{"bowler": "BB E", "runs": 1}}).State.Seq
+	seq = manage(t, a, 201, "POST", path+"/ball", admin, fields{"seq": seq, "play": fields{"runs": 4}}).State.Seq
+
+	ctx := context.Background()
+	conn, err := pgx.Connect(ctx, db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close(ctx)
+	during := func(ball int, method, path string, body any) {
+		t.Helper()
+		tx, err := conn.Begin(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer tx.Rollback(ctx)
+		if _, err := tx.Exec(ctx, `select pg_advisory_xact_lock('stories'::regclass::oid::int, hashtext($1))`, id); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := tx.Exec(ctx, `insert into stories (match_id, seq, kind, body) values ($1, $2, 'summary', '{}')`, id, ball); err != nil {
+			t.Fatal(err)
+		}
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			if r := call(t, a, method, "/api/admin"+path, admin, body); r.Status != 200 {
+				t.Errorf("%s %s while a line is saved: %d %s", method, path, r.Status, r.Raw)
+			}
+		}()
+		time.Sleep(200 * time.Millisecond) // it is waiting for us now
+		if err := tx.Commit(ctx); err != nil {
+			t.Fatal(err)
+		}
+		<-done
+	}
+	during(seq, "POST", path+"/undo", fields{"seq": seq})
+	if n := sql(t, db, `select count(*) from balls where match_id = '`+id+`'`); n != 1 {
+		t.Errorf("%d balls after one of two was taken back", n)
+	}
+	during(sql(t, db, `select max(seq) from balls where match_id = '`+id+`'`), "DELETE", path, nil)
+	if n := sql(t, db, `select count(*) from stories where match_id = '`+id+`'`); n != 0 {
+		t.Errorf("%d lines are left of a match that is gone", n)
+	}
 }
 
 func TestTwoTapsAtOnceCountOnce(t *testing.T) {

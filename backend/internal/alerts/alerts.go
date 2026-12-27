@@ -169,7 +169,7 @@ func wicket(m *cricket.Match, b *cricket.Ball, after *cricket.State) Message {
 // over is the scoreboard after an over, in the few lines a lock screen has room for.
 func over(m *cricket.Match, b *cricket.Ball, after *cricket.State) Message {
 	inn := after.Current()
-	lines := []string{standing(m, after)}
+	lines := []string{Standing(m, after)}
 	if !inn.Done {
 		var batting []string
 		for _, line := range inn.Batters {
@@ -186,8 +186,8 @@ func over(m *cricket.Match, b *cricket.Ball, after *cricket.State) Message {
 	}
 }
 
-// standing says where the match is, in a few words.
-func standing(m *cricket.Match, s *cricket.State) string {
+// Standing says where the match is, in a few words.
+func Standing(m *cricket.Match, s *cricket.State) string {
 	inn := s.Current()
 	switch {
 	case s.Result != "":

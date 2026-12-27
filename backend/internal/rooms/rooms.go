@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/jamvi08/krikbuzz-live/backend/internal/alerts"
+	"github.com/jamvi08/krikbuzz-live/backend/internal/cards"
 	"github.com/jamvi08/krikbuzz-live/backend/internal/live"
 	"github.com/jamvi08/krikbuzz-live/backend/internal/store"
 )
@@ -21,6 +22,7 @@ type Room struct {
 	Feed   *live.Feed
 	Runner *live.Runner
 	Alerts *alerts.Alerts // nil without a key for them
+	Cards  *cards.Sender  // nil without a key for Apple
 	// Work is everything that runs for as long as the room is open.
 	Work []func(context.Context)
 

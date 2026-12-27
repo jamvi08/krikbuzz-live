@@ -44,6 +44,9 @@ func run() error {
 		GeminiKey:     os.Getenv("GEMINI_API_KEY"),
 		AlertKey:      os.Getenv("VAPID_PRIVATE_KEY"),
 		AlertContact:  env("VAPID_CONTACT", "alerts@example.com"),
+		AppleKey:      os.Getenv("APPLE_PUSH_KEY"),
+		AppleKeyID:    os.Getenv("APPLE_PUSH_KEY_ID"),
+		AppleTeamID:   os.Getenv("APPLE_TEAM_ID"),
 		MailKey:       os.Getenv("MAILGUN_API_KEY"),
 		MailDomain:    os.Getenv("MAILGUN_DOMAIN"),
 		MailURL:       os.Getenv("MAILGUN_URL"),
@@ -60,6 +63,9 @@ func run() error {
 	}
 	if os.Getenv("VAPID_PRIVATE_KEY") == "" {
 		slog.Warn("VAPID_PRIVATE_KEY is not set: there are no wicket alerts")
+	}
+	if os.Getenv("APPLE_PUSH_KEY") == "" {
+		slog.Warn("APPLE_PUSH_KEY is not set: there is no score on the lock screens of iPhones")
 	}
 	if os.Getenv("MAILGUN_API_KEY") == "" || os.Getenv("MAILGUN_DOMAIN") == "" {
 		slog.Warn("MAILGUN_API_KEY or MAILGUN_DOMAIN is not set: no emails, so nobody can reset a forgotten password")

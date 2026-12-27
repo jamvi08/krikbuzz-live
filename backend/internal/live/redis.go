@@ -18,6 +18,7 @@ const (
 	storyChannel = "krikbuzz:stories"
 	matchChannel = "krikbuzz:matches"
 	watchedKey   = "krikbuzz:watched:"
+	turnKey      = "krikbuzz:turn:"
 )
 
 // Redis carries news between servers. It is only a messenger: no ball or chat message is
@@ -72,6 +73,20 @@ func (r *Redis) Watch(ctx context.Context, rooms Rooms) {
 // Watched reports whether a match has had fans on any server in the last half minute.
 func (r *Redis) Watched(ctx context.Context, feed *Feed) bool {
 	return feed.Fans() > 0 || r.Client.Exists(ctx, watchedKey+feed.ID).Val() > 0
+}
+
+// takeTurn keeps the turn of whoever has it, or gives it to whoever asks first.
+var takeTurn = redis.NewScript(`
+	local has = redis.call('get', KEYS[1])
+	if has and has ~= ARGV[1] then return 0 end
+	redis.call('set', KEYS[1], ARGV[1], 'px', ARGV[2])
+	return 1`)
+
+// Turn says whether this server is the one that does a job now. It stays so until it has not
+// asked for that long. Without Redis everybody does it: twice is better than never.
+func (r *Redis) Turn(ctx context.Context, job, serverID string, hold time.Duration) bool {
+	mine, err := takeTurn.Run(ctx, r.Client, []string{turnKey + job}, serverID, hold.Milliseconds()).Int()
+	return err != nil || mine == 1
 }
 
 // Listen hands every published ball to its feed, and passes on news of the rest, until

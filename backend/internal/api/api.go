@@ -62,6 +62,7 @@ func (a *API) Handler() http.Handler {
 		r.Get("/matches/{id}/chat", a.chat)
 		r.Get("/matches/{id}/commentary", a.commentary)
 		r.Get("/matches/{id}/alerts", a.alertKey)
+		r.Get("/matches/{id}/card", a.card)
 		r.Delete("/matches/{id}/alerts", a.alertsOff)
 
 		r.Get("/teams", a.teams)

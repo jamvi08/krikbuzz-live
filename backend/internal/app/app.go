@@ -20,6 +20,7 @@ import (
 	"github.com/jamvi08/krikbuzz-live/backend/internal/api"
 	"github.com/jamvi08/krikbuzz-live/backend/internal/ask"
 	"github.com/jamvi08/krikbuzz-live/backend/internal/auth"
+	"github.com/jamvi08/krikbuzz-live/backend/internal/cards"
 	"github.com/jamvi08/krikbuzz-live/backend/internal/cricket"
 	"github.com/jamvi08/krikbuzz-live/backend/internal/limit"
 	"github.com/jamvi08/krikbuzz-live/backend/internal/live"
@@ -44,6 +45,8 @@ type Config struct {
 	// The private key for wicket alerts, and how the browser makers can reach us about them.
 	// Without a key there are no alerts.
 	AlertKey, AlertContact string
+	// Apple's push key, for the score on the lock screens of iPhones. Without it there is none.
+	AppleKey, AppleKeyID, AppleTeamID string
 	// The key for Mailgun and the domain that is set up there. Without them no emails are sent.
 	MailKey, MailDomain string
 	MailURL             string // for a domain in the EU
@@ -60,6 +63,8 @@ type Config struct {
 	chatWindow  time.Duration
 	mailAgain   time.Duration // before the same address gets another email
 	anyService  bool          // alerts may go to a stand-in for Google and the others
+	appleURL    string
+	cardsEvery  time.Duration // between two messages to the cards
 }
 
 type App struct {
@@ -175,6 +180,12 @@ func (a *App) start(ctx context.Context, cfg Config) error {
 		summaries = &ai.Client{Providers: providers, PerTry: story.SummaryPerTry, Models: story.SummaryModels}
 		desk.AI = &ai.Client{Providers: providers, PerTry: ask.PerTry, Models: ask.Models}
 	}
+	var apple *cards.Apple
+	if cfg.AppleKey != "" {
+		if apple, err = cards.NewApple(cfg.AppleKey, cfg.AppleKeyID, cfg.AppleTeamID, cfg.appleURL); err != nil {
+			slog.Error("no score on the lock screens of iPhones", "err", err) // the matches go on without
+		}
+	}
 	runnerID := rand.Text()
 	a.rooms = &rooms.Rooms{
 		History: history, Keep: cfg.keep, Store: a.store, Every: min(time.Second, 10*cfg.followEvery),
@@ -204,6 +215,15 @@ func (a *App) start(ctx context.Context, cfg Config) error {
 					sender.Bowled(b, after)
 				}
 				room.Alerts, room.Work = sender, append(room.Work, sender.Run)
+			}
+			if apple != nil {
+				room.Cards = &cards.Sender{
+					Feed: feed, Apple: apple, Directory: a.store, Between: cfg.cardsEvery,
+					Turn: func(ctx context.Context, matchID string, hold time.Duration) bool {
+						return messenger.Turn(ctx, "cards:"+matchID, runnerID, hold)
+					},
+				}
+				room.Work = append(room.Work, room.Cards.Run)
 			}
 			room.Runner = live.NewRunner(live.Runner{
 				ID: runnerID, Feed: feed, Umpire: a.store, Publisher: messenger, Bowled: bowled,

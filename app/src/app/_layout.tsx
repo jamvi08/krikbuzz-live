@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { session } from '@/account/account.ts';
+import { feedCard } from '@/live/card.ts';
 import { follow } from '@/live/match.ts';
 import { followPicks } from '@/predict/mine.ts';
 import { color } from '@/theme.ts';
@@ -13,6 +14,7 @@ import { TopBar } from '@/ui/TopBar.tsx';
 /** Every screen sits between the bar and the five tabs. A screen loads when it is first opened, and rests when it is not. */
 export default function Layout() {
   useEffect(follow, []);
+  useEffect(feedCard, []);
   useEffect(followPicks, []);
   useEffect(() => void session.check(), []);
   return (

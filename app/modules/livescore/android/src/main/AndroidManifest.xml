@@ -1,0 +1,15 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+  <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+  <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
+
+  <application>
+    <!-- No other type fits: the fan starts it, watches it, and it ends with the match. dataSync may only run for 6 hours a day. -->
+    <service android:name=".LiveScoreService" android:exported="false" android:foregroundServiceType="specialUse">
+      <property
+        android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+        android:value="Shows the live score of one cricket match on the lock screen, from when the fan starts it until the match ends or the fan stops it." />
+    </service>
+  </application>
+</manifest>

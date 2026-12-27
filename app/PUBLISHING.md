@@ -92,6 +92,7 @@ These are rules of the stores. The app does not meet the first three yet:
 - **Reporting and blocking in the chat.** Apple wants a way to report a message and to block a fan. The server already refuses abusive messages.
 - **A privacy policy** at a public address, linked in the store and in the app.
 - **A name of its own.** "Krikbuzz" is close to Cricbuzz, which a reviewer may object to.
+- **The score on the lock screen (Google only).** It runs as a foreground service of the type "special use". The Play Console asks what it is for, under **App content**, with a link to a short film of it: start it in the settings, lock the phone, show the card, press Stop. The reason is written in `modules/livescore/android/src/main/AndroidManifest.xml`.
 - **Testers.** New personal accounts at Google Play have to run a closed test with at least 12 people for 14 days before they may publish to everybody.
 
 ## What runs by itself

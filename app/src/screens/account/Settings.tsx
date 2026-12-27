@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { hasCard, startCard, stopCard, useCard } from '@/live/card.ts';
 import { useBoard } from '@/live/match.ts';
 import { team } from '@/live/team.ts';
 import { BAR, color, space } from '@/theme.ts';
@@ -14,6 +15,7 @@ export function Settings() {
     <View style={styles.settings}>
       <Team />
       <Commentary />
+      {hasCard && <LockScreen />}
     </View>
   );
 }
@@ -33,6 +35,17 @@ function Team() {
     >
       {choosing && <TeamPicker match={match} onClose={() => setChoosing(false)} />}
     </Setting>
+  );
+}
+
+function LockScreen() {
+  const on = useCard();
+  return (
+    <Setting
+      title="Score on the lock screen"
+      note="One card that changes with every ball, without a sound. It goes away after the match."
+      action={<Button title={on ? 'Stop' : 'Start'} onPress={on ? stopCard : startCard} />}
+    />
   );
 }
 

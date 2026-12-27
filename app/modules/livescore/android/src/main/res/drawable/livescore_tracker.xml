@@ -1,0 +1,6 @@
+<!-- The ball that runs along the innings: the colours of src/theme.ts. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+  <path android:fillColor="#FF00082E" android:pathData="M12,1a11,11 0,1 0,0 22a11,11 0,1 0,0 -22z" />
+  <path android:fillColor="#FFC8E928" android:pathData="M12,4a8,8 0,1 0,0 16a8,8 0,1 0,0 -16z" />
+  <path android:strokeColor="#FF00082E" android:strokeWidth="1.6" android:pathData="M9,4.6a16,16 0,0 1,0 14.8M15,4.6a16,16 0,0 0,0 14.8" />
+</vector>

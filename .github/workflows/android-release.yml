@@ -1,0 +1,154 @@
+# Builds the Android app, tags the version, puts the APK on this repo's Releases page and sends the
+# app bundle to Google Play. publish.yml runs this together with the iPhone app.
+#
+# Secrets:
+#   KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD   the key the app is signed with
+#   PLAY_STORE_CREDENTIALS   JSON key of a Google service account. Without it nothing goes to Play.
+# From sattle-tech/sattle: see app/scripts/LICENSE-sattle.
+name: android-release
+on:
+  workflow_dispatch:
+    inputs:
+      bump_type:
+        description: "Which part of the version goes up (none: the newest version again)"
+        required: true
+        default: patch
+        type: choice
+        options: [none, patch, minor, major]
+      track:
+        description: "Who gets it on Google Play"
+        required: true
+        default: internal
+        type: choice
+        options: [internal, alpha, beta, production]
+      play_draft:
+        description: "Only a draft on Google Play. Needed until the first version is out there"
+        type: boolean
+        default: false
+  workflow_call:
+    inputs:
+      bump_type: { type: string, required: true }
+      track: { type: string, required: true }
+      play_draft: { type: boolean, required: true }
+    outputs:
+      version:
+        description: "The version, X.Y.Z"
+        value: ${{ jobs.release.outputs.version }}
+      version_code:
+        description: "Its version code, which the iPhone app takes as its build number"
+        value: ${{ jobs.release.outputs.version_code }}
+permissions:
+  contents: read
+# Two at once would want the same version.
+concurrency:
+  group: android-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Google Play
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write # for the tag and the release
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      version_code: ${{ steps.version.outputs.version_code }}
+    defaults: { run: { working-directory: app } }
+    env:
+      APK: app/android/app/build/outputs/apk/release/app-release.apk
+      AAB: app/android/app/build/outputs/bundle/release/app-release.aab
+    steps:
+      - name: Check the secrets
+        working-directory: .
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          # Without them the build would be signed with the debug key, which Google Play refuses.
+          missing=0
+          for name in KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
+            [ -n "${!name}" ] || { echo "::error::Missing GitHub secret $name"; missing=1; }
+          done
+          exit $missing
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm, cache-dependency-path: app/package-lock.json }
+      - uses: actions/setup-java@v4
+        with: { distribution: zulu, java-version: "17" }
+
+      - name: Choose the version
+        id: version
+        env:
+          BUMP: ${{ inputs.bump_type }}
+        run: |
+          [ "$GITHUB_REF" = refs/heads/main ] || { echo "::error::Releases are made from main, not from $GITHUB_REF_NAME"; exit 1; }
+          # The newest tag vX.Y.Z is the current version. Before the first one it is that of package.json.
+          last="$(git tag -l 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -n1)"
+          base="${last#v}"
+          base="${base:-$(node -p "require('./package.json').version")}"
+          IFS=. read -r major minor patch <<< "$base"
+          case "$BUMP" in
+            major) version="$((major + 1)).0.0" ;;
+            minor) version="$major.$((minor + 1)).0" ;;
+            patch) version="$major.$minor.$((patch + 1))" ;;
+            *) version="$base" ;;
+          esac
+          # Google Play wants a higher code every time: the minutes since 1970 always rise.
+          code=$(($(date +%s) / 60))
+          echo "Building v$version, code $code (newest tag: ${last:-none})"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "VERSION_CODE=$code" >> "$GITHUB_ENV"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "version_code=$code" >> "$GITHUB_OUTPUT"
+
+      - run: npm ci
+      - run: npx expo prebuild --platform android --no-install
+      - name: Build
+        working-directory: app/android
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          # Gradle reads these as its properties (plugins/withAndroidReleaseSigning.js).
+          ORG_GRADLE_PROJECT_KRIKBUZZ_STORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          ORG_GRADLE_PROJECT_KRIKBUZZ_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          ORG_GRADLE_PROJECT_KRIKBUZZ_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          ORG_GRADLE_PROJECT_KRIKBUZZ_STORE_FILE: ${{ runner.temp }}/release.keystore
+        run: |
+          base64 --decode <<< "$KEYSTORE_BASE64" > "$ORG_GRADLE_PROJECT_KRIKBUZZ_STORE_FILE"
+          trap 'rm -f "$ORG_GRADLE_PROJECT_KRIKBUZZ_STORE_FILE"' EXIT
+          ./gradlew assembleRelease bundleRelease -PKRIKBUZZ_VERSION_CODE="$VERSION_CODE" -PKRIKBUZZ_VERSION_NAME="$VERSION"
+
+      - name: Tag it and put it on the Releases page
+        working-directory: .
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="v$VERSION"
+          before="$(git describe --tags --abbrev=0 --match='v*' HEAD^ 2>/dev/null || true)"
+          { echo "Changes in the app:"; echo; git log "${before:+$before..}HEAD" --pretty='- %s' -- app; } > "$RUNNER_TEMP/notes.md"
+          if ! git rev-parse -q --verify "refs/tags/$tag" > /dev/null; then
+            git config user.name 'github-actions[bot]'
+            git config user.email 'github-actions[bot]@users.noreply.github.com'
+            git tag -a "$tag" -m "Release $tag"
+            git push origin "refs/tags/$tag"
+          fi
+          cp "$APK" "$RUNNER_TEMP/krikbuzz-live.apk"
+          cp "$AAB" "$RUNNER_TEMP/krikbuzz-live.aab"
+          gh release view "$tag" > /dev/null 2>&1 || gh release create "$tag" --verify-tag --title "Krikbuzz Live $VERSION" -F "$RUNNER_TEMP/notes.md"
+          gh release upload "$tag" --clobber "$RUNNER_TEMP/krikbuzz-live.apk" "$RUNNER_TEMP/krikbuzz-live.aab"
+
+      - name: Send it to Google Play
+        env:
+          PLAY_STORE_CREDENTIALS: ${{ secrets.PLAY_STORE_CREDENTIALS }}
+        if: env.PLAY_STORE_CREDENTIALS != ''
+        # This one commit and no other: it is handed the key to Google Play.
+        uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1.1.5
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_STORE_CREDENTIALS }}
+          packageName: live.hyperfluid.krikbuzz
+          releaseFiles: ${{ env.AAB }}
+          track: ${{ inputs.track }}
+          status: ${{ inputs.play_draft && 'draft' || 'completed' }}

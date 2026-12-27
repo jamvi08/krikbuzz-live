@@ -1,0 +1,54 @@
+# Builds the Android app the way a release does, so that a change that breaks it shows up at once.
+# It needs no secrets: the APK is signed with the debug key. It installs on any phone, but not on
+# top of the app from Google Play. Find it at the foot of the run, for 7 days.
+name: android-build
+on:
+  pull_request:
+    paths: ["app/**", ".github/workflows/android-build.yml"]
+  push:
+    branches: [main]
+    paths: ["app/**", ".github/workflows/android-build.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+# A new push makes the build of the one before it pointless.
+concurrency:
+  group: android-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    name: Release APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults: { run: { working-directory: app } }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm, cache-dependency-path: app/package-lock.json }
+      - uses: actions/setup-java@v4
+        with: { distribution: zulu, java-version: "17" }
+      - run: npm ci
+      # The android folder is not in git: app.json and the plugins make it.
+      - run: npx expo prebuild --platform android --no-install
+      - run: ./gradlew assembleRelease
+        working-directory: app/android
+
+      # Expo leaves out a module it cannot find without a word, and then the app has no stadium.
+      - name: Check that our own modules are in the app
+        run: |
+          names="$(grep -rhoE --include='*.kt' '^ *Name\("[A-Za-z]+' modules | sed 's/.*"//')"
+          [ -n "$names" ] || { echo "::error::Found none of our modules in app/modules"; exit 1; }
+          unzip -qo android/app/build/outputs/apk/release/app-release.apk 'classes*.dex' -d "$RUNNER_TEMP/dex"
+          for name in $names; do
+            grep -qaF "$name" "$RUNNER_TEMP"/dex/*.dex || { echo "::error::Not in the app: $name"; exit 1; }
+            echo "$name is in the app"
+          done
+          mv android/app/build/outputs/apk/release/app-release.apk krikbuzz-test.apk
+          ls -lh krikbuzz-test.apk
+      - uses: actions/upload-artifact@v7
+        with:
+          path: app/krikbuzz-test.apk
+          archive: false # the .apk itself, not a zip, so that a phone can open it
+          retention-days: 7
+          if-no-files-found: error

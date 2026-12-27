@@ -1,0 +1,34 @@
+# Checks the phone app. The website and the server have their own tests, in main.yml.
+name: ci
+on:
+  pull_request:
+  push:
+    branches: [main]
+    # The app borrows the rules of the match from the website.
+    paths: ["app/**", "web/src/**", ".github/workflows/ci.yml"]
+  workflow_call: # publish.yml checks everything first
+permissions:
+  contents: read
+
+jobs:
+  app:
+    name: App tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults: { run: { working-directory: app } }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            app/package-lock.json
+      - run: npm ci --ignore-scripts # what the files of the website are checked against
+        working-directory: .
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - name: Bundle the app for both kinds of phone
+        run: npx expo export --platform android --platform ios --output-dir "$RUNNER_TEMP/app"

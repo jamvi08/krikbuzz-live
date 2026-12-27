@@ -4,13 +4,22 @@
     "slug": "krikbuzz",
     "version": "1.0.0",
     "platforms": [
-      "android"
+      "android",
+      "ios"
     ],
     "scheme": "krikbuzz",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "backgroundColor": "#f6f9fc",
     "icon": "./assets/icon.png",
+    "ios": {
+      "bundleIdentifier": "live.hyperfluid.krikbuzz",
+      "buildNumber": "1",
+      "supportsTablet": false,
+      "config": {
+        "usesNonExemptEncryption": false
+      }
+    },
     "android": {
       "package": "live.hyperfluid.krikbuzz",
       "versionCode": 1,
@@ -84,6 +93,14 @@
                 ]
               }
             ]
+          },
+          "ios": {
+            "fonts": [
+              "./node_modules/@expo-google-fonts/saira-condensed/800ExtraBold/SairaCondensed_800ExtraBold.ttf",
+              "./node_modules/@expo-google-fonts/albert-sans/400Regular/AlbertSans_400Regular.ttf",
+              "./node_modules/@expo-google-fonts/albert-sans/500Medium/AlbertSans_500Medium.ttf",
+              "./node_modules/@expo-google-fonts/jetbrains-mono/500Medium/JetBrainsMono_500Medium.ttf"
+            ]
           }
         }
       ],
@@ -97,7 +114,9 @@
       ],
       "expo-secure-store",
       "expo-status-bar",
-      "expo-asset"
+      "expo-asset",
+      "./plugins/withAndroidReleaseSigning.js",
+      "./plugins/withIosReleaseSigning.js"
     ],
     "experiments": {
       "reactCompiler": true,

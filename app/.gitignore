@@ -3,6 +3,9 @@ node_modules/
 android/
 !modules/*/android/
 modules/*/android/build/
+ios/
+!modules/*/ios/
+modules/*/ios/crowd/
 dist/
 *.apk
 *.aab

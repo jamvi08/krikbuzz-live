@@ -1,0 +1,44 @@
+# Puts the website online again by hand, for when the server had a problem. Nobody needs it after a
+# change: main.yml tests and deploys every push by itself. It uses the same secrets as main.yml.
+name: deploy
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+# Takes turns with main.yml, so that two versions never go online at once.
+concurrency:
+  group: ${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  site:
+    name: Put it online
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check that the newest version passed its tests
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          run="$(gh run list -w main.yml -b main -e push -L 1 --json databaseId --jq '.[0].databaseId')"
+          tests="$(gh run view "$run" --json jobs --jq '[.jobs[] | select(.name | endswith("tests")) | .conclusion] | unique | join(" ")')"
+          [ "$tests" = success ] || { echo "::error::The newest tests did not pass (${tests:-none}). Run main.yml again first"; exit 1; }
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - name: Deploy
+        env:
+          KEY: ${{ secrets.DEPLOY_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          SERVER: ${{ secrets.DEPLOY_SERVER }}
+        run: |
+          umask 077
+          mkdir -p ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/id_ed25519
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          npm run deploy -- "ubuntu@$SERVER"

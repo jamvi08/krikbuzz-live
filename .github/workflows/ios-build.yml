@@ -1,0 +1,80 @@
+# Builds the iPhone app for the simulator, opens it there and films it. It needs no secrets. Nobody
+# needs a Mac with Xcode to see the app on an iPhone: the film is at the foot of the run, for 7 days.
+name: ios-build
+on:
+  pull_request:
+    paths: ["app/**", ".github/workflows/ios-build.yml"]
+  push:
+    branches: [main]
+    paths: ["app/**", ".github/workflows/ios-build.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ios-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  simulator:
+    name: Simulator
+    runs-on: macos-26
+    timeout-minutes: 60
+    defaults: { run: { working-directory: app } }
+    env:
+      BUILT: ${{ github.workspace }}/built
+      FILM: ${{ github.workspace }}/film
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm, cache-dependency-path: app/package-lock.json }
+      - run: npm ci
+      # The ios folder is not in git: app.json and the plugins make it. This installs the pods too.
+      - run: CI=1 npx expo prebuild --platform ios
+      - name: Build
+        run: |
+          xcodebuild -version
+          workspace="$(ls -d ios/*.xcworkspace)"
+          xcodebuild build -quiet -workspace "$workspace" -scheme "$(basename "$workspace" .xcworkspace)" -configuration Release \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath "$BUILT" \
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO
+
+      # Expo leaves out a module it cannot find without a word, and then the app has no stadium.
+      - name: Check that our own modules are in the app
+        run: |
+          names="$(grep -rhoE --include='*.swift' 'class [A-Za-z]+: Module' modules | sed -E 's/class ([A-Za-z]+):.*/\1/')"
+          [ -n "$names" ] || { echo "::error::Found none of our modules in app/modules"; exit 1; }
+          for name in $names; do
+            grep -q "$name\.self" ios/Pods/Target\ Support\ Files/Pods-*/ExpoModulesProvider.swift || { echo "::error::Not in the app: $name"; exit 1; }
+            echo "$name is in the app"
+          done
+
+      - name: Open it and film it
+        run: |
+          mkdir -p "$FILM"
+          app="$(node -p "require('./app.json').expo.ios.bundleIdentifier")"
+          phone="$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | test("^iPhone [0-9]+$"))][0].udid')"
+          xcrun simctl bootstatus "$phone" -b
+          xcrun simctl install "$phone" "$BUILT"/Build/Products/Release-iphonesimulator/*.app
+          # Otherwise the phone asks before it follows a link of the app.
+          xcrun simctl spawn "$phone" defaults write com.apple.launchservices.schemeapproval 'com.apple.CoreSimulator.CoreSimulatorBridge-->krikbuzz' "$app"
+          xcrun simctl launch "$phone" "$app"
+          xcrun simctl io "$phone" recordVideo --codec h264 --force "$FILM/live.mp4" & film=$!
+          sleep 60
+          kill -INT "$film"; wait "$film" || true
+          for tab in predict chat ask account; do
+            xcrun simctl openurl "$phone" "krikbuzz:///$tab"
+            sleep 4
+            xcrun simctl io "$phone" screenshot "$FILM/$tab.png"
+          done
+          # An app that has crashed is no longer in this list.
+          xcrun simctl spawn "$phone" launchctl list | grep -F "$app" || { echo "::error::The app is no longer running"; exit 1; }
+      - name: Keep what a crash left behind
+        if: failure()
+        run: cp ~/Library/Logs/DiagnosticReports/*.ips "$FILM" 2>/dev/null || true
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: iphone
+          path: film
+          retention-days: 7
+          if-no-files-found: ignore

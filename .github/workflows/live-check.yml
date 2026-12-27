@@ -1,0 +1,55 @@
+# Watches the live match on the real site from outside, like a few fans would: every 12 hours, and
+# after a publish or a deploy. When something is wrong the run fails, and GitHub sends an email.
+#
+# Secrets, both optional: WHATSAPP_NOTIFY_URL and WHATSAPP_NOTIFY_TOKEN, a relay that passes a text
+# on to WhatsApp. It gets one after every publish and deploy, and from the 12-hourly run only when
+# something is wrong. From sattle-tech/sattle: see app/scripts/LICENSE-sattle.
+name: live-check
+on:
+  workflow_run:
+    workflows: [publish, deploy]
+    types: [completed]
+    branches: [main]
+  schedule:
+    - cron: "30 3,15 * * *" # 9:00 and 21:00 in India
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: live-check
+  cancel-in-progress: false
+
+jobs:
+  live:
+    name: hyperfluid.live
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      BEFORE: ${{ github.event.workflow_run.name }}
+      ENDED: ${{ github.event.workflow_run.conclusion }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - name: Watch the match with 5 fans
+        id: watch
+        run: npm run check:live -- https://hyperfluid.live 5 15
+      - name: Tell WhatsApp
+        if: ${{ !cancelled() }}
+        env:
+          URL: ${{ secrets.WHATSAPP_NOTIFY_URL }}
+          TOKEN: ${{ secrets.WHATSAPP_NOTIFY_TOKEN }}
+          SITE: ${{ steps.watch.outcome }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          [ -n "$URL" ] && [ -n "$TOKEN" ] || { echo "No WhatsApp relay is set."; exit 0; }
+          [ "$SITE" = success ] && text="The live match works." || text="The live match has a problem: $RUN"
+          [ -z "$BEFORE" ] || text="Krikbuzz Live $BEFORE: $ENDED. $text"
+          [ -n "$BEFORE" ] || [ "$SITE" != success ] || exit 0
+          jq -n --arg text "$text" '{text: $text}' |
+            curl -fsS --retry 3 --retry-all-errors --max-time 30 -A krikbuzz-live-check -H "Authorization: Bearer $TOKEN" \
+              -H 'Content-Type: application/json' --data @- "$URL"
+      - name: Pass on that the publish or deploy failed
+        if: env.ENDED == 'failure'
+        run: echo "::error::The $BEFORE before this check failed"; exit 1

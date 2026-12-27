@@ -6,7 +6,7 @@
   "scripts": {
     "start": "expo start",
     "android": "expo run:android",
-    "test": "vitest run",
+    "test": "vitest run && node --test scripts/*.test.mjs",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
@@ -46,11 +46,9 @@
   },
   "expo": {
     "autolinking": {
-      "android": {
-        "exclude": [
-          "@expo/ui"
-        ]
-      }
+      "exclude": [
+        "@expo/ui"
+      ]
     }
   },
   "overrides": {

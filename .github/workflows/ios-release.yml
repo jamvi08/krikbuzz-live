@@ -1,0 +1,164 @@
+# Builds the iPhone app, uploads it to App Store Connect and sends it on: to the testers in
+# TestFlight, or to Apple's review for the App Store. publish.yml runs this after the Android app,
+# with the same version. Started by hand it takes the version of the newest tag.
+#
+# Secrets:
+#   IOS_DIST_CERT_P12_BASE64, IOS_DIST_CERT_PASSWORD   an Apple Distribution certificate with its key
+#   IOS_PROFILE_BASE64   an App Store profile for live.hyperfluid.krikbuzz
+#   ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8   an App Store Connect API key with the role App Manager
+# From sattle-tech/sattle: see app/scripts/LICENSE-sattle.
+name: ios-release
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "Who gets it: your own testers, outside testers, or everybody in the App Store. Apple reviews the last two"
+        required: true
+        default: internal
+        type: choice
+        options: [internal, external, production]
+      release_notes:
+        description: "What is new. Empty: the commits for testers, a general line for the App Store"
+        type: string
+        default: ""
+  workflow_call:
+    inputs:
+      version: { type: string, required: true }
+      build_number: { type: string, required: true }
+      target: { type: string, required: true }
+      release_notes: { type: string, default: "" }
+permissions:
+  contents: read
+concurrency:
+  group: ios-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build and upload
+    runs-on: macos-26
+    timeout-minutes: 75
+    outputs:
+      skip: ${{ steps.secrets.outputs.skip }}
+      version: ${{ steps.version.outputs.version }}
+      build_number: ${{ steps.version.outputs.build_number }}
+    steps:
+      - name: Check the secrets
+        id: secrets
+        env:
+          IOS_DIST_CERT_P12_BASE64: ${{ secrets.IOS_DIST_CERT_P12_BASE64 }}
+          IOS_DIST_CERT_PASSWORD: ${{ secrets.IOS_DIST_CERT_PASSWORD }}
+          IOS_PROFILE_BASE64: ${{ secrets.IOS_PROFILE_BASE64 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          CALLED: ${{ inputs.version }}
+        run: |
+          names=(IOS_DIST_CERT_P12_BASE64 IOS_DIST_CERT_PASSWORD IOS_PROFILE_BASE64 ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8)
+          missing=()
+          for name in "${names[@]}"; do [ -n "${!name}" ] || missing+=("$name"); done
+          # Until they are there, publish.yml only sends out the Android app.
+          if [ -n "$CALLED" ] && [ "${#missing[@]}" -eq "${#names[@]}" ]; then
+            echo "::notice::The secrets for the iPhone app are not set, so this release is for Android only."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          for name in ${missing[@]+"${missing[@]}"}; do echo "::error::Missing GitHub secret $name"; done
+          [ "${#missing[@]}" -eq 0 ]
+      - uses: actions/checkout@v7
+        if: steps.secrets.outputs.skip != 'true'
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v7
+        if: steps.secrets.outputs.skip != 'true'
+        with: { node-version: 24, cache: npm, cache-dependency-path: app/package-lock.json }
+
+      - name: Choose the version
+        id: version
+        if: steps.secrets.outputs.skip != 'true'
+        env:
+          VERSION: ${{ inputs.version }}
+          BUILD: ${{ inputs.build_number }}
+        run: |
+          [ "$GITHUB_REF" = refs/heads/main ] || { echo "::error::Releases are made from main, not from $GITHUB_REF_NAME"; exit 1; }
+          if [ -z "$VERSION" ]; then
+            last="$(git tag -l 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -n1)"
+            VERSION="${last#v}"
+            VERSION="${VERSION:-$(node -p "require('./app/package.json').version")}"
+            BUILD=$(($(date +%s) / 60)) # the clock that android-release.yml uses too
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "build_number=$BUILD" >> "$GITHUB_OUTPUT"
+      - run: npm ci
+        if: steps.secrets.outputs.skip != 'true'
+        working-directory: app
+
+      - name: Build and upload
+        if: steps.secrets.outputs.skip != 'true'
+        env:
+          IOS_DIST_CERT_P12_BASE64: ${{ secrets.IOS_DIST_CERT_P12_BASE64 }}
+          IOS_DIST_CERT_PASSWORD: ${{ secrets.IOS_DIST_CERT_PASSWORD }}
+          IOS_PROFILE_BASE64: ${{ secrets.IOS_PROFILE_BASE64 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          VERSION_NAME: ${{ steps.version.outputs.version }}
+          BUILD_NUMBER: ${{ steps.version.outputs.build_number }}
+        run: |
+          # The certificate goes into a keychain of its own, which is gone at the end.
+          keys="$(mktemp -d)"
+          keychain="$keys/signing.keychain-db"
+          trap 'security delete-keychain "$keychain" 2> /dev/null || true; rm -rf "$keys"' EXIT
+          password="$(openssl rand -base64 24)"
+          base64 --decode <<< "$IOS_DIST_CERT_P12_BASE64" > "$keys/dist.p12"
+          base64 --decode <<< "$IOS_PROFILE_BASE64" > "$keys/app.mobileprovision"
+          printf '%s\n' "$ASC_KEY_P8" > "$keys/AuthKey_$ASC_KEY_ID.p8"
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          security import "$keys/dist.p12" -P "$IOS_DIST_CERT_PASSWORD" -A -t cert -f pkcs12 -k "$keychain"
+          security set-key-partition-list -S apple-tool:,apple: -k "$password" "$keychain" > /dev/null
+          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+          export PROVISIONING_PROFILE="$keys/app.mobileprovision" ASC_KEY_PATH="$keys/AuthKey_$ASC_KEY_ID.p8"
+          app/scripts/ios-release.sh
+
+  # Waits until Apple has processed the upload, 5 to 30 minutes as a rule, and sends it on. If this
+  # fails, run it again alone: it goes on where it stopped, without another build.
+  submit:
+    name: Send to ${{ inputs.target }}
+    needs: release
+    if: needs.release.outputs.skip != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v7
+        with: { node-version: 24 }
+      - name: Write what is new
+        env:
+          NOTES: ${{ inputs.release_notes }}
+          TARGET: ${{ inputs.target }}
+        run: |
+          file="$RUNNER_TEMP/notes.txt"
+          if [ -n "$NOTES" ]; then
+            printf '%s\n' "$NOTES" > "$file"
+          elif [ "$TARGET" != production ]; then
+            before="$(git describe --tags --abbrev=0 --match='v*' HEAD^ 2>/dev/null || true)"
+            git log "${before:+$before..}HEAD" --pretty='- %s' -- app > "$file"
+          fi
+          [ -s "$file" ] || echo 'Fixes and improvements.' > "$file"
+          cat "$file"
+      - name: Send it on
+        env:
+          TARGET: ${{ inputs.target }}
+          VERSION_NAME: ${{ needs.release.outputs.version }}
+          BUILD_NUMBER: ${{ needs.release.outputs.build_number }}
+          RELEASE_NOTES_FILE: ${{ runner.temp }}/notes.txt
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          export ASC_KEY_PATH="$RUNNER_TEMP/AuthKey.p8"
+          printf '%s\n' "$ASC_KEY_P8" > "$ASC_KEY_PATH"
+          trap 'rm -f "$ASC_KEY_PATH"' EXIT
+          node app/scripts/app-store-submit.mjs

@@ -1,0 +1,64 @@
+# Sends out a new version of the phone app: checks it, builds the Android app for Google Play, then
+# the iPhone app, as the same version, for TestFlight or the App Store. The website is not part of
+# this: main.yml has put it online already, when the change reached main.
+#
+# The secrets are listed in android-release.yml and ios-release.yml. Without those for the iPhone it
+# sends out the Android app alone. From sattle-tech/sattle: see app/scripts/LICENSE-sattle.
+name: publish
+on:
+  workflow_dispatch:
+    inputs:
+      bump_type:
+        description: "Which part of the version goes up (none: the newest version again)"
+        required: true
+        default: patch
+        type: choice
+        options: [none, patch, minor, major]
+      track:
+        description: "Android: who gets it on Google Play"
+        required: true
+        default: internal
+        type: choice
+        options: [internal, alpha, beta, production]
+      play_draft:
+        description: "Android: only a draft. Needed until the first version is out on Google Play"
+        type: boolean
+        default: false
+      ios_target:
+        description: "iPhone: your own testers, outside testers, or the App Store. Apple reviews the last two"
+        required: true
+        default: internal
+        type: choice
+        options: [internal, external, production]
+      release_notes:
+        description: "iPhone: what is new. Empty: the commits for testers, a general line for the App Store"
+        type: string
+        default: ""
+permissions:
+  contents: read
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+  android:
+    needs: ci
+    uses: ./.github/workflows/android-release.yml
+    permissions:
+      contents: write # for the tag and the release
+    secrets: inherit
+    with:
+      bump_type: ${{ inputs.bump_type }}
+      track: ${{ inputs.track }}
+      play_draft: ${{ inputs.play_draft }}
+  ios:
+    needs: android
+    uses: ./.github/workflows/ios-release.yml
+    secrets: inherit
+    with:
+      version: ${{ needs.android.outputs.version }}
+      build_number: ${{ needs.android.outputs.version_code }}
+      target: ${{ inputs.ios_target }}
+      release_notes: ${{ inputs.release_notes }}

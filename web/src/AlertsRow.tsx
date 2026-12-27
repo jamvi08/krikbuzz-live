@@ -11,8 +11,8 @@ export function AlertsRow({ alerts, signedIn }: { alerts: Alerts; signedIn: bool
   const { state, busy, problem, toggle } = alerts;
   if (state === 'unavailable') return null;
   return (
-    <section className="block" aria-labelledby="alerts-title">
-      <div className="alerts">
+    <section className="setting" aria-labelledby="alerts-title">
+      <div className="setting__row">
         <h2 id="alerts-title">Wicket alerts</h2>
         {state === 'off' && !signedIn ? (
           <a className="btn" href="#account">

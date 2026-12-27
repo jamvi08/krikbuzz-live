@@ -1,7 +1,9 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import type { LiveView } from './live.ts';
+import { MomentBand, useMoment } from './Moment.tsx';
+import type { Moment } from './moments.ts';
 import type { SavedMatch } from './saved.ts';
-import { ballSymbol, currentInnings, describeBall, oversText, plural, runRate, symbolName, teamById } from './scoring.ts';
+import { ballSymbol, currentInnings, describeBall, oversText, plural, runRate, situation, surname, symbolName, teamById } from './scoring.ts';
 import { Batters, Bowlers, Scorecard } from './Scorecard.tsx';
 import type { Ball, Innings, InningsSummary, MatchInfo, MatchState } from './types.ts';
 
@@ -11,11 +13,14 @@ interface Props {
   /** What to show instead when the live match cannot be reached. */
   saved?: SavedMatch | null;
   offline?: boolean;
-  /** The switch for wicket alerts. */
-  alerts?: ReactNode;
+  /** The team this fan is with, which decides what is good news. */
+  team?: string | null;
+  /** Their team, wicket alerts and the lock screen. */
+  settings?: ReactNode;
 }
 
-export function LiveScreen({ view, retry, saved = null, offline = false, alerts }: Props) {
+export function LiveScreen({ view, retry, saved = null, offline = false, team = null, settings }: Props) {
+  const moment = useMoment(view, team);
   const { match, state, balls, lines, summary, lastResult } = view.state || !saved ? view : saved;
   if (match && state) {
     const old = !view.state || (view.status !== 'live' && (offline || view.failures >= 3));
@@ -23,10 +28,10 @@ export function LiveScreen({ view, retry, saved = null, offline = false, alerts 
     return (
       <div className="live">
         <div>
-          <Score match={match} state={state} lastResult={lastResult} from={old ? balls[0]?.ts : undefined} />
+          <Score match={match} state={state} lastResult={lastResult} from={old ? balls[0]?.ts : undefined} moment={moment} />
           <ThisOver inn={inn} />
           <AtTheCrease inn={inn} />
-          {!old && alerts}
+          {!old && settings && <div className="settings">{settings}</div>}
           {summary && <Summary summary={summary} loop={state.loop} />}
           <Scorecard match={match} state={state} />
         </div>
@@ -76,33 +81,23 @@ interface ScoreProps {
   lastResult: LiveView['lastResult'];
   /** Set when this is not live: the time of the last ball we know of. */
   from?: string;
+  moment: Moment | null;
 }
 
-function Score({ match, state, lastResult, from }: ScoreProps) {
+function Score({ match, state, lastResult, from, moment }: ScoreProps) {
   const inn = currentInnings(state);
   const batting = teamById(match, inn.batting);
   const left = match.overs * 6 - inn.balls;
 
-  let situation = state.result;
-  let facts: [string, string | number][];
-  if (inn.target === null) {
-    situation ??= inn.done
-      ? `${teamById(match, inn.bowling).name} need ${inn.runs + 1} to win`
-      : `${batting.name} are batting first`;
-    facts = [
-      ['Run rate', runRate(inn.runs, inn.balls).toFixed(2)],
-      ['Balls left', left],
-      ['Extras', Object.values(inn.extras).reduce((sum, n) => sum + n, 0)],
-    ];
-  } else {
-    const need = inn.target - inn.runs;
-    situation ??= `Need ${need} from ${plural(left, 'ball')}`;
-    facts = [
-      ['Run rate', runRate(inn.runs, inn.balls).toFixed(2)],
-      state.result ? ['Balls left', left] : ['Required', runRate(need, left).toFixed(2)],
-      ['Target', inn.target],
-    ];
-  }
+  const rate: [string, string] = ['Run rate', runRate(inn.runs, inn.balls).toFixed(2)];
+  const facts: [string, string | number][] =
+    inn.target === null
+      ? [rate, ['Balls left', left], ['Extras', Object.values(inn.extras).reduce((sum, n) => sum + n, 0)]]
+      : [
+          rate,
+          state.result ? ['Balls left', left] : ['Required', runRate(inn.target - inn.runs, left).toFixed(2)],
+          ['Target', inn.target],
+        ];
 
   // A new match starts seconds after the last one ends, so its result stays up for two overs.
   const showLast = lastResult?.loop === state.loop - 1 && inn.number === 1 && inn.balls < 12;
@@ -125,7 +120,7 @@ function Score({ match, state, lastResult, from }: ScoreProps) {
           {oversText(inn.balls)} <span>overs</span>
         </span>
       </p>
-      <p className="score__need">{situation}</p>
+      <p className="score__need">{situation(match, state)}</p>
       {showLast && <p className="score__last">Last match: {lastResult!.text}</p>}
       <dl className="facts">
         {facts.map(([label, value]) => (
@@ -135,6 +130,7 @@ function Score({ match, state, lastResult, from }: ScoreProps) {
           </div>
         ))}
       </dl>
+      {moment && <MomentBand key={moment.seq} moment={moment} />}
     </section>
   );
 }
@@ -199,7 +195,6 @@ function Summary({ summary, loop }: { summary: InningsSummary; loop: number }) {
 }
 
 const PAGE = 30;
-const surname = (name: string) => name.slice(name.lastIndexOf(' ') + 1);
 
 function Feed({ match, inn, balls, lines }: { match: MatchInfo; inn: Innings; balls: Ball[]; lines: LiveView['lines'] }) {
   const [count, setCount] = useState(PAGE);

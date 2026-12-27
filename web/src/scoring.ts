@@ -16,6 +16,8 @@ export const teamById = (match: MatchInfo, id: string): Team =>
 
 export const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
+export const surname = (name: string) => name.slice(name.lastIndexOf(' ') + 1);
+
 function newInnings(match: MatchInfo, number: 1 | 2, batting: Team, bowling: Team, target: number | null): Innings {
   const [first, second] = batting.players;
   const line = (name: string) => ({ name, runs: 0, balls: 0, fours: 0, sixes: 0, out: null });
@@ -164,6 +166,16 @@ function resultText(match: MatchInfo, chase: Innings): string {
   }
   if (chase.runs === target - 1) return 'Match tied';
   return `${teamById(match, chase.bowling).name} won by ${plural(target - 1 - chase.runs, 'run')}`;
+}
+
+/** Where the match stands, in a few words. */
+export function situation(match: MatchInfo, state: MatchState): string {
+  if (state.result) return state.result;
+  const inn = currentInnings(state);
+  if (inn.target !== null) return `Need ${inn.target - inn.runs} from ${plural(match.overs * 6 - inn.balls, 'ball')}`;
+  return inn.done
+    ? `${teamById(match, inn.bowling).name} need ${inn.runs + 1} to win`
+    : `${teamById(match, inn.batting).name} are batting first`;
 }
 
 /** Short label for the "this over" strip: 0, 1, 4, 6, W, wd, 2wd, nb, 4nb, 1b, 2lb. */

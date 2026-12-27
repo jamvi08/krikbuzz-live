@@ -59,7 +59,11 @@ The AI never writes a number or a name. It writes blanks, and code fills them in
 - **Innings summaries.** When an innings ends, the AI writes two sentences and three highlights, again with blanks. If it breaks a rule twice, code writes a plain summary from the same facts, and the page does not say that an AI wrote it.
 - **Ask the match.** The AI only works out what is being asked, and picks it from a fixed list such as `top_scorer` or `wicket`. Code looks up the answer and writes the sentence. A question that nothing on the list fits is refused, so no trick in a question can put a number into an answer. The most common questions need no AI at all. A fan can ask 10 questions a minute.
 
-## Offline, alerts and voice
+## Your team
+
+On the first visit the page asks which team the fan is with, and keeps the answer on the phone. Every four, six and wicket then plays on the scoreboard as good or bad news for that team: a six by the other side is not a celebration. The new score stays readable all the time. Balls that were missed, or fell while the app was hidden, are not played, and phones set to reduce motion get a still version. The rule for what is good news is in `web/src/moments.ts`.
+
+## Offline, alerts, lock screen and voice
 
 - **Offline scorecard.** `web/sw.js` is a service worker: a small program the browser keeps even when no page is open. On the first visit it stores the app itself. The page saves the last scorecard, balls and commentary every 10 seconds and whenever it leaves the screen. Without a network the app opens as usual, and a label says from when the score is. A new version of the app is used at once, and the old one is thrown away.
 - **Wicket alerts.** A signed-in fan turns them on on the Live screen. The browser gives us an address at its maker (Google, Apple, Mozilla or Microsoft), and the server that bowls sends every wicket there. Messages are locked with a key only that phone has (RFC 8291) and signed with ours, so nobody else can send alerts to our fans.
@@ -67,8 +71,9 @@ The AI never writes a number or a name. It writes blanks, and code fills them in
   - Phones tell us where to send alerts, so the server only accepts addresses of the four makers. Otherwise anyone could make it call any address.
   - Alerts are sent beside the match: a slow phone or a slow Google never delays a ball.
   - On an iPhone the page has to be on the Home Screen first. That is Apple's rule, and the page says so.
+- **Lock screen score.** Only native apps can put a box of their own on a locked phone. But any page can play sound, and phones show what is playing there. So while a fan has this on, the page plays a track nobody can hear and writes the score where the name of the song goes, after every ball. Playing sound also keeps the page awake, so the live connection stays open. If the connection drops, the card says so and gives the time of the score. It stops other music, and it ends by itself after three hours.
 - **Voice Ask.** The browser turns speech into text and reads the answer out. Our server only sees the text, so the same rules against made-up numbers apply. In browsers that cannot listen, such as Firefox, there is no microphone button. Chrome and Safari may send the sound to Google or Apple to understand it.
-- Browsers allow all three only over HTTPS, and on `localhost`.
+- Browsers allow the offline scorecard, alerts and voice only over HTTPS, and on `localhost`.
 
 ## Where things are
 

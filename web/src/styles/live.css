@@ -4,7 +4,7 @@
 .note { margin-top: var(--space-sm); color: var(--color-muted); font-size: var(--text-sm); }
 
 /* The one dark band, tucked against the bar and the edges of the screen. */
-.score { margin: calc(var(--space-md) * -1) calc(var(--space-md) * -1) 0; padding: var(--space-lg) var(--space-md); background: var(--color-ink); color: var(--color-paper); }
+.score { position: relative; margin: calc(var(--space-md) * -1) calc(var(--space-md) * -1) 0; padding: var(--space-lg) var(--space-md); background: var(--color-ink); color: var(--color-paper); }
 .score h1 { font-size: var(--text-lg); }
 .score__venue { margin-top: var(--space-2xs); color: var(--color-on-ink-2); font-size: var(--text-sm); }
 .score__line { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2xs) var(--space-sm); margin-top: var(--space-lg); }
@@ -62,7 +62,11 @@
 
 .feed__by { margin: calc(var(--space-2xs) * -1) 0 var(--space-xs); }
 
-.alerts { display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); }
+/* The fan's own choices: team, alerts, lock screen. */
+.settings { margin-top: var(--space-xl); border-block: var(--rule-bar) solid var(--color-rule-2); }
+.setting { padding-block: var(--space-md); }
+.setting + .setting { border-top: var(--rule-hair) solid var(--color-rule); }
+.setting__row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); }
 
 .summary__score { margin-bottom: var(--space-sm); font-weight: 500; }
 .summary__score span { margin-left: var(--space-2xs); font-family: var(--font-outlier); }

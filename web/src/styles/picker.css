@@ -1,0 +1,23 @@
+/* The sheet that asks which team the fan is with: from the foot of a phone, in the middle of a wide screen. */
+.picker { width: 100%; max-width: var(--app-width); margin: auto auto 0; padding: 0; border: 0; border-top: 4px solid var(--color-accent); background: var(--color-paper); color: var(--color-ink); overscroll-behavior: contain; }
+.picker::backdrop { background: var(--color-ink); opacity: 0.7; }
+.picker[open] { animation: picker-in var(--dur-long) var(--ease-out); }
+@keyframes picker-in { from { transform: translateY(100%); } }
+html:has(.picker[open]) { overflow: hidden; }
+
+.picker__sheet { display: grid; gap: var(--space-sm); padding: var(--space-lg) var(--space-md) calc(var(--space-md) + env(safe-area-inset-bottom)); }
+.picker h2 { font-size: var(--text-2xl); }
+.picker p { margin-bottom: var(--space-xs); color: var(--color-muted); }
+.picker__team { display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); min-height: 72px; padding: 0 var(--space-md); border: var(--rule-bar) solid var(--color-ink); border-radius: var(--radius); background: transparent; color: var(--color-ink); font: var(--display-weight) var(--text-xl)/1.05 var(--font-display); text-align: left; text-transform: uppercase; cursor: pointer; transition: background-color var(--dur-short) var(--ease-out); }
+.picker__team:hover { background: var(--color-paper-2); }
+.picker__team:active { transform: translateY(1px); }
+.picker__team[aria-pressed="true"] { background: var(--color-accent); color: var(--color-accent-ink); }
+.picker__short { color: var(--color-muted); }
+.picker__team[aria-pressed="true"] .picker__short { color: inherit; }
+.picker__none { min-height: 48px; border: 0; background: transparent; color: var(--color-ink); font-weight: 500; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.16em; cursor: pointer; }
+.picker__none[aria-pressed="true"] { text-decoration-thickness: 3px; text-decoration-color: var(--color-accent-deep); }
+
+@media (min-width: 60rem) {
+  .picker { max-width: 30rem; margin: auto; }
+  .picker__sheet { padding: var(--space-lg); }
+}

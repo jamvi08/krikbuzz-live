@@ -6,12 +6,16 @@ import { AskScreen } from './AskScreen.tsx';
 import { ChatScreen } from './ChatScreen.tsx';
 import type { LiveView } from './live.ts';
 import { LiveScreen } from './LiveScreen.tsx';
+import { useLockScreen } from './lockscreen.ts';
+import { LockScreenRow } from './LockScreenRow.tsx';
 import { usePicks } from './predictions.ts';
 import { PredictScreen } from './PredictScreen.tsx';
 import { useQuestions } from './questions.ts';
 import { useSavedMatch } from './saved.ts';
 import { currentInnings, oversText, teamById } from './scoring.ts';
 import { checkSession, useAccount, type User } from './session.ts';
+import { NEUTRAL, useTeam } from './team.ts';
+import { TeamPicker, TeamRow } from './TeamPicker.tsx';
 import { useLiveMatch } from './useLiveMatch.ts';
 
 const TABS = [
@@ -64,6 +68,9 @@ export function App() {
   const saved = useSavedMatch(view);
   const alerts = useAlerts(view.match?.id, user);
   const [notice, say] = useNotice();
+  const { team, choose } = useTeam();
+  const [choosing, setChoosing] = useState(false);
+  const lockScreen = useLockScreen(view, team);
   useScoreInTitle(view);
   useEffect(() => void checkSession(), []);
   useEffect(() => {
@@ -90,6 +97,14 @@ export function App() {
   useEffect(() => {
     if (caughtUp) say(`Caught up on ${caughtUp.count} missed ${caughtUp.count === 1 ? 'ball' : 'balls'}`);
   }, [caughtUp, say]);
+
+  const pick = (id: string | null) => {
+    setChoosing(false);
+    if (id === null && team !== null) return; // they looked and kept their team
+    choose(id ?? NEUTRAL);
+    const name = view.match?.teams.find((t) => t.id === id)?.name;
+    if (name) say(`You are with ${name}`);
+  };
 
   const skip = (event: MouseEvent) => {
     event.preventDefault(); // the address belongs to the tabs
@@ -122,7 +137,20 @@ export function App() {
       </header>
       <main id="main" ref={main} tabIndex={-1}>
         {screen === 'live' ? (
-          <LiveScreen view={view} retry={retry} saved={saved} offline={offline} alerts={<AlertsRow alerts={alerts} signedIn={user !== null} />} />
+          <LiveScreen
+            view={view}
+            retry={retry}
+            saved={saved}
+            offline={offline}
+            team={team}
+            settings={
+              <>
+                <TeamRow match={view.match} team={team} onChange={() => setChoosing(true)} />
+                <AlertsRow alerts={alerts} signedIn={user !== null} />
+                <LockScreenRow lockScreen={lockScreen} />
+              </>
+            }
+          />
         ) : screen === 'predict' ? (
           <PredictScreen view={view} retry={retry} user={user} picks={picks} />
         ) : screen === 'chat' ? (
@@ -133,6 +161,7 @@ export function App() {
           <AccountScreen mode={screen} onSignedIn={signedIn} onSignedOut={() => main.current!.focus()} />
         )}
       </main>
+      {screen === 'live' && view.match && (team === null || choosing) && <TeamPicker match={view.match} team={team} onPick={pick} />}
     </div>
   );
 }

@@ -30,7 +30,7 @@ beforeAll(async () => {
 const live = (): LiveView => ({ ...NOTHING, status: 'live', match, state, balls, lines: new Map(balls.map(({ seq }) => [seq, `line ${seq}`])) });
 
 const screen = (view: LiveView, more: { saved?: SavedMatch | null; offline?: boolean } = {}) =>
-  renderToStaticMarkup(<LiveScreen view={view} retry={() => {}} alerts={<p>switch</p>} {...more} />);
+  renderToStaticMarkup(<LiveScreen view={view} retry={() => {}} settings={<p>switch</p>} {...more} />);
 
 it('brings back the scorecard it saved', () => {
   expect(loadMatch()).toBeNull();
@@ -47,7 +47,7 @@ it('brings back the scorecard it saved', () => {
   expect(page).toMatch(/No connection\. Score from .*\d/);
   expect(page).toContain(`${balls[0]!.score.runs}/${balls[0]!.score.wickets}`);
   expect(page).toContain(`line ${balls[0]!.seq}<`);
-  expect(page).not.toContain('switch'); // alerts cannot be changed without a network
+  expect(page).not.toContain('switch'); // nothing here works without a network
   expect(page).not.toContain('aria-live'); // an old wicket is not news
 });
 

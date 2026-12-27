@@ -1,0 +1,82 @@
+/* Four, six and wicket, on top of the scoreboard. Good news sweeps in from the side in the
+   accent colour; bad news comes down like a shutter in grey. Only transforms, clips and
+   opacity move, which phones can do without redrawing the page. */
+.moment { position: absolute; inset: 0; overflow: hidden; overflow: clip; container-type: size; pointer-events: none; }
+.moment--happy { background: var(--color-accent); color: var(--color-accent-ink); animation: moment-sweep var(--lasts) var(--ease-out) both; }
+.moment--sad { background: var(--color-rule-2); color: var(--color-on-ink-2); animation: moment-shutter var(--lasts) var(--ease-out) both; }
+@keyframes moment-sweep {
+  0% { clip-path: polygon(-30% 0, -30% 0, -60% 100%, -60% 100%); }
+  20%, 82% { clip-path: polygon(-30% 0, 130% 0, 100% 100%, -60% 100%); }
+  100% { clip-path: polygon(130% 0, 130% 0, 100% 100%, 100% 100%); }
+}
+@keyframes moment-shutter {
+  0% { clip-path: inset(0 0 100%); }
+  24% { clip-path: inset(0); opacity: 1; }
+  84% { clip-path: inset(0); opacity: 1; }
+  100% { clip-path: inset(0); opacity: 0; }
+}
+
+.moment__word { position: absolute; left: var(--space-md); bottom: 27%; display: flex; font: var(--display-weight) min(46cqw, 66cqh)/0.8 var(--font-display); letter-spacing: var(--tracking-display); text-transform: uppercase; }
+.moment--wicket .moment__word { font-size: min(35cqw, 60cqh); }
+.moment__line { animation: line-in var(--dur-long) var(--ease-out) 420ms both; position: absolute; inset: auto var(--space-md) var(--space-md); display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-md); font-size: var(--text-lg); font-weight: 500; line-height: 1.2; }
+.moment__line strong { font: 500 var(--text-xl)/1 var(--font-outlier); white-space: nowrap; }
+
+@keyframes line-in { from { opacity: 0; } }
+
+/* Letters */
+.moment--happy .moment__word span { animation: letter-up 520ms var(--ease-out) calc(140ms + var(--i) * 70ms) both; }
+@keyframes letter-up { from { transform: translateY(130%) rotate(8deg); } 60% { transform: translateY(-6%) rotate(-1deg); } }
+.moment--sad .moment__word span { transform-origin: 0 100%; animation: letter-sag 1300ms var(--ease-out) calc(180ms + var(--i) * 130ms) both; }
+@keyframes letter-sag { from { transform: translateY(-40%); opacity: 0; } 35% { transform: none; opacity: 1; } to { transform: translateY(calc(3% + var(--i) * 3%)) rotate(calc(var(--i) * 5deg)); } }
+
+/* Torn paper */
+.moment__piece { position: absolute; left: 50%; top: 45%; width: 12px; height: 20px; background: var(--color-ink); animation: piece-fly 1100ms var(--ease-out) calc(220ms + var(--i) * 30ms) both; }
+.moment__piece:nth-child(3n) { width: 9px; height: 9px; background: var(--color-paper); }
+.moment__piece:nth-child(3n + 1) { background: var(--color-accent-deep); }
+@keyframes piece-fly { from { transform: scale(0); } 70% { opacity: 1; } to { transform: translate(calc(var(--x) * 1.5), calc(var(--y) * 1.2)) rotate(var(--turn)); opacity: 0; } }
+
+/* The ball: one box moves it across, one inside it moves it up and down. Together they make a curve. */
+.moment__across, .moment__up { position: absolute; inset: 0; }
+.moment__across { opacity: calc(1 - var(--behind) * 0.35); }
+.moment__ball { position: absolute; left: 0; bottom: 0; width: 44px; height: 44px; fill: var(--color-paper); stroke: var(--color-ink); stroke-width: 2.5; stroke-linecap: round; }
+.moment--sad .moment__ball { fill: var(--color-on-ink-2); }
+.moment__ball path { fill: none; stroke-dasharray: 3 3; }
+.moment--six .moment__across { animation: ball-across 1500ms linear calc(260ms + var(--behind) * 45ms) both; }
+.moment--six .moment__up { animation: ball-up 1500ms cubic-bezier(0.2, 0.7, 0.5, 1) calc(260ms + var(--behind) * 45ms) both; }
+.moment--six .moment__ball { animation: ball-near 1500ms linear calc(260ms + var(--behind) * 45ms) both; }
+@keyframes ball-across { from { transform: translateX(-14%); } to { transform: translateX(104%); } }
+@keyframes ball-up { from { transform: translateY(-12%); } to { transform: translateY(-104%); } }
+@keyframes ball-near { from { transform: scale(0.7) rotate(0); } to { transform: scale(1.8) rotate(540deg); } }
+
+.moment--four .moment__across { animation: ball-race 1000ms cubic-bezier(0.3, 0.2, 0.7, 1) calc(260ms + var(--behind) * 45ms) both; }
+.moment--four .moment__up { bottom: 17%; animation: ball-skip 1000ms linear calc(260ms + var(--behind) * 45ms) both; }
+.moment--four .moment__ball { width: 36px; height: 36px; animation: ball-roll 1000ms linear calc(260ms + var(--behind) * 45ms) both; }
+@keyframes ball-race { from { transform: translateX(-12%); } to { transform: translateX(calc(100% - 52px)); } }
+@keyframes ball-skip { 0%, 30%, 55%, 74%, 100% { transform: none; } 15% { transform: translateY(-9%); } 43% { transform: translateY(-5%); } 65% { transform: translateY(-2%); } }
+@keyframes ball-roll { to { transform: rotate(900deg); } }
+.moment__rope { position: absolute; right: 0; top: -4%; bottom: 14%; width: 14px; background: repeating-linear-gradient(-45deg, var(--color-ink) 0 10px, var(--color-paper) 10px 20px); animation: rope-hit 500ms var(--ease-out) 1200ms both; }
+.moment--sad .moment__rope { opacity: 0.4; }
+@keyframes rope-hit { 25% { transform: translateX(9px) skewX(-3deg); } 55% { transform: translateX(-4px) skewX(1deg); } }
+
+/* The stumps: good news breaks them, bad news makes them lean and fall */
+.moment__stumps { position: absolute; right: 2cqw; bottom: 24%; width: min(30cqw, 42cqh); overflow: visible; fill: currentColor; }
+.moment__stump { transform-box: fill-box; transform-origin: 50% 100%; }
+.moment__bail { transform-box: fill-box; transform-origin: 50% 50%; }
+.moment--happy .moment__stump { animation: stump-break 700ms var(--ease-out) 520ms both; }
+@keyframes stump-break { to { transform: translate(calc(var(--i) * 6px), 4px) rotate(calc(var(--i) * 15deg + 6deg)); } }
+.moment--happy .moment__bail { animation: bail-fly 1100ms var(--ease-out) 520ms both; }
+@keyframes bail-fly { to { transform: translate(calc(var(--i) * 46px), -64px) rotate(calc(var(--i) * 420deg)); } }
+.moment--sad .moment__stumps { opacity: 0.6; }
+.moment--sad .moment__stump { animation: stump-lean 1300ms cubic-bezier(0.5, 0, 0.8, 0.6) 420ms both; }
+@keyframes stump-lean { to { transform: rotate(calc(13deg + var(--i) * 6deg)); } }
+.moment--sad .moment__bail { animation: bail-drop 900ms cubic-bezier(0.5, 0, 0.8, 0.6) 420ms both; }
+@keyframes bail-drop { to { transform: translate(calc(26px + var(--i) * 8px), 122px) rotate(calc(var(--i) * 70deg)); } }
+
+.moment__drop { position: absolute; left: var(--at); top: 0; width: 2px; height: 22%; background: currentColor; opacity: 0.35; animation: rain 900ms linear calc(var(--i) * -90ms) infinite; }
+@keyframes rain { from { transform: translateY(-120%); } to { transform: translateY(480%); } }
+
+/* Without movement: the same news, standing still. */
+@media (prefers-reduced-motion: reduce) {
+  .moment, .moment * { animation: none !important; }
+  .moment__piece, .moment__drop, .moment__across, .moment__rope { display: none; }
+}

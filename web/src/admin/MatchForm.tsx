@@ -341,7 +341,7 @@ function TeamFields({ id, title, clubs, team, started, onChange }: TeamProps) {
           Players
           <span className="card__score">{players.length}</span>
         </summary>
-        <p className="note">In the order they bat. 5 to 11 players, one of them the wicket-keeper, and at least two who bowl. A new name gets a page of its own.</p>
+        <p className="note">In the order they bat, as the team has set it. 5 to 11 players, one of them the wicket-keeper, and at least two who bowl. A new name gets a page of its own.</p>
         <datalist id={`${id}-bench`}>
           {bench.map((mate) => (
             <option key={mate.id} value={mate.name} />

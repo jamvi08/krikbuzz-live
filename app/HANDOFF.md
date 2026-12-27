@@ -96,7 +96,8 @@ Base address `https://hyperfluid.live`, changeable with `EXPO_PUBLIC_API_URL`. T
 | `POST /api/matches/demo/predictions` `{innings, over, bucket}`, bucket `0-5`, `6-10` or `11+` | 201 `{prediction}` | 400, 401, 409 closed or already done |
 | `GET /api/matches/demo/five` (signed in) | `{fives}`, your newest two; see `MyFive` in `fives.ts` | 401 |
 | `POST /api/matches/demo/five` `{players, captain, vice}`, five names, three at most from one team | 201 `{five}` | 400, 401, 409 already has one |
-| `GET /api/teams` | `{teams}`, each with its players and the id of its picture | |
+| `GET /api/teams` | `{teams}`, each with its players and the id of its picture. `playing` says whether a player is one of the eleven who play now | |
+| `GET /api/teams/:id` | `{team, matches, results, record}`: the team with `details` (about, ground, city, coach, captain, founded, facts), its matches, the last results, and `{played, won, lost}` | 404 |
 | `GET /api/players/:id` | `{player, team, career, scores, more}`; see `players.ts`. The id is on every player of a match, if they have a page | 404 |
 | `GET /api/players/:id/scores?before=<id of the last score>` | `{scores, more}`, older matches | 404 |
 | `GET /api/photos/<id>.jpg` | A square JPEG, which never changes | 404 |
@@ -104,7 +105,7 @@ Base address `https://hyperfluid.live`, changeable with `EXPO_PUBLIC_API_URL`. T
 | `POST /api/matches/demo/chat` `{text}`, at most 5 in 10 s | 201 | 400, 401, 422 abusive, 429 |
 | `POST /api/matches/demo/ask` `{question}`, at most 10 a minute | `{answer, refused}` | 400, 401, 429 |
 
-`user` is `{id, email, name, role, confirmed}`; `role` is `fan`, `moderator` or `admin`. After signing up, `codeSent` says that a six-digit code is in their mailbox: ask for it, but always offer "Do this later". Nothing depends on `confirmed`. 503 means that no emails can be sent right now. `web/src/EmailForms.tsx` shows the whole flow.
+`user` is `{id, email, name, role, confirmed}`; `role` is `fan`, `moderator`, `owner` (of a team) or `admin`. Treat a role you do not know as `fan`. After signing up, `codeSent` says that a six-digit code is in their mailbox: ask for it, but always offer "Do this later". Nothing depends on `confirmed`. 503 means that no emails can be sent right now. `web/src/EmailForms.tsx` shows the whole flow.
 
 **Several matches.** Staff can add matches on the website, score them by hand, pause them and switch them off, also the demo. Everything above works with any id from `GET /api/matches`. For the app this means:
 
@@ -113,7 +114,7 @@ Base address `https://hyperfluid.live`, changeable with `EXPO_PUBLIC_API_URL`. T
 - A ball that was scored by hand has no `shot`, `zone` or `speed`. `describeBall` knows that.
 - After a match that does not repeat there is no next over: `nextOver` can return null.
 
-**Players.** On the website, a tap on a name in the scorecard opens the page of that player (`PlayerScreen.tsx`), and from there their team. The admin can rename a player in the middle of a match: a new `snapshot` then follows, with the new names in `match`. Only the website has the screens to change teams and players.
+**Players.** On the website, a tap on a name in the scorecard opens the page of that player (`PlayerScreen.tsx`), and from there their team. The admin can rename a player in the middle of a match: a new `snapshot` then follows, with the new names in `match`. Only the website has the screens to change teams and players, also for the owners of teams.
 
 **My Five.** Pick five players; from the next over on, all they do earns points, ball by ball. The points of every player are in `state.points`, and `applyBall` keeps them up to date. The rules are in `fives.ts`: `standing` says how a five is doing, `fiveStart` when a new one would start, `gainsOf` what a ball brought (for the "+16"). It is free, with no money and no prizes: keep that line on the screen, and put no ads for betting in the app.
 

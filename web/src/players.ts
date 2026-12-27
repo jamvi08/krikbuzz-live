@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { oversText, runRate } from './scoring.ts';
 import { request } from './session.ts';
-import type { MatchInfo, MatchState, Player } from './types.ts';
+import type { MatchInfo, MatchState, Phase, Player } from './types.ts';
 
 /** Players beyond the match that is on: who they are, and what they did in every match. */
 
@@ -13,6 +13,8 @@ export interface Mate extends Player {
   /** The id of a picture, or empty. */
   photo: string;
   shirt: number | null;
+  /** In the eleven that the next match starts with, and not on the bench. */
+  playing: boolean;
 }
 
 /** A team, and everybody who can play for it. */
@@ -27,6 +29,38 @@ export interface Club {
 export interface Fact {
   label: string;
   value: string;
+}
+
+/** What there is to say about a team. */
+export interface TeamDetails {
+  about: string;
+  ground: string;
+  city: string;
+  coach: string;
+  /** A year. */
+  founded: number | null;
+  /** The id of a player, or empty. */
+  captain: string;
+  facts: Fact[];
+}
+
+/** A match that a team plays now or will play. */
+export interface TeamMatch {
+  id: string;
+  title: string;
+  phase: Exclude<Phase, 'off'>;
+  startsAt: string | null;
+  /** The ids of those who play for the team in it, as they bat. */
+  players: string[];
+}
+
+export interface TeamPage {
+  team: Club & { details: TeamDetails };
+  matches: TeamMatch[];
+  /** The latest first, and only the last few. */
+  results: { at: string; title: string; against: string; result: string }[];
+  /** The rest were tied or ended early. */
+  record: { played: number; won: number; lost: number };
 }
 
 export interface Person {
@@ -115,6 +149,7 @@ export interface Profile {
 export const profileOf = (id: string) => request<Profile>('GET', `/api/players/${encodeURIComponent(id)}`);
 export const olderScores = (id: string, before: number) =>
   request<Pick<Profile, 'scores' | 'more'>>('GET', `/api/players/${encodeURIComponent(id)}/scores?before=${before}`);
+export const teamPage = (id: string) => request<TeamPage>('GET', `/api/teams/${encodeURIComponent(id)}`);
 export const allClubs = () => request<{ teams: Club[] }>('GET', '/api/teams').then(({ teams }) => teams);
 
 /** Photos of the players of a match by their id, or null if nobody has one: then there is nothing to show. */

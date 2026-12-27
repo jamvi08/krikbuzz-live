@@ -4,7 +4,7 @@
 
 A live cricket match centre for phones. There can be many matches at once: some play by themselves, others are scored by hand, ball by ball, from the admin portal. A demo match plays forever, one ball every 2.5 seconds. Every fan sees each ball as it is bowled, and a phone that loses signal gets the balls it missed, in order, when it comes back.
 
-Built so far: the match engine, the live feed, many matches with an admin portal and moderators, teams and players that the admin looks after, a page for every player with their photo and history, accounts with roles, My Five (pick five players and play against the computer) with a live table, a prediction API with a leaderboard, a moderated fan chat, AI commentary for every ball, AI innings summaries, voice commentary in ten languages, "Ask the match" by typing or by voice, the score on your lock screen, a night stadium with a cheer squad that celebrates (or suffers) with your team, and a scorecard that opens without a network.
+Built so far: the match engine, the live feed, many matches with an admin portal and moderators, teams with owners who look after them, a page for every team and every player with photos and history, accounts with roles, My Five (pick five players and play against the computer) with a live table, a prediction API with a leaderboard, a moderated fan chat, AI commentary for every ball, AI innings summaries, voice commentary in ten languages, "Ask the match" by typing or by voice, the score on your lock screen, a night stadium with a cheer squad that celebrates (or suffers) with your team, and a scorecard that opens without a network.
 
 ## Run it on a Mac
 
@@ -54,11 +54,12 @@ A fan picks a match on the Matches screen. Its address (`?match=...`) can be sha
 
 | Who | What they can do |
 |---|---|
-| Admin (one, from `ADMIN_EMAIL`) | Everything: add, copy, delete and switch matches on and off, the demo match too, look after the teams and players, and add moderators |
+| Admin (one, from `ADMIN_EMAIL`) | Everything: add, copy, delete and switch matches on and off, the demo match too, look after the teams and players, choose the owners of teams, and add moderators |
 | Moderator | Change, start, pause, end and score the matches the admin ticked for them. They do not see the others |
+| Team owner | Fill the page of their own team, add and change its players, and say who of them plays. Not the score, and no other team |
 | Fan | Watch, predict, chat and ask |
 
-The server checks this in the database for every request, so taking a match away from a moderator works at once. The page only hides what would be refused.
+The server checks this in the database for every request, so taking a match away from a moderator, or a team away from an owner, works at once. One person can be both. The page only hides what would be refused.
 
 - **What can be set:** both teams with their players and batting order, name, venue, 1 to 50 overs, a start time, and a message to fans. A match that plays by itself also has the seconds between balls, a pitch that helps batters or bowlers, a stronger team, and whether it starts again when it ends.
 - **By hand:** one tap for a run, two for an extra, a few for a wicket, and Undo. The rules of the game are checked on the server: who may bowl, what counts on a free hit, who can be out how. Nobody says what the shot was, so the commentary does not make one up.
@@ -73,15 +74,19 @@ The calls are under `/api/admin` (`backend/internal/api/staff.go`).
 
 ## Teams and players
 
-Every player has a page: tap a name on the scorecard. It has their photo, details, career numbers, and what they did match by match. The admin changes all of it under **Teams** in the portal.
+Every player has a page: tap a name on the scorecard. It has their photo, details, career numbers, and what they did match by match. Every team has one too: a text, home ground, city, coach, captain, matches won and lost, what is coming up, the last results, and who plays and who does not.
 
-- **What can be set:** for a team its names, logo, players and batting order. For a player their name, team, photo, role, shirt number, birthday, home town, batting and bowling style, a text, and up to 12 details with any name, such as a nickname.
+The admin changes all of it under **Teams** in the portal, and can give a team to an **owner** by email address. Whoever has no account yet gets one, with a password that is shown to the admin once, and an email to choose their own. The owner finds their team on the account page.
+
+- **Who plays.** Up to eleven of a team play, in the order they bat, and the others are on the bench. A new match starts with those who play. In a match that is coming up, the owner can put in the players of now until it starts. The server refuses a side that breaks the rules, such as one without a wicket-keeper.
+- **Only the admin** adds and deletes teams, moves a player to another team, uploads files and sets up matches.
+- **What can be set:** for a team its names, logo, players and batting order, and its details. For a player their name, team, photo, role, shirt number, birthday, home town, batting and bowling style, a text, and up to 12 details with any name, such as a nickname.
 - **History comes from the balls.** When a match ends, what each player did is saved in the same database transaction as the last ball. If staff take that ball back, it goes away again. A match that is deleted takes its lines with it.
 - **A new name shows everywhere**, also in a match that is being played. Fans keep the same player and the same page, because a player is known by an id and not by the name.
 - **CSV files.** Many players, or scores from before this app, can be uploaded at once. The page first shows what would change, or which lines have a problem and why. Then all of the file is saved, or nothing. It reads what Excel, Google Sheets and Numbers write, and a file with what is there now can be downloaded as a start. Unknown columns in a file of players become details on their pages.
 - **Photos** are cut to a square and made small in the browser. The server checks each one, draws it anew as a JPEG (so nothing hidden in the file survives, such as where it was taken) and keeps it in Postgres, so both servers have it. Only use photos that you have the right to use.
 
-Everybody can read `GET /api/teams`, `/api/players/:id` and `/api/photos/:id.jpg`. Only the admin can change anything (`backend/internal/api/roster.go`).
+Everybody can read `GET /api/teams`, `/api/teams/:id`, `/api/players/:id` and `/api/photos/:id.jpg`. Only the admin and the owner of the team can change anything (`backend/internal/api/roster.go` and `owners.go`).
 
 ## How predictions work
 

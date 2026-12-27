@@ -1,7 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { ageOf, batting, bowling, dayOf, profileOf, type Club, type Fact, type Person, type Score } from '../players.ts';
+import { ageOf, batting, bowling, dayOf, profileOf, type Club, type Person, type Score } from '../players.ts';
 import type { ApiError } from '../session.ts';
 import { allTeams, deletePlayer, deleteScore, editPlayer, uploadedScores } from './api.ts';
+import { Facts } from './Facts.tsx';
 import { Choice, Loading, Sure, useAction } from './parts.tsx';
 import { Photo } from './Photo.tsx';
 import { fromKind, kindOf } from './teams.ts';
@@ -9,26 +10,41 @@ import { Kinds } from './Teams.tsx';
 
 interface Loaded {
   player: Person;
+  /** The name of their team. */
+  team: string;
+  /** Where the admin can move them to. */
   clubs: Club[];
   scores: Score[];
 }
 
-/** Everything about one player that the admin can change. */
-export function PlayerPage({ id, say }: { id: string; say: (text: string) => void }) {
+/**
+ * Everything about one player that the admin or the owner of their team can change. `own` are the
+ * teams of somebody who is not the admin, once we know.
+ */
+export function PlayerPage({ id, admin, own, say }: { id: string; admin: boolean; own: string[] | null; say: (text: string) => void }) {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
   const load = () => {
     setError(null);
-    Promise.all([profileOf(id), allTeams(), uploadedScores(id)]).then(([{ player }, clubs, scores]) => setLoaded({ player, clubs, scores }), setError);
+    Promise.all([profileOf(id), admin ? allTeams() : [], admin ? uploadedScores(id) : []]).then(([{ player, team }, clubs, scores]) => setLoaded({ player, team: team.name, clubs, scores }), setError);
   };
   useEffect(load, [id]);
   if (!loaded) return <Loading error={error} retry={load} />;
-  const { player, clubs, scores } = loaded;
-  const club = clubs.find((one) => one.id === player.teamId);
+  const { player, team, clubs, scores } = loaded;
+  if (own && !own.includes(player.teamId)) {
+    return (
+      <section className="notice">
+        <h1>{player.name} is not in your team</h1>
+        <a className="btn" href="#admin/teams">
+          Back to your team
+        </a>
+      </section>
+    );
+  }
   return (
     <div className="setup setup--one">
       <a className="back" href={`#admin/team/${player.teamId}`}>
-        {club?.name ?? 'The team'}
+        {team}
       </a>
       <div>
         <h1>{player.name}</h1>
@@ -37,17 +53,14 @@ export function PlayerPage({ id, say }: { id: string; say: (text: string) => voi
         </a>
       </div>
       <Photo of="players" id={id} name={player.name} photo={player.photo} onSaved={(photo) => setLoaded({ ...loaded, player: { ...player, photo } })} />
-      <Form player={player} clubs={clubs} onSaved={(next) => setLoaded({ ...loaded, player: next })} />
+      <Form player={player} clubs={clubs} onSaved={(next, name) => setLoaded({ ...loaded, player: next, team: name })} />
       {scores.length > 0 && <Uploaded id={id} scores={scores} put={(next) => setLoaded({ ...loaded, scores: next })} />}
       <Remove player={player} say={say} />
     </div>
   );
 }
 
-/** One more line than there is something in, to write in. */
-const withRoom = (facts: Fact[]) => (facts.length < 12 && facts.every(({ label, value }) => label || value) ? [...facts, { label: '', value: '' }] : facts);
-
-function Form({ player, clubs, onSaved }: { player: Person; clubs: Club[]; onSaved: (player: Person) => void }) {
+function Form({ player, clubs, onSaved }: { player: Person; clubs: Club[]; onSaved: (player: Person, team: string) => void }) {
   const [draft, setDraft] = useState(player);
   const [shirt, setShirt] = useState(player.shirt === null ? '' : String(player.shirt));
   const [saved, setSaved] = useState(false);
@@ -56,18 +69,16 @@ function Form({ player, clubs, onSaved }: { player: Person; clubs: Club[]; onSav
     setSaved(false);
     setDraft((known) => ({ ...known, ...change }));
   };
-  const facts = withRoom(draft.facts);
-  const setFact = (i: number, change: Partial<Fact>) => set({ facts: facts.map((fact, at) => (at === i ? { ...fact, ...change } : fact)) });
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
     setSaved(false);
     if (!/^\d{0,3}$/.test(shirt.trim())) return setError('The shirt number goes from 0 to 999, or stays empty.');
     void run(async () => {
-      const { player: next } = await editPlayer({ ...draft, shirt: shirt.trim() === '' ? null : Number(shirt) });
+      const { player: next, team } = await editPlayer({ ...draft, shirt: shirt.trim() === '' ? null : Number(shirt) });
       setDraft(next);
       setShirt(next.shirt === null ? '' : String(next.shirt));
-      onSaved(next);
+      onSaved(next, team.name);
       setSaved(true);
     });
   };
@@ -81,16 +92,18 @@ function Form({ player, clubs, onSaved }: { player: Person; clubs: Club[]; onSav
           <input id="player-name" className="input" maxLength={30} value={draft.name} onChange={({ target }) => set({ name: target.value })} autoComplete="off" />
           <small>Another name also shows in their matches, even while they are played.</small>
         </div>
-        <div className="field">
-          <label htmlFor="player-team">Team</label>
-          <select id="player-team" className="input" value={draft.teamId} onChange={({ target }) => set({ teamId: target.value })}>
-            {clubs.map(({ id, name }) => (
-              <option key={id} value={id}>
-                {name}
-              </option>
-            ))}
-          </select>
-        </div>
+        {clubs.length > 0 && (
+          <div className="field">
+            <label htmlFor="player-team">Team</label>
+            <select id="player-team" className="input" value={draft.teamId} onChange={({ target }) => set({ teamId: target.value })}>
+              {clubs.map(({ id, name }) => (
+                <option key={id} value={id}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
         <div className="field">
           <label htmlFor="player-shirt">Shirt number</label>
           <input id="player-shirt" className="input input--short" type="number" inputMode="numeric" min={0} max={999} value={shirt} onChange={({ target }) => {
@@ -136,18 +149,7 @@ function Form({ player, clubs, onSaved }: { player: Person; clubs: Club[]; onSav
           <label htmlFor="player-about">In your words</label>
           <textarea id="player-about" className="input input--text" rows={5} maxLength={600} value={draft.about} onChange={({ target }) => set({ about: target.value })} />
         </div>
-        <fieldset className="more">
-          <legend>Anything else, such as a nickname</legend>
-          {facts.map(({ label, value }, i) => (
-            <div className="more__line" key={i}>
-              <input className="input" aria-label={`Detail ${i + 1}: what it is`} placeholder="Nickname" maxLength={30} value={label} onChange={({ target }) => setFact(i, { label: target.value })} autoComplete="off" />
-              <input className="input" aria-label={`Detail ${i + 1}: ${label || 'the answer'}`} placeholder="Rocket" maxLength={80} value={value} onChange={({ target }) => setFact(i, { value: target.value })} autoComplete="off" />
-              <button className="squad__out" type="button" aria-label={`Leave out ${label || `detail ${i + 1}`}`} disabled={!label && !value} onClick={() => set({ facts: facts.filter((_, at) => at !== i) })}>
-                <span aria-hidden="true" />
-              </button>
-            </div>
-          ))}
-        </fieldset>
+        <Facts facts={draft.facts} legend="Anything else, such as a nickname" example={{ label: 'Nickname', value: 'Rocket' }} onChange={(facts) => set({ facts })} />
       </section>
 
       <div className="setup__end">

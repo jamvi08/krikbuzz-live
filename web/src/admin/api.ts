@@ -1,4 +1,4 @@
-import type { Club, Person, Profile, Score } from '../players.ts';
+import type { Club, Person, Profile, Score, TeamDetails, TeamPage } from '../players.ts';
 import { request, requestFile } from '../session.ts';
 import type { Ball, Extra, MatchInfo, MatchState, MatchSummary, Phase, Team, WicketKind } from '../types.ts';
 
@@ -123,19 +123,30 @@ export interface Report {
 
 interface Clubs {
   teams: Club[];
+  /** The ids of those that you look after. Missing for the admin, who can change all of them. */
+  own?: string[];
   /** Of what was just added. */
   id: string;
 }
 const club = (id: string, what = '') => `/api/admin/teams/${encodeURIComponent(id)}${what}`;
 const person = (id: string, what = '') => `/api/admin/players/${encodeURIComponent(id)}${what}`;
 
+export const ownTeams = () => request<Clubs>('GET', '/api/admin/teams').then(({ own }) => own ?? []);
 export const allTeams = () => request<Clubs>('GET', '/api/admin/teams').then(({ teams }) => teams);
 export const addTeam = (name: string, short: string) => request<Clubs>('POST', '/api/admin/teams', { name, short });
-/** `order` has the ids of the players as they bat. Without it, that stays. */
-export const editTeam = (id: string, name: string, short: string, order?: string[]) =>
-  request<Clubs>('PATCH', club(id), { name, short, order }).then(({ teams }) => teams);
+/** What is left out stays as it is. */
+interface TeamChange {
+  /** The ids of the players as they bat. */
+  order?: string[];
+  /** The ids of those in the eleven. */
+  playing?: string[];
+  details?: TeamDetails;
+}
+export const editTeam = (id: string, name: string, short: string, change: TeamChange = {}) => request<TeamPage>('PATCH', club(id), { name, short, ...change });
+/** The eleven of the team plays in a match that has not started. */
+export const setLineup = (id: string, match: string) => request<TeamPage>('POST', club(id, '/lineup'), { match });
 export const deleteTeam = (id: string) => request('DELETE', club(id));
-export const addPlayer = (player: Pick<Person, 'teamId' | 'name' | 'role' | 'bowls'>) => request<Clubs>('POST', '/api/admin/players', player);
+export const addPlayer = (player: Pick<Person, 'teamId' | 'name' | 'role' | 'bowls'>) => request<TeamPage & { id: string }>('POST', '/api/admin/players', player);
 export const editPlayer = (player: Person) => request<Profile>('PUT', person(player.id), player);
 export const deletePlayer = (id: string) => request('DELETE', person(id));
 
@@ -150,3 +161,19 @@ export const deleteScore = (id: string, score: number) => request<{ scores: Scor
 /** Without `save` it only says what would happen. */
 export const sendFile = (file: Blob, save: boolean) => request<Report>('POST', `/api/admin/files${save ? '?save=1' : ''}`, file);
 export const getFile = (kind: Report['kind']) => requestFile(`/api/admin/files/${kind}`);
+
+export interface Owner {
+  id: string;
+  email: string;
+  name: string;
+}
+export interface Hired {
+  owners: Owner[];
+  /** Of an account that was just created. It cannot be read again. */
+  password?: string;
+  /** We have sent them an email about it. */
+  emailed: boolean;
+}
+export const ownersOf = (id: string) => request<Hired>('GET', club(id, '/owners')).then(({ owners }) => owners);
+export const addOwner = (id: string, email: string, name: string) => request<Hired>('POST', club(id, '/owners'), { email, name });
+export const removeOwner = (id: string, user: string) => request<Hired>('DELETE', club(id, `/owners/${encodeURIComponent(user)}`)).then(({ owners }) => owners);

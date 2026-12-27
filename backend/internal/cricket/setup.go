@@ -11,7 +11,7 @@ import (
 
 const (
 	MaxOvers               = 50
-	minPlayers, inAnEleven = 5, 11
+	minPlayers, InAnEleven = 5, 11
 )
 
 var (
@@ -74,8 +74,8 @@ func (m *Match) Check() error {
 			return Refused("The short name of " + t.Name + " needs 2 to 4 letters, such as IND.")
 		case !teamID.MatchString(t.ID):
 			return Refused("The id of " + t.Name + " is not valid.")
-		case len(t.Players) < minPlayers || len(t.Players) > inAnEleven:
-			return Refused(fmt.Sprintf("%s needs %d to %d players.", t.Name, minPlayers, inAnEleven))
+		case len(t.Players) < minPlayers || len(t.Players) > InAnEleven:
+			return Refused(fmt.Sprintf("%s needs %d to %d players.", t.Name, minPlayers, InAnEleven))
 		}
 		bowlers, keepers := 0, 0
 		for _, p := range t.Players {

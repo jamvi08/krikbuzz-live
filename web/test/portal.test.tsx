@@ -1,13 +1,13 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterAll, afterEach, beforeAll, expect, it, vi } from 'vitest';
 import {
-  addMatch, addModerator, addPlayer, addTeam, allMatches, allTeams, deletePlayer, deleteScore, deleteTeam, editMatch, editPlayer, editTeam, getFile, giveMatches,
-  oneMatch, scoreBall, sendFile, setPhase, undoBall, uploadedScores, type Details, type Play,
+  addMatch, addModerator, addOwner, addPlayer, addTeam, allMatches, allTeams, deletePlayer, deleteScore, deleteTeam, editMatch, editPlayer, editTeam, getFile, giveMatches,
+  oneMatch, ownersOf, ownTeams, removeOwner, scoreBall, sendFile, setLineup, setPhase, undoBall, uploadedScores, type Details, type Play,
 } from '../src/admin/api.ts';
 import { settingsOf } from '../src/admin/MatchForm.tsx';
 import { Scorer } from '../src/admin/Scorer.tsx';
-import { homeOf, renamed, sideOf, type Squad } from '../src/admin/teams.ts';
-import { profileOf, type Club } from '../src/players.ts';
+import { homeOf, missing, renamed, sideOf, type Squad } from '../src/admin/teams.ts';
+import { profileOf, teamPage, type Club } from '../src/players.ts';
 import { LiveMatch } from '../src/live.ts';
 import { firstChoice, refreshMatches } from '../src/matches.ts';
 import { MatchesScreen, standing } from '../src/MatchesScreen.tsx';
@@ -73,13 +73,21 @@ it('can set up a match with any of the ready-made teams', async () => {
 });
 
 it('puts a team into a match', () => {
-  const player = (name: string, role: Club['players'][number]['role'], bowls?: 'pace') => ({ id: name.toLowerCase(), name, role, ...(bowls && { bowls }), photo: 'x', shirt: 7 });
+  const player = (name: string, role: Club['players'][number]['role'], bowls?: 'pace') => ({ id: name.toLowerCase(), name, role, ...(bowls && { bowls }), photo: 'x', shirt: 7, playing: false });
   const many = Array.from({ length: 12 }, (_, i) => player(`Bat${i}`, 'bat'));
   const club: Club = { id: 'big', name: 'Big Team', short: 'BIG', photo: '', players: [...many, player('Keeper', 'wk'), player('Fast', 'bowl', 'pace')] };
   const side = sideOf(club);
   expect(side.players).toHaveLength(11);
   expect(side.players.at(-1)).toEqual({ id: 'keeper', name: 'Keeper', role: 'wk' }); // further down the list, but there has to be one
   expect(sideOf({ ...club, players: many }).players).toHaveLength(11);
+  // Once somebody has said who plays, it is those, whether or not that is enough.
+  const chosen = club.players.map((one) => ({ ...one, playing: ['Bat3', 'Keeper'].includes(one.name) }));
+  expect(sideOf({ ...club, players: chosen }).players.map(({ name }) => name)).toEqual(['Bat3', 'Keeper']);
+  expect(missing(sideOf({ ...club, players: chosen }).players)).toBe('At least five have to play.');
+  expect(missing([...many.slice(0, 5)])).toBe('One of them has to be the wicket-keeper.');
+  expect(missing([...many.slice(0, 5), player('Keeper', 'wk')])).toBe('At least two of them have to bowl.');
+  expect(missing([...many.slice(0, 5), player('Keeper', 'wk'), player('Other', 'wk')])).toBe('Only one wicket-keeper can play.');
+  expect(missing([...many.slice(0, 5), player('Keeper', 'wk'), player('Fast', 'bowl', 'pace'), player('Slow', 'all', 'pace')])).toBeNull();
   expect(homeOf(side, [...clubs, club])).toBe(club);
   expect(homeOf({ ...side, players: [{ name: 'Nobody', role: 'bat' }] }, clubs)).toBeUndefined();
   // Another name is another player: one of the team, or somebody new in the same place.
@@ -93,8 +101,10 @@ it('changes teams and players, and fans see it', async () => {
   await expect(addTeam('Goa Gulls', 'GUL')).rejects.toMatchObject({ status: 409 });
   const { id } = await addPlayer({ teamId: team, name: 'Rui Fernandes', role: 'all', bowls: 'spin' });
   const { id: second } = await addPlayer({ teamId: team, name: 'Joao Dias', role: 'wk', bowls: '' });
-  const sorted = await editTeam(team, 'Goa Gulls', 'GOA', [second, id]);
-  expect(sorted.find((club) => club.id === team)!.players.map(({ name }) => name)).toEqual(['Joao Dias', 'Rui Fernandes']);
+  const sorted = await editTeam(team, 'Goa Gulls', 'GOA', { order: [second, id], playing: [id] });
+  expect(sorted.team.players.map(({ name, playing }) => [name, playing])).toEqual([['Joao Dias', false], ['Rui Fernandes', true]]);
+  const details = { ...sorted.team.details, about: 'By the sea.', captain: id, founded: 2009, facts: [{ label: 'Colours', value: 'Red' }] };
+  expect((await editTeam(team, 'Goa Gulls', 'GOA', { details })).team).toMatchObject({ details, players: [{ playing: false }, { playing: true }] });
   const { player } = await profileOf(id);
   const saved = await editPlayer({ ...player, shirt: 9, born: '1999-02-28', bats: 'left', style: 'Left-arm spin', about: 'Turns it both ways.', facts: [{ label: 'Nickname', value: 'Rocket' }, { label: '', value: '' }] });
   expect(saved.player).toMatchObject({ shirt: 9, born: '1999-02-28', facts: [{ label: 'Nickname', value: 'Rocket' }] });
@@ -116,6 +126,26 @@ it('changes teams and players, and fans see it', async () => {
   await deleteTeam(team);
   await expect(profileOf(id)).rejects.toMatchObject({ status: 404 });
   expect((await allTeams()).some((club) => club.id === team)).toBe(false);
+});
+
+it('has an owner look after a team', async () => {
+  const [first, second] = [clubs[0]!, clubs[1]!];
+  const { owners, password, emailed } = await addOwner(first.id, 'owner@example.com', 'Olga');
+  expect(owners).toMatchObject([{ email: 'owner@example.com', name: 'Olga' }]);
+  expect(emailed).toBe(false); // there is no key for that in the tests
+  expect((await signIn('owner@example.com', password!)).role).toBe('owner');
+  try {
+    expect(await ownTeams()).toEqual([first.id]);
+    const { team, matches } = await teamPage(first.id);
+    expect(matches.map(({ id }) => id)).toContain('demo');
+    expect((await editTeam(team.id, team.name, team.short, { details: { ...team.details, city: 'Ratnagiri' } })).team.details.city).toBe('Ratnagiri');
+    const refused = async (action: Promise<unknown>) => (await action.then(() => null, (err: ApiError) => err.status)) === 403;
+    expect(await Promise.all([editTeam(second.id, 'Mine', 'MIN'), ownersOf(first.id), deleteTeam(first.id), deletePlayer(second.players[0]!.id)].map(refused))).toEqual([true, true, true, true]);
+    await expect(setLineup(first.id, 'demo')).rejects.toMatchObject({ status: 422 }); // it has started
+  } finally {
+    await signIn(admin.email, admin.password);
+  }
+  expect(await removeOwner(first.id, owners[0]!.id)).toEqual([]);
 });
 
 it('keeps a fan up to date through a match that is scored by hand', async () => {

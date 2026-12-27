@@ -26,11 +26,11 @@ var (
 const lockRoster = `select pg_advisory_xact_lock(727003)`
 
 const selectPlayers = `
-	select id, team_id, name, role, bowls, coalesce(photo, ''), shirt, coalesce(to_char(born, 'YYYY-MM-DD'), ''), home, bats, style, about, facts
+	select id, team_id, name, role, bowls, coalesce(photo, ''), shirt, coalesce(to_char(born, 'YYYY-MM-DD'), ''), home, bats, style, about, facts, playing
 	from players `
 
 func scanPlayer(row pgx.CollectableRow) (p roster.Player, err error) {
-	err = row.Scan(&p.ID, &p.TeamID, &p.Name, &p.Role, &p.Bowls, &p.Photo, &p.Shirt, &p.Born, &p.Home, &p.Bats, &p.Style, &p.About, &p.Facts)
+	err = row.Scan(&p.ID, &p.TeamID, &p.Name, &p.Role, &p.Bowls, &p.Photo, &p.Shirt, &p.Born, &p.Home, &p.Bats, &p.Style, &p.About, &p.Facts, &p.Playing)
 	return p, err
 }
 
@@ -56,19 +56,23 @@ func (s *Store) changeRoster(ctx context.Context, do func(ctx context.Context, t
 	return err
 }
 
-func teams(ctx context.Context, tx pgx.Tx) ([]roster.Team, error) {
-	rows, err := tx.Query(ctx, `select id, name, short, coalesce(photo, '') from teams order by created_at, name`)
+// teams returns the teams with these ids or, without any, all of them.
+func teams(ctx context.Context, tx pgx.Tx, ids ...string) ([]roster.Team, error) {
+	rows, err := tx.Query(ctx, `
+		select id, name, short, coalesce(photo, ''), about, ground, city, coach, founded, coalesce(captain, ''), facts
+		from teams where $1::text[] is null or id = any($1) order by created_at, name`, ids)
 	if err != nil {
 		return nil, err
 	}
 	list, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (roster.Team, error) {
-		t := roster.Team{Players: []roster.Player{}}
-		return t, row.Scan(&t.ID, &t.Name, &t.Short, &t.Photo)
+		d := &roster.Details{}
+		t := roster.Team{Players: []roster.Player{}, Details: d}
+		return t, row.Scan(&t.ID, &t.Name, &t.Short, &t.Photo, &d.About, &d.Ground, &d.City, &d.Coach, &d.Founded, &d.Captain, &d.Facts)
 	})
 	if err != nil {
 		return nil, err
 	}
-	if rows, err = tx.Query(ctx, selectPlayers+`order by position, id`); err != nil {
+	if rows, err = tx.Query(ctx, selectPlayers+`where $1::text[] is null or team_id = any($1) order by position, id`, ids); err != nil {
 		return nil, err
 	}
 	players, err := pgx.CollectRows(rows, scanPlayer)
@@ -268,9 +272,12 @@ func addTeam(ctx context.Context, tx pgx.Tx, name, short string) (string, error)
 	return id, err
 }
 
-// EditTeam gives a team other names, also in the matches it plays, and its players another
-// order. It returns the ids of the matches that have changed.
-func (s *Store) EditTeam(ctx context.Context, t roster.Team, order []string) (changed []string, err error) {
+// Eleven says who bats when, and who plays. What is nil stays as it is.
+type Eleven struct{ Order, Playing []string }
+
+// EditTeam gives a team other names, also in the matches it plays, and other details, if there
+// are any. It returns the ids of the matches that have changed.
+func (s *Store) EditTeam(ctx context.Context, t roster.Team, e Eleven) (changed []string, err error) {
 	err = s.changeRoster(ctx, func(ctx context.Context, tx pgx.Tx) error {
 		var name, short string
 		err := tx.QueryRow(ctx, `select name, short from teams where id = $1`, t.ID).Scan(&name, &short)
@@ -283,12 +290,35 @@ func (s *Store) EditTeam(ctx context.Context, t roster.Team, order []string) (ch
 		if _, err := tx.Exec(ctx, `update teams set name = $2, short = $3 where id = $1`, t.ID, t.Name, t.Short); err != nil {
 			return err
 		}
-		if order != nil {
+		if d := t.Details; d != nil {
+			tag, err := tx.Exec(ctx, `
+				update teams set about = $2, ground = $3, city = $4, coach = $5, founded = $6, captain = nullif($7, ''), facts = $8
+				where id = $1 and ($7 = '' or exists (select 1 from players where id = $7 and team_id = $1))`,
+				t.ID, d.About, d.Ground, d.City, d.Coach, d.Founded, d.Captain, d.Facts)
+			if err != nil {
+				return err
+			}
+			if tag.RowsAffected() == 0 {
+				return cricket.Refused("The captain has to be one of the players of the team.")
+			}
+		}
+		if e.Playing != nil {
+			var playing int
+			if err := tx.QueryRow(ctx, `
+				with set as (update players set playing = id = any($2) where team_id = $1 returning playing)
+				select count(*) from set where playing`, t.ID, e.Playing).Scan(&playing); err != nil {
+				return err
+			}
+			if playing > cricket.InAnEleven {
+				return cricket.Refused("Eleven can play. Put somebody on the bench first.")
+			}
+		}
+		if e.Order != nil {
 			// Whoever is not in the list comes last.
 			if _, err := tx.Exec(ctx, `
 				update players p set position = n.position from (
 				  select id, row_number() over (order by coalesce(array_position($2::text[], id), 1000), position, id) as position from players where team_id = $1
-				) n where n.id = p.id and p.position <> n.position`, t.ID, order); err != nil {
+				) n where n.id = p.id and p.position <> n.position`, t.ID, e.Order); err != nil {
 				return err
 			}
 		}
@@ -385,7 +415,7 @@ func (s *Store) DeleteTeam(ctx context.Context, id string) error {
 		if err == nil && tag.RowsAffected() == 0 {
 			err = ErrNoTeam
 		}
-		return cmp.Or(err, sweepPhotos(ctx, tx))
+		return cmp.Or(err, sweepPhotos(ctx, tx), retireOwners(ctx, tx))
 	})
 }
 
@@ -403,13 +433,17 @@ func (s *Store) DeletePlayer(ctx context.Context, id string) error {
 	})
 }
 
+// inEleven says whether a new player plays: if there is a place, and only one wicket-keeper.
+const inEleven = `(select count(*) < 11 and not ($4 = 'wk' and coalesce(bool_or(role = 'wk'), false)) from players where team_id = $2 and playing)`
+
 const insertPlayer = `
-	insert into players (id, team_id, position, name, role, bowls, shirt, born, home, bats, style, about, facts)
-	values ($1, $2, (select coalesce(max(position), 0) + 1 from players where team_id = $2), $3, $4, $5, $6, nullif($7, '')::date, $8, $9, $10, $11, $12)`
+	insert into players (id, team_id, position, name, role, bowls, shirt, born, home, bats, style, about, facts, playing)
+	values ($1, $2, (select coalesce(max(position), 0) + 1 from players where team_id = $2), $3, $4, $5, $6, nullif($7, '')::date, $8, $9, $10, $11, $12, ` + inEleven + `)`
 
 const updatePlayer = `
 	update players set team_id = $2, name = $3, role = $4, bowls = $5, shirt = $6, born = nullif($7, '')::date, home = $8, bats = $9, style = $10, about = $11, facts = $12,
-	  position = case team_id when $2 then position else (select coalesce(max(position), 0) + 1 from players where team_id = $2) end
+	  position = case team_id when $2 then position else (select coalesce(max(position), 0) + 1 from players where team_id = $2) end,
+	  playing = case team_id when $2 then playing else ` + inEleven + ` end
 	where id = $1`
 
 func values(p *roster.Player) []any {
@@ -445,15 +479,22 @@ func (s *Store) AddPlayer(ctx context.Context, p roster.Player) (id string, err 
 }
 
 // EditPlayer changes everything about a player but the photo. Another name also counts in the
-// matches they play or have played here. It returns the ids of the matches that have changed.
-func (s *Store) EditPlayer(ctx context.Context, p roster.Player) (changed []string, err error) {
+// matches they play or have played here. Only with move they can go to another team. It returns
+// the ids of the matches that have changed.
+func (s *Store) EditPlayer(ctx context.Context, p roster.Player, move bool) (changed []string, err error) {
 	err = s.changeRoster(ctx, func(ctx context.Context, tx pgx.Tx) error {
 		was, err := player(ctx, tx, p.ID)
 		if err != nil {
 			return err
 		}
 		if p.TeamID != was.TeamID {
+			if !move {
+				return cricket.Refused("Only the admin can move a player to another team.")
+			}
 			if err := room(ctx, tx, p.TeamID); err != nil {
+				return err
+			}
+			if _, err := tx.Exec(ctx, `update teams set captain = null where captain = $1`, p.ID); err != nil {
 				return err
 			}
 		}

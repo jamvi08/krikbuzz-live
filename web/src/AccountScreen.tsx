@@ -27,7 +27,7 @@ export function AccountScreen({ mode, onSignedIn, onConfirmed, codeSent, onSigne
   return (
     <div className="account">
       {user ? <Profile user={user} /> : <SignInForm key={mode} joining={joining} expired={expired} onSignedIn={onSignedIn} />}
-      {user && user.role !== 'fan' && <Portal admin={user.role === 'admin'} />}
+      {user && user.role !== 'fan' && <Portal role={user.role} />}
       {settings && (user || !joining) && (
         <section className="block" aria-labelledby="settings-title">
           <h2 id="settings-title">Settings</h2>
@@ -155,7 +155,7 @@ function SignInForm(props: { joining: boolean; expired: boolean; onSignedIn: Pro
   );
 }
 
-const ROLES: Record<User['role'], string> = { fan: 'Fan', moderator: 'Moderator', admin: 'Admin' };
+const ROLES: Record<User['role'], string> = { fan: 'Fan', owner: 'Team owner', moderator: 'Moderator', admin: 'Admin' };
 
 function Profile({ user }: { user: User }) {
   return (
@@ -194,16 +194,21 @@ function SignOut({ onSignedOut }: { onSignedOut: () => void }) {
   );
 }
 
+const PORTAL: Record<Exclude<User['role'], 'fan'>, [title: string, text: string, button: string]> = {
+  admin: ['Admin portal', 'Set up matches, start and score them, look after the teams, and choose who may help you.', 'Manage matches'],
+  moderator: ['Your matches', 'Start, pause and score the matches the admin gave you.', 'Manage matches'],
+  owner: ['Your team', 'Fill its page, add players, and say who of them plays.', 'Manage your team'],
+};
+
 /** Hidden from fans to keep things tidy. What really stops them is the server. */
-function Portal({ admin }: { admin: boolean }) {
+function Portal({ role }: { role: Exclude<User['role'], 'fan'> }) {
+  const [title, text, button] = PORTAL[role];
   return (
     <section className="block" aria-labelledby="portal-title">
-      <h2 id="portal-title">{admin ? 'Admin portal' : 'Your matches'}</h2>
-      <p className="portal__text">
-        {admin ? 'Set up matches, start and score them, and choose who may help you.' : 'Start, pause and score the matches the admin gave you.'}
-      </p>
+      <h2 id="portal-title">{title}</h2>
+      <p className="portal__text">{text}</p>
       <a className="btn btn--primary" href="#admin">
-        Manage matches
+        {button}
       </a>
     </section>
   );

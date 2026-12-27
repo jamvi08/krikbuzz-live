@@ -6,8 +6,8 @@ export interface User {
   id: string;
   email: string;
   name: string;
-  /** A moderator runs the matches that the admin gave them. */
-  role: 'fan' | 'moderator' | 'admin';
+  /** A moderator runs the matches that the admin gave them, and an owner looks after a team. */
+  role: 'fan' | 'owner' | 'moderator' | 'admin';
   /** They have shown that the email is theirs. Missing in what a phone saved long ago. */
   confirmed?: boolean;
 }

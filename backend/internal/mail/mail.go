@@ -1,4 +1,5 @@
-// Package mail sends the few emails we send: codes that prove an email is yours.
+// Package mail sends the few emails we send: codes that prove an email is yours, and invitations
+// to look after a team.
 package mail
 
 import (
@@ -93,5 +94,26 @@ func Code(to, code, title, why string, life time.Duration) (Message, error) {
 		To: to, Subject: code + " is your Krikbuzz Live code", HTML: page.String(),
 		Text: fmt.Sprintf("%s\n\n%s\n\n%s\n\nIt works for %d minutes. Never give it to anyone. If you did not ask for it, you can ignore this email.\n\nKrikbuzz Live\n",
 			title, why, code, facts.Minutes),
+	}, nil
+}
+
+//go:embed invite.html
+var inviteHTML string
+var invitePage = template.Must(template.New("invite").Parse(inviteHTML))
+
+// Invitation says what somebody may do from now on, and how to start.
+type Invitation struct{ Title, What, How, Link, Button string }
+
+func Invite(to string, i Invitation) (Message, error) {
+	if to == "" {
+		return Message{}, errors.New("an invitation needs somebody to go to")
+	}
+	var page bytes.Buffer
+	if err := invitePage.Execute(&page, i); err != nil {
+		return Message{}, err
+	}
+	return Message{
+		To: to, Subject: i.Title, HTML: page.String(),
+		Text: fmt.Sprintf("%s\n\n%s\n\n%s\n\n%s\n\nIf you do not know what this is about, you can ignore this email.\n\nKrikbuzz Live\n", i.Title, i.What, i.How, i.Link),
 	}, nil
 }

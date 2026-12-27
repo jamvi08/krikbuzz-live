@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Face } from './Face.tsx';
 import type { LiveView } from './live.ts';
-import { when } from './matches.ts';
+import { matchLink, when } from './matches.ts';
 import {
-  ageOf, allClubs, batting, bowling, careerOf, dayOf, olderScores, profileOf, rightNow, ROLES, type Club, type Person, type Profile, type Score,
+  ageOf, batting, bowling, careerOf, dayOf, olderScores, profileOf, rightNow, ROLES, teamPage, type Mate, type Person, type Profile, type Score, type TeamMatch, type TeamPage,
 } from './players.ts';
 import { plural } from './scoring.ts';
 import { ApiError } from './session.ts';
@@ -150,6 +150,10 @@ function Details({ player }: { player: Person }) {
   if (style || bowls) list.push(['Bowls', style || (bowls === 'pace' ? 'Pace' : 'Spin')]);
   if (shirt !== null) list.push(['Shirt', `No. ${shirt}`]);
   for (const { label, value } of facts) list.push([label, value]);
+  return <Listed list={list} />;
+}
+
+function Listed({ list }: { list: [label: string, value: ReactNode][] }) {
   if (!list.length) return null;
   return (
     <dl className="details">
@@ -216,9 +220,9 @@ function Line({ score }: { score: Score }) {
   );
 }
 
-/** Everybody who can play for a team. */
+/** All there is about a team: who plays, who does not, and what it has won. */
 export function TeamScreen({ id }: { id: string }) {
-  const { data, error, retry } = useLoaded(() => allClubs().then((clubs) => clubs.find((club) => club.id === id) ?? Promise.reject(new ApiError(404, ''))), id);
+  const { data, error, retry } = useLoaded(() => teamPage(id), id);
   if (!data) {
     return (
       <div className="bio">
@@ -227,36 +231,103 @@ export function TeamScreen({ id }: { id: string }) {
       </div>
     );
   }
+  const { team, matches, results, record } = data;
+  const { about, ground, city, coach, founded, captain, facts } = team.details;
+  const leader = team.players.find((player) => player.id === captain);
+  const eleven = team.players.filter(({ playing }) => playing);
+  const bench = team.players.filter(({ playing }) => !playing);
+  const list: [string, ReactNode][] = [];
+  if (leader) list.push(['Captain', <a href={`#player/${leader.id}`}>{leader.name}</a>]);
+  if (coach) list.push(['Coach', coach]);
+  if (ground) list.push(['Home ground', ground]);
+  if (city) list.push(['City', city]);
+  if (founded !== null) list.push(['Founded', founded]);
+  for (const { label, value } of facts) list.push([label, value]);
   return (
     <article className="bio bio--team">
       <Back />
       <header className="bio__head">
-        <Face big name={data.name} photo={data.photo} />
+        <Face big name={team.name} photo={team.photo} />
         <div>
-          <h1>{data.name}</h1>
-          <p>{plural(data.players.length, 'player')}</p>
+          <h1>{team.name}</h1>
+          <p>{record.played ? `Played ${record.played}, won ${record.won}, lost ${record.lost}` : plural(team.players.length, 'player')}</p>
         </div>
       </header>
-      <Mates club={data} />
+      <div className="bio__parts">
+        <div>
+          {about && <p className="bio__about">{about}</p>}
+          <Listed list={list} />
+          {matches.length > 0 && <Now matches={matches} />}
+          {results.length > 0 && <Results results={results} />}
+        </div>
+        <div>
+          {eleven.length > 0 && <Mates title={bench.length ? 'Playing' : 'Players'} players={eleven} captain={captain} />}
+          {bench.length > 0 && <Mates title={eleven.length ? 'Not playing' : 'Players'} players={bench} captain={captain} />}
+          {!team.players.length && <p className="note">Nobody is in this team yet.</p>}
+        </div>
+      </div>
     </article>
   );
 }
 
-function Mates({ club: { players } }: { club: Club }) {
+const PLAYED: Record<TeamMatch['phase'], string> = { upcoming: 'Coming up', live: 'Live now', paused: 'Paused', finished: 'Finished' };
+
+function Now({ matches }: { matches: TeamMatch[] }) {
   return (
-    <ul className="mates">
-      {players.map(({ id, name, role, photo, shirt }) => (
-        <li key={id}>
-          <a href={`#player/${id}`}>
-            <Face name={name} photo={photo} />
-            <span>
-              {name}
-              <small>{ROLES[role]}</small>
-            </span>
-            {shirt !== null && <strong aria-label={`Shirt number ${shirt}`}>{shirt}</strong>}
-          </a>
-        </li>
-      ))}
-    </ul>
+    <section className="block" aria-labelledby="now-title">
+      <h2 id="now-title">Matches</h2>
+      <ul className="mates">
+        {matches.map(({ id, title, phase, startsAt }) => (
+          <li key={id}>
+            <a href={matchLink(id)}>
+              <span>
+                {title}
+                <small>{phase === 'upcoming' && startsAt ? `Starts ${when(startsAt)}` : PLAYED[phase]}</small>
+              </span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function Results({ results }: { results: TeamPage['results'] }) {
+  return (
+    <section className="block" aria-labelledby="results-title">
+      <h2 id="results-title">Last results</h2>
+      <ol className="played">
+        {results.map(({ at, title, against, result }) => (
+          <li key={at + title}>
+            <div className="played__match">
+              <p>v {against}</p>
+              <small>{[when(at), !title.includes(against) && title, result || 'Ended early'].filter(Boolean).join('. ')}</small>
+            </div>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+function Mates({ title, players, captain }: { title: string; players: Mate[]; captain: string }) {
+  return (
+    <section className="block" aria-label={title}>
+      <h2>{title}</h2>
+      <ul className="mates">
+        {players.map(({ id, name, role, photo, shirt }) => (
+          <li key={id}>
+            <a href={`#player/${id}`}>
+              <Face name={name} photo={photo} />
+              <span>
+                {name}
+                <small>{id === captain ? `Captain, ${ROLES[role].toLowerCase()}` : ROLES[role]}</small>
+              </span>
+              {shirt !== null && <strong aria-label={`Shirt number ${shirt}`}>{shirt}</strong>}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

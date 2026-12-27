@@ -22,13 +22,23 @@ export const fromKind = (kind: string) => {
   return { role, bowls };
 };
 
-const ELEVEN = 11;
+export const ELEVEN = 11;
 
 /** Only what a match needs to know. */
 const inMatch = ({ id, name, role, bowls }: Mate): Player => ({ id, name, role, ...(bowls && { bowls }) });
 
-/** A side for a match: the first eleven of a team, one of them the wicket-keeper. */
+/** What is still wrong with an eleven, or null if it can play. */
+export function missing(eleven: Pick<Player, 'role' | 'bowls'>[]): string | null {
+  const keepers = eleven.filter(({ role }) => role === 'wk').length;
+  if (eleven.length < 5) return 'At least five have to play.';
+  if (keepers !== 1) return keepers ? 'Only one wicket-keeper can play.' : 'One of them has to be the wicket-keeper.';
+  return eleven.filter(({ bowls }) => bowls).length < 2 ? 'At least two of them have to bowl.' : null;
+}
+
+/** A side for a match: those of a team who play. If nobody has said who, the first eleven, one of them the wicket-keeper. */
 export function sideOf({ name, short, players }: Club): Squad {
+  const eleven = players.filter(({ playing }) => playing).slice(0, ELEVEN);
+  if (eleven.length) return { name, short, players: eleven.map(inMatch) };
   const keeper = players.find(({ role }) => role === 'wk');
   const others = players.filter(({ role }) => role !== 'wk').slice(0, keeper ? ELEVEN - 1 : ELEVEN);
   return { name, short, players: players.filter((player) => player === keeper || others.includes(player)).map(inMatch) };

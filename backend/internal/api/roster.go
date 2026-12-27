@@ -23,7 +23,8 @@ import (
 	"github.com/jamvi08/krikbuzz-live/backend/internal/store"
 )
 
-// Teams and players: the pages that fans see, and what only the admin can do with them.
+// Teams and players: the pages that fans see, and what the admin and the owners of teams can do
+// with them.
 
 const (
 	maxPhoto = 600 << 10 // the portal sends much smaller ones
@@ -33,20 +34,34 @@ const (
 )
 
 func (a *API) roster(r chi.Router) {
-	r.Post("/teams", a.addTeam)
-	r.Patch("/teams/{team}", a.editTeam)
-	r.Delete("/teams/{team}", a.deleteTeam)
-	r.Put("/teams/{team}/photo", a.setPhoto)
-	r.Delete("/teams/{team}/photo", a.setPhoto)
+	r.Get("/teams", a.allTeams) // also to set up a match with
+	r.With(adminOnly).Post("/teams", a.addTeam)
+	r.Route("/teams/{team}", func(r chi.Router) {
+		r.Use(a.ownTeam)
+		r.Patch("/", a.editTeam)
+		r.Put("/photo", a.setPhoto)
+		r.Delete("/photo", a.setPhoto)
+		r.Post("/lineup", a.setLineup)
+		r.Group(func(r chi.Router) {
+			r.Use(adminOnly)
+			r.Delete("/", a.deleteTeam)
+			r.Get("/owners", a.owners)
+			r.Post("/owners", a.addOwner)
+			r.Delete("/owners/{user}", a.removeOwner)
+		})
+	})
 	r.Post("/players", a.addPlayer)
-	r.Put("/players/{player}", a.editPlayer)
-	r.Delete("/players/{player}", a.deletePlayer)
-	r.Put("/players/{player}/photo", a.setPhoto)
-	r.Delete("/players/{player}/photo", a.setPhoto)
-	r.Get("/players/{player}/scores", a.uploadedScores)
-	r.Delete("/players/{player}/scores/{score}", a.deleteScore)
-	r.Get("/files/{kind}", a.download)
-	r.Post("/files", a.upload)
+	r.Route("/players/{player}", func(r chi.Router) {
+		r.Use(a.ownPlayer)
+		r.Put("/", a.editPlayer)
+		r.Delete("/", a.deletePlayer)
+		r.Put("/photo", a.setPhoto)
+		r.Delete("/photo", a.setPhoto)
+		r.With(adminOnly).Get("/scores", a.uploadedScores)
+		r.With(adminOnly).Delete("/scores/{score}", a.deleteScore)
+	})
+	r.With(adminOnly).Get("/files/{kind}", a.download)
+	r.With(adminOnly).Post("/files", a.upload)
 }
 
 // teamMate is what a list needs to know about a player.
@@ -57,18 +72,59 @@ type teamMate struct {
 	Bowls string `json:"bowls,omitempty"`
 	Photo string `json:"photo"`
 	Shirt *int   `json:"shirt"`
+	// Playing: in the eleven that the next match starts with.
+	Playing bool `json:"playing"`
 }
 
 type squad struct {
-	ID      string     `json:"id"`
-	Name    string     `json:"name"`
-	Short   string     `json:"short"`
-	Photo   string     `json:"photo"`
-	Players []teamMate `json:"players"`
+	ID      string          `json:"id"`
+	Name    string          `json:"name"`
+	Short   string          `json:"short"`
+	Photo   string          `json:"photo"`
+	Details *roster.Details `json:"details,omitempty"` // only on the page of the team
+	Players []teamMate      `json:"players"`
 }
 
+func squadOf(t *roster.Team) squad {
+	s := squad{ID: t.ID, Name: t.Name, Short: t.Short, Photo: t.Photo, Players: make([]teamMate, len(t.Players))}
+	for i, p := range t.Players {
+		s.Players[i] = teamMate{p.ID, p.Name, p.Role, p.Bowls, p.Photo, p.Shirt, p.Playing}
+	}
+	return s
+}
+
+// allTeams also says which of them somebody may change, unless that is all of them.
 func (a *API) allTeams(w http.ResponseWriter, r *http.Request) {
-	a.showTeams(w, r, http.StatusOK, nil)
+	var more map[string]any
+	if user := currentUser(r); user.Role != store.RoleAdmin {
+		own, err := a.Store.TeamsOf(r.Context(), user.ID)
+		if err != nil {
+			broken(w, r, err)
+			return
+		}
+		more = map[string]any{"own": own}
+	}
+	a.showTeams(w, r, http.StatusOK, more)
+}
+
+// team is the page of a team.
+func (a *API) team(w http.ResponseWriter, r *http.Request) {
+	a.showTeam(w, r, http.StatusOK, chi.URLParam(r, "team"), nil)
+}
+
+func (a *API) showTeam(w http.ResponseWriter, r *http.Request, status int, id string, more map[string]any) {
+	page, err := a.Store.TeamPage(r.Context(), id)
+	if err != nil {
+		refuse(w, r, err)
+		return
+	}
+	team := squadOf(&page.Team)
+	team.Details = page.Team.Details
+	answer := map[string]any{"team": team, "matches": page.Matches, "results": page.Results, "record": page.Record}
+	for name, value := range more {
+		answer[name] = value
+	}
+	reply(w, status, answer)
 }
 
 // showTeams answers with all teams, and with something else if there is more to say.
@@ -79,11 +135,8 @@ func (a *API) showTeams(w http.ResponseWriter, r *http.Request, status int, more
 		return
 	}
 	list := make([]squad, len(teams))
-	for i, t := range teams {
-		list[i] = squad{t.ID, t.Name, t.Short, t.Photo, make([]teamMate, len(t.Players))}
-		for j, p := range t.Players {
-			list[i].Players[j] = teamMate{p.ID, p.Name, p.Role, p.Bowls, p.Photo, p.Shirt}
-		}
+	for i := range teams {
+		list[i] = squadOf(&teams[i])
 	}
 	answer := map[string]any{"teams": list}
 	for name, value := range more {
@@ -163,23 +216,29 @@ func (a *API) addTeam(w http.ResponseWriter, r *http.Request) {
 func (a *API) editTeam(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Name, Short string
-		Order       []string // the ids of the players as they bat, or nothing
+		// Order has the ids of the players as they bat, and Playing those of the eleven. What is
+		// left out stays as it is.
+		Order, Playing []string
+		Details        *roster.Details
 	}
 	if !read(w, r, &body) {
 		return
 	}
-	team := roster.Team{ID: chi.URLParam(r, "team"), Name: body.Name, Short: body.Short}
+	team := roster.Team{ID: chi.URLParam(r, "team"), Name: body.Name, Short: body.Short, Details: body.Details}
 	err := team.Clean()
+	if err == nil && team.Details != nil {
+		err = team.Details.Clean()
+	}
 	var changed []string
 	if err == nil {
-		changed, err = a.Store.EditTeam(r.Context(), team, body.Order)
+		changed, err = a.Store.EditTeam(r.Context(), team, store.Eleven{Order: body.Order, Playing: body.Playing})
 	}
 	if err != nil {
 		refuse(w, r, err)
 		return
 	}
 	a.allChanged(r.Context(), changed)
-	a.showTeams(w, r, http.StatusOK, nil)
+	a.showTeam(w, r, http.StatusOK, team.ID, nil)
 }
 
 func (a *API) allChanged(ctx context.Context, matches []string) {
@@ -198,7 +257,7 @@ func (a *API) deleteTeam(w http.ResponseWriter, r *http.Request) {
 
 func (a *API) addPlayer(w http.ResponseWriter, r *http.Request) {
 	var p roster.Player
-	if !read(w, r, &p) {
+	if !read(w, r, &p) || !a.owns(w, r, p.TeamID) {
 		return
 	}
 	err := p.Clean()
@@ -209,7 +268,7 @@ func (a *API) addPlayer(w http.ResponseWriter, r *http.Request) {
 		refuse(w, r, err)
 		return
 	}
-	a.showTeams(w, r, http.StatusCreated, map[string]any{"id": p.ID})
+	a.showTeam(w, r, http.StatusCreated, p.TeamID, map[string]any{"id": p.ID})
 }
 
 func (a *API) editPlayer(w http.ResponseWriter, r *http.Request) {
@@ -221,7 +280,7 @@ func (a *API) editPlayer(w http.ResponseWriter, r *http.Request) {
 	err := p.Clean()
 	var changed []string
 	if err == nil {
-		changed, err = a.Store.EditPlayer(r.Context(), p)
+		changed, err = a.Store.EditPlayer(r.Context(), p, currentUser(r).Role == store.RoleAdmin)
 	}
 	if err != nil {
 		refuse(w, r, err)

@@ -11,7 +11,6 @@ import (
 	"slices"
 	"strings"
 	"time"
-	"unicode"
 	"unicode/utf8"
 
 	"github.com/go-chi/chi/v5"
@@ -22,8 +21,9 @@ import (
 )
 
 // This is the admin portal. The admin may do everything here. A moderator may set up, run and
-// score the matches the admin gave them, and does not even learn that there are others. What
-// there is about teams and players is in roster.go.
+// score the matches the admin gave them, and does not even learn that there are others. The
+// owner of a team may look after that team. What there is about teams and players is in
+// roster.go, and about owners in owners.go.
 
 const (
 	maxMatches = 30 // each one costs every server a little work, even when nobody watches it
@@ -36,7 +36,7 @@ func (a *API) staff(r chi.Router) {
 	r.Use(staffOnly)
 	r.Get("/matches", a.managed)
 	r.With(adminOnly).Post("/matches", a.addMatch)
-	r.Get("/teams", a.allTeams) // to set up a match with
+	a.roster(r)
 	r.Route("/matches/{id}", func(r chi.Router) {
 		r.Use(a.ownMatch)
 		r.Get("/", a.manage)
@@ -52,14 +52,13 @@ func (a *API) staff(r chi.Router) {
 		r.Post("/moderators", a.addModerator)
 		r.Put("/moderators/{user}", a.giveMatches)
 		r.Delete("/moderators/{user}", a.removeModerator)
-		a.roster(r)
 	})
 }
 
 func staffOnly(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if role := currentUser(r).Role; role != store.RoleAdmin && role != store.RoleModerator {
-			fail(w, http.StatusForbidden, "Only the admin and moderators can do that.")
+		if currentUser(r).Role == store.RoleFan {
+			fail(w, http.StatusForbidden, "Only the admin and the people they chose can do that.")
 			return
 		}
 		next.ServeHTTP(w, r)
@@ -428,39 +427,23 @@ func (a *API) addModerator(w http.ResponseWriter, r *http.Request) {
 	if !read(w, r, &body) {
 		return
 	}
-	email, name := CleanEmail(body.Email), strings.TrimSpace(body.Name)
-	if email == "" {
-		fail(w, http.StatusBadRequest, "Enter a valid email address.")
+	user, password, ok := a.helper(w, r, body.Email, body.Name, store.RoleModerator)
+	if !ok {
 		return
 	}
-	user, _, err := a.Store.UserByEmail(r.Context(), email)
-	password := ""
-	switch {
-	case errors.Is(err, store.ErrNoUser):
-		if name == "" || strings.ContainsFunc(name, unicode.IsControl) || utf8.RuneCountInString(name) > maxName {
-			reply(w, http.StatusBadRequest, map[string]any{
-				"error": "Nobody has an account with that email. Enter a name of up to 40 characters to create one.", "newAccount": true,
-			})
+	var err error
+	if password == "" {
+		if user.Role == store.RoleModerator {
+			fail(w, http.StatusConflict, user.Name+" is a moderator already.")
 			return
 		}
-		password = strings.ToLower(rand.Text()[:12])
-		user, err = a.Auth.HireModerator(r.Context(), email, name, password)
-	case err != nil:
-	case user.Role != store.RoleFan:
-		fail(w, http.StatusConflict, user.Name+" is on the team already.")
-		return
-	case a.Post != nil && !user.Confirmed:
-		// Anybody can sign up with anybody's email. Do not hand a match to a stranger.
-		fail(w, http.StatusConflict, user.Name+" has not confirmed that this email is theirs. They can do that on their account page.")
-		return
-	default:
 		err = a.Store.AddModerator(r.Context(), user.ID)
 	}
 	if err == nil {
 		err = a.Store.GiveMatches(r.Context(), user.ID, body.Matches)
 	}
-	if errors.Is(err, store.ErrEmailTaken) || errors.Is(err, store.ErrNoUser) {
-		fail(w, http.StatusConflict, "That account has just changed. Try again.")
+	if errors.Is(err, store.ErrNoUser) {
+		fail(w, http.StatusConflict, justChanged)
 		return
 	}
 	if err != nil {

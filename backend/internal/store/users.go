@@ -11,7 +11,8 @@ import (
 
 const (
 	RoleFan       = "fan"
-	RoleModerator = "moderator" // may change the matches they were given
+	RoleOwner     = "owner"     // looks after teams
+	RoleModerator = "moderator" // may change the matches they were given, and can look after teams too
 	RoleAdmin     = "admin"
 )
 

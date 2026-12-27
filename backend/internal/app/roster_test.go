@@ -36,6 +36,14 @@ type book struct {
 	More   bool
 	Photo  string
 	Error  string
+
+	Matches  []store.TeamMatch
+	Results  []store.Result
+	Record   store.Record
+	Own      []string
+	Owners   []store.Owner
+	Password string
+	Emailed  bool
 }
 
 func roll(t *testing.T, a *running, want int, method, path, token string, body any) (b book) {
@@ -195,7 +203,7 @@ func TestTeamsAndPlayersCanBeChanged(t *testing.T) {
 		t.Errorf("the other Asha Rao is %s", twin)
 	}
 	sorted := roll(t, a, 200, "PATCH", "/admin/teams/hill-kings", admin, fields{"name": "Hill Queens", "short": "HIQ", "order": []string{ids[2], ids[0]}})
-	if team := sorted.team("Hill Queens"); len(team.Players) != 3 || team.Players[0].ID != ids[2] || team.Players[1].ID != ids[0] || team.Players[2].ID != ids[1] {
+	if team := sorted.Team; team.Name != "Hill Queens" || len(team.Players) != 3 || team.Players[0].ID != ids[2] || team.Players[1].ID != ids[0] || team.Players[2].ID != ids[1] {
 		t.Errorf("in another order: %+v", team)
 	}
 

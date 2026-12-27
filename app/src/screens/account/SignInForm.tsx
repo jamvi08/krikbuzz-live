@@ -107,6 +107,6 @@ export function SignInForm({ joining = false }: { joining?: boolean }) {
 }
 
 export function signInLede(expired: boolean) {
-  return expired ? 'Your last sign-in has ended. Sign in again to carry on.' : 'Sign in to play My Five, chat and ask.';
+  return expired ? 'Your last sign-in has ended. Sign in again to carry on.' : 'Sign in to predict, chat and ask.';
 }
 

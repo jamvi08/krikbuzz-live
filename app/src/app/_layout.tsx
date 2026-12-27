@@ -8,7 +8,7 @@ import { session } from '@/account/account.ts';
 import { feedCard } from '@/live/card.ts';
 import { follow, useBoard } from '@/live/match.ts';
 import { followMatches, useOff } from '@/matches/list.ts';
-import { followFives } from '@/predict/mine.ts';
+import { followGames } from '@/predict/mine.ts';
 import { color } from '@/theme.ts';
 import { Gone } from '@/ui/Gone.tsx';
 import { TabBar } from '@/ui/TabBar.tsx';
@@ -22,7 +22,7 @@ export default function Layout() {
   useEffect(follow, []);
   useEffect(followMatches, []);
   useEffect(feedCard, []);
-  useEffect(followFives, []);
+  useEffect(followGames, []);
   useEffect(() => void session.check(), []);
   const id = useBoard((board) => board.id);
   return (

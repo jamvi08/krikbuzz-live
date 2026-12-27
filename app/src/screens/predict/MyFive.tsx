@@ -72,7 +72,7 @@ export function MyFive() {
     );
   }
   return (
-    <GamePage step={`${shown.loop}.${phase}`} band>
+    <GamePage step={`${shown.loop}.${phase}`}>
       <Versus five={shown} phase={phase} />
       {phase === 'done' && <Share five={shown} />}
       {open && <Again five={shown} over={phase === 'done'} onAgain={save} onNew={() => setPicking(true)} />}

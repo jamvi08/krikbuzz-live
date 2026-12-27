@@ -1,6 +1,6 @@
 # Krikbuzz Live, the phone app
 
-The match centre of [hyperfluid.live](https://hyperfluid.live) as a real app for Android and iPhone: the live score with ball by ball commentary, a free game with five players of your own, fan chat, questions about the match, a stadium that celebrates every four, six and wicket, and on Android the score on the lock screen.
+The match centre of [hyperfluid.live](https://hyperfluid.live) as a real app for Android and iPhone: the live score with ball by ball commentary, two free games (the runs of the next over, and five players of your own), fan chat, questions about the match, a stadium that celebrates every four, six and wicket, and on Android the score on the lock screen.
 
 It is built with Expo (React Native) and TypeScript. The parts that a phone draws and plays by itself are two small native modules in Kotlin and Swift.
 
@@ -43,7 +43,7 @@ The release build is at `android/app/build/outputs/apk/release/app-release.apk`,
 | `modules/livescore` | the card on the lock screen, Android only |
 | `test` | the logic, tested without a phone |
 
-**The rules come from the website.** Scoring, the connection, the game and the choice of the words are imported from `../web/src` as `@web/...`, so both always agree. [metro.config.js](metro.config.js) makes sure that such a file gets React and the session from this app.
+**The rules come from the website.** Scoring, the connection, the games and the choice of the words are imported from `../web/src` as `@web/...`, so both always agree. [metro.config.js](metro.config.js) makes sure that such a file gets React and the session from this app.
 
 **The match lives outside React.** `MatchStore` holds one connection to one match. A component reads only the piece it shows, with `useBoard(select)`, and is drawn again only when that piece changes. A chat message never touches the scoreboard.
 

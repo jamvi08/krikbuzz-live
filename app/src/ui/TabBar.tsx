@@ -3,7 +3,7 @@ import { useEffect, type ComponentProps } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { visited } from '../account/way.ts';
-import { usePointsNow } from '../predict/mine.ts';
+import { openGame, usePointsNow } from '../predict/mine.ts';
 import { BAR, color, font, RADIUS, space, TABS } from '../theme.ts';
 import { useNotice } from './notice.ts';
 import { Text } from './Text.tsx';
@@ -24,6 +24,7 @@ export function TabBar({ state, descriptors, navigation }: Props) {
           const press = () => {
             const event = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
             if (open || event.defaultPrevented) return;
+            if (route.name === 'predict') openGame();
             navigation.navigate(route.name, route.params);
           };
           return (

@@ -1,22 +1,24 @@
 import type { ReactNode } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
-import { space } from '@/theme.ts';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { number } from '@web/fives.ts';
+import { game, usePointsNow, type Game } from '@/predict/mine.ts';
+import { BAR, color, font, RADIUS, space, TOUCH, type } from '@/theme.ts';
+import { Text } from '@/ui/Text.tsx';
 
 interface Props {
   /** Another step starts at the top. */
-  step: string;
-  /** It begins with the dark band, which fills the top. */
-  band?: boolean;
+  step?: string;
   children: ReactNode;
   /** Stays above the tabs while the page scrolls. */
   foot?: ReactNode;
 }
 
-/** The frame around every step of the game. */
-export function GamePage({ step, band, children, foot }: Props) {
+/** The frame around both games. */
+export function GamePage({ step, children, foot }: Props) {
   return (
     <View style={styles.all}>
-      <ScrollView key={step} contentContainerStyle={[styles.page, band && styles.band]}>
+      <ScrollView key={step} contentContainerStyle={styles.page}>
+        <Games />
         {children}
       </ScrollView>
       {foot}
@@ -24,8 +26,51 @@ export function GamePage({ step, band, children, foot }: Props) {
   );
 }
 
+const GAMES: [Game, string][] = [['over', 'Next over'], ['five', 'My Five']];
+
+function Games() {
+  const open = game.useValue();
+  const points = usePointsNow();
+  return (
+    <View style={styles.games} accessibilityRole="tablist">
+      {GAMES.map(([id, title]) => {
+        const on = id === open;
+        const figure = id === 'five' && points !== null ? number(points) : null;
+        return (
+          <Pressable
+            key={id}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: on }}
+            accessibilityLabel={figure ? `${title}, ${figure} points` : title}
+            onPress={() => game.set(id)}
+            style={({ pressed }) => [styles.game, pressed && styles.pressed, on && styles.on]}
+          >
+            <Text style={[styles.title, on && styles.onText]} maxFontSizeMultiplier={1.4}>
+              {title}
+            </Text>
+            {figure !== null && (
+              <View style={styles.points}>
+                <Text style={styles.figure} maxFontSizeMultiplier={1.4}>
+                  {figure}
+                </Text>
+              </View>
+            )}
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   all: { flex: 1 },
-  page: { paddingTop: space.lg, paddingBottom: space.xl },
-  band: { paddingTop: 0 },
+  page: { paddingVertical: space.md, paddingBottom: space.xl },
+  games: { flexDirection: 'row', marginHorizontal: space.md, marginBottom: space.lg, borderWidth: BAR, borderColor: color.ink, borderRadius: RADIUS },
+  game: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.xs, minHeight: TOUCH },
+  pressed: { backgroundColor: color.paper2 },
+  on: { backgroundColor: color.ink },
+  title: { ...font.display, ...type.lg, color: color.ink, textTransform: 'uppercase' },
+  onText: { color: color.paper },
+  points: { paddingHorizontal: space.xs, borderRadius: RADIUS, backgroundColor: color.accent },
+  figure: { ...font.figure, ...type.sm, color: color.ink },
 });

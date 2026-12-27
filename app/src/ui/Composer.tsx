@@ -1,5 +1,5 @@
 import { plural } from '@web/scoring.ts';
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { StyleSheet, View, type TextInput } from 'react-native';
 import type { ApiError } from '../account/session.ts';
 import { BAR, color, font, space, type } from '../theme.ts';
@@ -15,7 +15,7 @@ interface Props {
   busyAction: string;
   /** What to say when there is no text. */
   empty: string;
-  /** If this fails, the text stays in the box with the reason above it. */
+  /** If this fails, the text comes back into the box with the reason below it. */
   submit: (text: string) => Promise<void>;
 }
 
@@ -26,6 +26,11 @@ export function Composer({ label, max, action, busyAction, empty, submit }: Prop
   const [error, setError] = useState('');
   const input = useRef<TextInput>(null);
   const typed = useRef('');
+  // Not in send itself: the phone ignores it until the field has drawn its last letter.
+  const [sent, setSent] = useState(0);
+  useLayoutEffect(() => {
+    if (sent) input.current?.clear();
+  }, [sent]);
   const left = max - length;
 
   const send = async () => {
@@ -38,15 +43,16 @@ export function Composer({ label, max, action, busyAction, empty, submit }: Prop
     }
     setBusy(true);
     setError('');
+    // Empty at once, for the keyboard stays open: what is typed from now on is the next message.
+    typed.current = '';
+    setLength(0);
+    setSent((n) => n + 1);
     try {
       await submit(text.trim());
-      // The keyboard stays open meanwhile. If more was typed, that is the next message.
-      if (typed.current === text) {
-        typed.current = '';
-        setLength(0);
-        input.current?.clear();
-      }
     } catch (err) {
+      typed.current = [text, typed.current].filter(Boolean).join(' ').slice(0, max);
+      setLength(typed.current.length);
+      input.current?.setNativeProps({ text: typed.current });
       setError((err as ApiError).message);
     }
     setBusy(false);

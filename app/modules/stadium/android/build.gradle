@@ -11,6 +11,7 @@ android {
   defaultConfig {
     versionCode 1
     versionName "1.0.0"
+    consumerProguardFiles 'proguard-rules.pro'
   }
   // The sounds of the crowd come straight from the website, so there is only one copy of them.
   sourceSets.main.assets.srcDir "../../../../web/public/crowd"

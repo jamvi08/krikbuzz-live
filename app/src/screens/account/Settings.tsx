@@ -1,4 +1,39 @@
+import { useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { useBoard } from '@/live/match.ts';
+import { team } from '@/live/team.ts';
+import { BAR, color, space } from '@/theme.ts';
+import { Button } from '@/ui/Button.tsx';
+import { TeamPicker } from '@/ui/TeamPicker.tsx';
+import { Setting } from './Setting.tsx';
+
 /** This phone's own choices, which also work without an account. */
 export function Settings() {
-  return null;
+  return (
+    <View style={styles.settings}>
+      <Team />
+    </View>
+  );
 }
+
+function Team() {
+  const match = useBoard((board) => board.match);
+  const mine = team.useValue();
+  const [choosing, setChoosing] = useState(false);
+  if (!match) return null;
+  const name = match.teams.find(({ id }) => id === mine)?.name;
+  return (
+    <Setting
+      first
+      title={name ?? 'Just watching'}
+      note={name ? 'Your team. Big moments show as good or bad news for them.' : 'Pick a team, and big moments show as good or bad news for them.'}
+      action={<Button title={name ? 'Change' : 'Pick a team'} onPress={() => setChoosing(true)} />}
+    >
+      {choosing && <TeamPicker match={match} onClose={() => setChoosing(false)} />}
+    </Setting>
+  );
+}
+
+const styles = StyleSheet.create({
+  settings: { marginTop: space.xl, marginHorizontal: space.md, borderTopWidth: BAR, borderBottomWidth: BAR, borderColor: color.rule2 },
+});

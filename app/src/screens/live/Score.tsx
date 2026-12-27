@@ -4,6 +4,7 @@ import { useBoard } from '@/live/match.ts';
 import { isOld, type Board } from '@/live/store.ts';
 import { color, font, HAIR, space, type } from '@/theme.ts';
 import { Text } from '@/ui/Text.tsx';
+import { Stands } from '../../../modules/stadium';
 
 /** "2:32 pm", with the date if that was not today. */
 function when(ts: string): string {
@@ -19,6 +20,7 @@ const inningsOf = ({ state }: Board) => (state ? currentInnings(state) : null);
 export function Score() {
   return (
     <View style={styles.band}>
+      <Behind />
       <Old />
       <Title />
       <Line />
@@ -26,6 +28,11 @@ export function Score() {
       <Facts />
     </View>
   );
+}
+
+function Behind() {
+  const { ball, runs } = useBoard(({ balls }) => ({ ball: balls[0]?.seq ?? 0, runs: balls[0]?.runs ?? 0 }));
+  return <Stands ball={ball} runs={runs} style={StyleSheet.absoluteFill} />;
 }
 
 function Old() {

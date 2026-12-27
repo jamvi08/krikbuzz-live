@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -16,15 +17,16 @@ import (
 // postOffice stands in for Mailgun and keeps what it is given.
 type postOffice struct {
 	*httptest.Server
-	mu   sync.Mutex
-	sent []url.Values
+	mu     sync.Mutex
+	sent   []url.Values
+	closed atomic.Bool // refuses everything, like Mailgun does until the account is activated
 }
 
 func openPostOffice(t *testing.T) *postOffice {
 	p := &postOffice{}
 	p.Server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_, key, _ := r.BasicAuth()
-		if r.ParseForm() != nil || r.URL.Path != "/v3/fans.example/messages" || key != "mail-key" {
+		if r.ParseForm() != nil || r.URL.Path != "/v3/fans.example/messages" || key != "mail-key" || p.closed.Load() {
 			w.WriteHeader(http.StatusUnauthorized)
 			return
 		}
@@ -223,6 +225,33 @@ func TestNobodyIsFloodedWithEmails(t *testing.T) {
 	}
 	if post.count() != 1 {
 		t.Errorf("%d emails, want 1", post.count())
+	}
+}
+
+func TestNoPromisesWhileMailgunRefuses(t *testing.T) {
+	t.Parallel()
+	a, post := withMail(t, often)
+	post.closed.Store(true)
+	fan := call(t, a, "POST", "/api/auth/signup", "", fields{"email": "meera@fans.in", "password": "secret1", "name": "Meera"})
+	again := func() reply { return call(t, a, "POST", "/api/auth/confirm/send", fan.Token, nil) }
+	if r := again(); r.Status != 503 || r.Error == "" {
+		t.Errorf("asking again: %d", r.Status)
+	}
+	join := func(email string) reply {
+		return call(t, a, "POST", "/api/auth/signup", "", fields{"email": email, "password": "secret1", "name": "Fan"})
+	}
+	if r := join("ravi@fans.in"); r.Status != 201 || r.CodeSent {
+		t.Errorf("a code was promised: %s", r.Raw)
+	}
+	if r := call(t, a, "POST", "/api/auth/forgot", "", fields{"email": "meera@fans.in"}); r.Status != 503 {
+		t.Errorf("forgotten password: %d", r.Status)
+	}
+	post.closed.Store(false) // and it gets over it by itself
+	join("arjun@fans.in")
+	post.code(t, 1)
+	waitFor(t, "promises again", func() bool { return again().Status == 202 })
+	if r := join("isha@fans.in"); !r.CodeSent {
+		t.Errorf("still no promise: %s", r.Raw)
 	}
 }
 

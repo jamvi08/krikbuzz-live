@@ -96,7 +96,7 @@ Base address `https://hyperfluid.live`, changeable with `EXPO_PUBLIC_API_URL`. T
 | `POST /api/matches/demo/chat` `{text}`, at most 5 in 10 s | 201 | 400, 401, 422 abusive, 429 |
 | `POST /api/matches/demo/ask` `{question}`, at most 10 a minute | `{answer, refused}` | 400, 401, 429 |
 
-`user` is `{id, email, name, role, confirmed}`. **The four email calls (`confirm`, `confirm/send`, `forgot`, `reset`) and `confirmed` are being added on 27 December 2026.** Before step 4, check that they are in `backend/internal/api/api.go`, and follow the code where it differs from this table.
+`user` is `{id, email, name, role, confirmed}`. After signing up, `codeSent` says that a six-digit code is in their mailbox: ask for it, but always offer "Do this later". Nothing depends on `confirmed`. 503 means that no emails can be sent right now. `web/src/EmailForms.tsx` shows the whole flow.
 
 **Live messages:** `wss://hyperfluid.live/ws?matchId=demo`, and after a break `&since=<last seq>`. Every message is JSON with a `type`; all of them are in `web/src/types.ts` as `ServerMessage`.
 

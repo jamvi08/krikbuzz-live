@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 	"unicode/utf8"
 
@@ -28,6 +29,8 @@ type Post struct {
 	All *limit.Rate
 
 	sending sync.WaitGroup
+	// refused: the last email did not get out. We go on trying, but promise nothing.
+	refused atomic.Bool
 }
 
 // Limit is one of the limits on asking for emails.
@@ -39,6 +42,7 @@ type Limit struct {
 
 const (
 	noMail    = "This server does not send emails."
+	notNow    = "We cannot send emails right now. Try again in a few minutes."
 	wrongCode = "That code is wrong or too old. Check it, or ask for a new one."
 	sendTime  = 15 * time.Second
 )
@@ -52,7 +56,7 @@ func (a *API) allowed(w http.ResponseWriter, r *http.Request, email string) bool
 	wait, err := a.Post.take(r.Context(), email, a.client(r))
 	if err != nil { // Redis is down: without counting we send nothing
 		slog.Warn("emails cannot be counted, so none goes out", "err", err)
-		fail(w, http.StatusServiceUnavailable, "We cannot send emails right now. Try again in a few minutes.")
+		fail(w, http.StatusServiceUnavailable, notNow)
 		return false
 	}
 	if wait > 0 {
@@ -98,7 +102,9 @@ func (a *API) send(ctx context.Context, user store.User, purpose string) error {
 	if err != nil {
 		return err
 	}
-	return a.Post.Mailgun.Send(ctx, msg)
+	err = a.Post.Mailgun.Send(ctx, msg)
+	a.Post.refused.Store(err != nil)
+	return err
 }
 
 // later sends without letting anyone wait for it.
@@ -121,7 +127,7 @@ func (a *API) welcome(r *http.Request, user store.User) (sent bool) {
 		return false
 	}
 	a.later("sign-up", func(ctx context.Context) error { return a.send(ctx, user, store.ToConfirm) })
-	return true
+	return !a.Post.refused.Load()
 }
 
 func (a *API) sendConfirm(w http.ResponseWriter, r *http.Request) {
@@ -141,7 +147,7 @@ func (a *API) sendConfirm(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := a.send(r.Context(), user, store.ToConfirm); err != nil {
 		slog.Warn("email not sent", "what", "confirm", "err", err)
-		fail(w, http.StatusServiceUnavailable, "The email did not go out. Try again in a few minutes.")
+		fail(w, http.StatusServiceUnavailable, notNow)
 		return
 	}
 	reply(w, http.StatusAccepted, map[string]bool{"sent": true})
@@ -193,6 +199,10 @@ func (a *API) forgot(w http.ResponseWriter, r *http.Request) {
 		}
 		return a.send(ctx, user, store.ToReset)
 	})
+	if a.Post.refused.Load() {
+		fail(w, http.StatusServiceUnavailable, notNow)
+		return
+	}
 	reply(w, http.StatusAccepted, map[string]bool{"sent": true})
 }
 

@@ -43,6 +43,7 @@ Mailgun sends two kinds of email, both with a six-digit code: one to confirm the
 - **Nobody learns who has an account.** "Forgot your password?" gives the same answer, just as fast, for every address.
 - **A new password signs everyone else out**, by the same rule that ends old tokens.
 - **Nobody can be flooded.** One email per address every 30 seconds and 10 a day, 20 an hour from one place, and 100 a day in all, which is what the free plan allows. Without Redis to count with, nothing is sent. The email contains nothing a stranger typed, not even the name of the account.
+- **No empty promises.** While Mailgun refuses our emails, the app says so instead of asking for a code that never comes. It keeps trying, and is back to normal with the first email that gets out.
 - **Addresses made for tests**, such as `fan@example.com`, never get an email.
 
 The calls are `POST /api/auth/confirm {code}`, `/api/auth/confirm/send`, `/api/auth/forgot {email}` and `/api/auth/reset {email, code, password}`.

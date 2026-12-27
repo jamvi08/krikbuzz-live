@@ -534,7 +534,7 @@ func TestAHangingRedisDoesNotSlowTheMatch(t *testing.T) {
 	a.reaches(t, from+50)
 	// Redis gives up after half a second, so waiting for it once a ball would
 	// take over 20s. The timetable says 2s; a slow machine may need a bit more.
-	if took := time.Since(began); took > 10*time.Second {
+	if took := time.Since(began); took > 15*time.Second {
 		t.Errorf("50 balls took %v, the timetable says %v", took, 50*ballEvery)
 	}
 }

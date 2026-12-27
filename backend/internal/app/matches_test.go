@@ -707,7 +707,8 @@ func TestChangesInTheMiddleOfPlay(t *testing.T) {
 	waitFor(t, "the other server to have it", func() bool { return b.rooms.Room(id) != nil })
 	fan := view(t, b, id, "")
 	edits, refused := 0, 0
-	for i := range 120 {
+	// The slower the machine, the more has been played between two changes, and the fewer of them fit.
+	for i := 0; i < 120 || i < 1000 && (edits < 20 || refused < 5 || a.rooms.Feed(id).State().Seq < 150); i++ {
 		time.Sleep(time.Duration(rand.IntN(40)) * time.Millisecond)
 		server := []*running{a, b}[rand.IntN(2)]
 		if i%10 == 9 {

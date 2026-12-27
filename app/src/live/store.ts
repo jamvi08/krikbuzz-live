@@ -1,0 +1,133 @@
+import { LiveMatch, type LiveView } from '@web/live.ts';
+import type { MatchInfo, MatchState } from '@web/types.ts';
+
+/** A scoreboard as it was when this phone last saw it. */
+export interface SavedMatch extends Pick<LiveView, 'balls' | 'lines' | 'summary' | 'lastResult'> {
+  match: MatchInfo;
+  state: MatchState;
+}
+
+/** What the screens read. */
+export interface Board extends LiveView {
+  /** The scoreboard is the saved one: the live match has not come yet. */
+  saved: boolean;
+  /** The phone itself says that it has no network. */
+  offline: boolean;
+  /** Balls arrive the moment they are bowled. */
+  linked: boolean;
+}
+
+export interface StoreOptions {
+  url: (since: number | null) => string;
+  WebSocket: typeof WebSocket;
+  saved?: SavedMatch | null;
+  staleMs?: number;
+  backoffMs?: number;
+}
+
+/**
+ * The one match this app follows, outside React. It runs the website's LiveMatch, and adds what
+ * a phone needs: a saved scoreboard to start with, and no connection while nobody is looking
+ * or while there is no network.
+ */
+export class MatchStore {
+  private live: LiveMatch;
+  private board: Board;
+  private listeners = new Set<() => void>();
+  private awake = false;
+  private online = true;
+  private running = false;
+  private linked = false;
+
+  constructor(private opts: StoreOptions) {
+    const store = this;
+    // LiveMatch does not say when a connection it took up again has caught up. The server does.
+    class Watched extends opts.WebSocket {
+      constructor(url: string | URL) {
+        super(url);
+        this.addEventListener('message', ({ data }) => {
+          if (typeof data === 'string' && data.includes('"type":"ready"')) store.linked = true;
+        });
+      }
+    }
+    this.live = new LiveMatch({ ...opts, WebSocket: Watched });
+    this.board = this.look();
+    this.live.subscribe(this.changed);
+  }
+
+  getBoard = () => this.board;
+
+  subscribe = (listener: () => void) => {
+    this.listeners.add(listener);
+    return () => void this.listeners.delete(listener);
+  };
+
+  /** Is anybody looking at the app? */
+  setAwake(awake: boolean) {
+    this.awake = awake;
+    this.tend();
+  }
+
+  setOnline(online: boolean) {
+    if (online === this.online) return;
+    this.online = online;
+    this.tend();
+    this.changed();
+  }
+
+  /** Try at once, instead of when the next try is due. */
+  retry = () => {
+    if (this.running) this.live.retryNow();
+  };
+
+  hear: LiveMatch['hear'] = (message) => this.live.hear(message);
+
+  private tend() {
+    const should = this.awake && this.online;
+    if (should === this.running) return;
+    this.running = should;
+    this.linked = false;
+    if (should) this.live.start(); // goes on from the last ball it knows
+    else this.live.stop();
+    this.changed();
+  }
+
+  private look(): Board {
+    const view = this.live.getView();
+    const saved = view.state ? null : (this.opts.saved ?? null);
+    return { ...view, ...saved, saved: saved !== null, offline: !this.online, linked: this.linked && view.status === 'live' };
+  }
+
+  private changed = () => {
+    this.board = this.look();
+    for (const listener of this.listeners) listener();
+  };
+}
+
+/** This scoreboard is not what is happening now, and the fan should know. */
+export const isOld = (board: Board) => board.saved || (!board.linked && (board.offline || board.failures >= 3));
+
+export function statusText({ offline, linked, status }: Board): string {
+  if (offline) return 'Offline';
+  if (linked) return 'Live';
+  return status === 'connecting' ? 'Connecting' : 'Reconnecting';
+}
+
+/** Gives back the last answer for as long as a new one says the same, so that nothing is drawn again for it. */
+export function remember<In, Out>(select: (from: In) => Out, same: (a: Out, b: Out) => boolean): (from: In) => Out {
+  let last: { from: In; out: Out } | undefined;
+  return (from) => {
+    if (last?.from === from) return last.out;
+    const out = select(from);
+    last = { from, out: last && same(last.out, out) ? last.out : out };
+    return last.out;
+  };
+}
+
+/** The same values one level deep: for small objects and lists of plain values. */
+export function shallow<T>(a: T, b: T): boolean {
+  if (Object.is(a, b)) return true;
+  if (typeof a !== 'object' || typeof b !== 'object' || !a || !b) return false;
+  const [keys, others] = [Object.keys(a), Object.keys(b)] as (keyof T)[][];
+  return keys!.length === others!.length && keys!.every((key) => Object.is(a[key], b[key]));
+}

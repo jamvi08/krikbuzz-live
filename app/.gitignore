@@ -1,0 +1,11 @@
+node_modules/
+.expo/
+android/
+!modules/*/android/
+modules/*/android/build/
+dist/
+*.apk
+*.aab
+*.keystore
+expo-env.d.ts
+.env*

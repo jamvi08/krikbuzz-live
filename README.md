@@ -1,5 +1,7 @@
 # Krikbuzz Live
 
+**Live: https://hyperfluid.live** (the API and the WebSocket are on the same address, and also on https://krik.hyperfluid.live)
+
 A live cricket match centre for phones. A fictional T20 match plays forever, one ball every 2.5 seconds, and every fan sees each ball as it is bowled. A phone that loses signal gets the balls it missed, in order, when it comes back.
 
 Built so far: the match engine, the live feed, accounts with roles, predictions with a live leaderboard, a moderated fan chat, AI commentary for every ball, AI innings summaries, "Ask the match" by typing or by voice, the score on your lock screen, a night stadium with a cheer squad that celebrates (or suffers) with your team, and a scorecard that opens without a network.

@@ -108,6 +108,8 @@ export interface MatchState {
   seq: number;
   innings: Innings[];
   result: string | null;
+  /** What each player has earned in this match for My Five. Missing for whoever has not done anything yet. */
+  points: Record<string, number>;
 }
 
 /** `off`: it is not shown to fans any more. */
@@ -166,6 +168,17 @@ export interface Standing {
   points: number;
 }
 
+/** Everybody who plays My Five in the match that is on. */
+export interface FiveTable {
+  loop: number;
+  /** How many play. */
+  count: number;
+  /** The best ten. */
+  top: (Standing & { captain: string })[];
+  /** Who won the match before this one. */
+  last: { loop: number; name: string; points: number } | null;
+}
+
 export interface ChatMessage {
   type: 'chat';
   /** Goes up with every message, but can skip numbers. */
@@ -211,6 +224,8 @@ export type ServerMessage =
   | InningsSummary
   /** The top of the leaderboard, sent on joining and whenever it changes. */
   | { type: 'leaderboard'; matchId: string; leaderboard: Standing[] }
+  /** The table of My Five, sent on joining and whenever it changes. */
+  | ({ type: 'fives'; matchId: string } & FiveTable)
   /** The end of the conversation, oldest first, sent on joining. New messages follow one by one. */
   | { type: 'chat-history'; messages: ChatMessage[] }
   | ChatMessage

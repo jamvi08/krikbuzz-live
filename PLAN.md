@@ -101,6 +101,7 @@ The ball is always saved before it is shown. A fan can never see a ball that a c
 | `match_moderators` | Which matches each moderator may change |
 | `balls` | Every delivery with its `seq` |
 | `predictions` | One row per fan per over, with the points earned |
+| `fives` | One row per fan per match for My Five: the players, the five of the computer, the over it starts with, and the final points |
 | `chat_messages` | Messages that passed moderation |
 | `commentary` | The AI line for each ball |
 | `summaries` | The AI summary for each innings |
@@ -129,13 +130,16 @@ The judges' tests use these exactly, so we do not change them.
 | `WS /ws?matchId=<id>&since=<seq>` | Anyone | Ball messages with `"type": "ball"` and a rising `seq` | 400, 404 |
 | `POST /api/matches/:id/predictions` `{innings,over,bucket}` | Logged-in fan | Saved | 401, 400 bad bucket, 409 already predicted or over started |
 | `GET /api/matches/:id/leaderboard` | Anyone | Fans ranked by points | |
+| `GET /api/matches/:id/five` | Logged-in fan | Their own fives, the newest two | 401 |
+| `POST /api/matches/:id/five` `{players,captain,vice}` | Logged-in fan | Saved, and starts with the next over | 401, 400 not allowed, 409 already has one |
+| `GET /api/matches/:id/form` | Anyone | Average points of each player in the last matches | |
 | `POST /api/matches/:id/chat` `{text}` | Logged-in fan | Saved and sent to all | 401, 429 too fast, 422 abusive |
 | `POST /api/matches/:id/ask` `{question}` | Logged-in fan | `{ "answer": "..." }` | 401, 400 empty question |
 | `POST /api/matches/:id/simulate` | Admin only | Simulator control | 401 logged out, 403 fan |
 
 The admin portal has calls of its own under `/api/admin`, for the admin and the moderators. README explains them.
 
-Other live messages (`commentary`, `chat`, `leaderboard`, `summary`, `status`, `beat`) use different `type` values, so they never disturb a test that counts balls.
+Other live messages (`commentary`, `chat`, `leaderboard`, `fives`, `summary`, `status`, `beat`) use different `type` values, so they never disturb a test that counts balls.
 
 ## 7. Build phases
 
@@ -320,7 +324,7 @@ The AI never calculates. It picks a question type from a fixed list, our code fe
 **What breaks first at 100,000 fans?**
 1. **The single machine.** One small server cannot hold 100,000 open connections. Because servers already talk through Redis, we add more Go servers behind a load balancer.
 2. **Chat.** If 1% of fans post every 10 seconds, that is about 10 million message deliveries a second. We would split chat into rooms or show a sample.
-3. **Scoring an over.** Points are saved together with the last ball, which is safest but would hold that ball up for 100,000 predictions. We would score right after the ball instead, in a job that is safe to repeat.
+3. **Scoring an over.** Points are saved together with the last ball, which is safest but would hold that ball up for 100,000 predictions. We would score right after the ball instead, in a job that is safe to repeat. The same goes for My Five, which saves everybody's final points with the last ball of a match. We measured it on a laptop: with 20,000 fives every other ball stayed on time, and that last one came 2 seconds late.
 4. **Reconnect storms.** After a network blip, everyone asks for missed balls at once. Recent balls are served from memory, and phones wait a random moment before retrying.
 
 Sending the balls is the easy part: one small message every 2.5 seconds.

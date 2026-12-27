@@ -1,5 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterAll, beforeAll, expect, it } from 'vitest';
+import type { Fives } from '../src/fives.ts';
 import { LiveMatch, type LiveView } from '../src/live.ts';
 import { lastOver, nextOver, sameOver, type Picks, type Prediction } from '../src/predictions.ts';
 import { PredictScreen } from '../src/PredictScreen.tsx';
@@ -9,12 +10,13 @@ import type { MatchState, MatchStatus, OverId, Standing } from '../src/types.ts'
 import { playInGo, type Step } from './matches.ts';
 import { startServer, until } from './server.ts';
 
-const EMPTY: LiveView = { status: 'live', match: null, state: null, play: null, balls: [], lines: new Map(), summary: null, caughtUp: null, lastResult: null, leaderboard: null, chat: null, failures: 0 };
+const EMPTY: LiveView = { status: 'live', match: null, state: null, play: null, balls: [], lines: new Map(), summary: null, caughtUp: null, lastResult: null, leaderboard: null, fives: null, chat: null, failures: 0 };
 const user: User = { id: 'me', email: 'meera@example.com', name: 'Meera', role: 'fan' };
+const FIVES: Fives = { mine: null, failed: false, reload: () => {}, save: async () => {}, gains: [], form: null };
 const NONE: Picks = { mine: null, failed: false, reload: () => {}, save: async () => {} };
 
 const text = (view: Partial<LiveView>, who: User | null = user, picks: Partial<Picks> = {}) =>
-  renderToStaticMarkup(<PredictScreen view={{ ...EMPTY, ...view }} retry={() => {}} user={who} picks={{ ...NONE, ...picks }} />)
+  renderToStaticMarkup(<PredictScreen view={{ ...EMPTY, ...view }} retry={() => {}} user={who} picks={{ ...NONE, ...picks }} fives={FIVES} />)
     .replace(/<[^>]+>/g, ' ')
     .replace(/\s+/g, ' ');
 

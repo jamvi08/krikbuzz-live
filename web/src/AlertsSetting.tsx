@@ -30,7 +30,7 @@ export function AlertsSetting({ alerts, signedIn, of }: Props) {
         {popsUp() ? 'Wickets' : 'Score'} {of && `of ${of} `}on your lock screen
       </h3>
       {canChoose && (
-        <fieldset className="seg seg--words" aria-labelledby="alerts-title" aria-describedby="alerts-note" aria-busy={busy}>
+        <fieldset className="seg" aria-labelledby="alerts-title" aria-describedby="alerts-note" aria-busy={busy}>
           {levels.map(([id, label]) => (
             <label key={id}>
               <input type="radio" name="alerts" checked={level === id} onChange={() => void choose(id)} />

@@ -1,5 +1,5 @@
 import { applyBall } from './scoring.ts';
-import type { Ball, ChatMessage, CommentaryLine, InningsSummary, MatchInfo, MatchState, MatchStatus, ServerMessage, Standing } from './types.ts';
+import type { Ball, ChatMessage, CommentaryLine, FiveTable, InningsSummary, MatchInfo, MatchState, MatchStatus, ServerMessage, Standing } from './types.ts';
 
 export interface LiveView {
   /** Of the connection. How the match itself is doing is in `play`. */
@@ -20,6 +20,8 @@ export interface LiveView {
   lastResult: { loop: number; text: string } | null;
   /** The top ten. Null until the server has sent it. */
   leaderboard: Standing[] | null;
+  /** Of My Five. Null until the server has sent it. */
+  fives: FiveTable | null;
   /** Oldest first. Null until the server has sent the conversation. */
   chat: ChatMessage[] | null;
   /** Failed attempts in a row. */
@@ -55,6 +57,7 @@ export class LiveMatch {
     caughtUp: null,
     lastResult: null,
     leaderboard: null,
+    fives: null,
     chat: null,
     failures: 0,
   };
@@ -154,6 +157,11 @@ export class LiveMatch {
       case 'leaderboard':
         this.update({ leaderboard: message.leaderboard });
         break;
+      case 'fives': {
+        const { loop, count, top, last } = message;
+        this.update({ fives: { loop, count, top, last } });
+        break;
+      }
       case 'commentary-history':
         this.receiveStories(message.lines, message.summaries);
         break;

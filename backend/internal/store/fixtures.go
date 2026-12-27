@@ -178,7 +178,10 @@ func (s *Store) EditMatch(ctx context.Context, id string, change func(f *Fixture
 			where id = $1`,
 			id, f.Title, f.Venue, f.Overs, f.Teams, f.Phase, f.Shown, f.Scoring, f.Repeats, milliseconds(&f),
 			f.Conditions.Pitch, f.Conditions.Favourite, f.StartsAt, f.Note, f.LastSeq, f.ResetSeq)
-		if err != nil || f.Overs >= was.Overs {
+		if err != nil {
+			return err
+		}
+		if err := editFives(ctx, tx, &was.Match, &f.Match); err != nil || f.Overs >= was.Overs {
 			return err
 		}
 		// Overs that are not going to be played after all.
@@ -226,6 +229,9 @@ func (s *Store) UndoBall(ctx context.Context, id string, seq int) error {
 			where match_id = $1 and loop = $2 and innings = $3 and over >= $4`, id, loop, innings, over); err != nil {
 			return err
 		}
+		if _, err := tx.Exec(ctx, `update fives set points = null, rival_points = null where match_id = $1 and loop = $2`, id, loop); err != nil {
+			return err
+		}
 		_, err = tx.Exec(ctx, `
 			update matches set last_seq = last_seq + 1, reset_seq = last_seq + 1, version = version + 1,
 			  phase = case phase when 'finished' then 'live' else phase end
@@ -247,7 +253,7 @@ func (s *Store) DeleteMatch(ctx context.Context, id string) error {
 		if err != nil {
 			return err
 		}
-		for _, table := range []string{"stories", "balls", "predictions", "chat_messages", "push_subscriptions"} {
+		for _, table := range []string{"stories", "balls", "predictions", "fives", "chat_messages", "push_subscriptions"} {
 			if _, err := tx.Exec(ctx, `delete from `+table+` where match_id = $1`, id); err != nil {
 				return err
 			}

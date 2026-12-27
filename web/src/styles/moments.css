@@ -20,6 +20,7 @@
 
 .moment__line { display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); min-height: 3.25rem; padding: var(--space-xs) var(--space-md); font-size: var(--text-lg); font-weight: 500; line-height: 1.2; }
 .moment__line strong { font: 500 var(--text-xl)/1 var(--font-outlier); white-space: nowrap; }
+.moment__line em { display: block; font-size: var(--text-md); font-style: normal; }
 .moment--happy .moment__line { background: var(--color-accent); color: var(--color-accent-ink); }
 .moment--sad .moment__line { background: var(--color-rule-2); color: var(--color-paper); }
 

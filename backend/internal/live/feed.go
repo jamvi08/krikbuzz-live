@@ -33,6 +33,7 @@ func newDelivery(b cricket.Ball) (Delivery, error) {
 type History interface {
 	BallsSince(ctx context.Context, matchID string, seq int) ([]cricket.Ball, error)
 	Fixture(ctx context.Context, matchID string) (*store.Fixture, []cricket.Ball, error)
+	PastBalls(ctx context.Context, matchID string, loop int) ([]cricket.Ball, error)
 }
 
 // DefaultKeep is how many recent balls a feed holds in memory: about 20 minutes.
@@ -44,6 +45,7 @@ const DefaultKeep = 500
 type Feed struct {
 	ID      string
 	Board   *Board
+	Fives   *Fives
 	Chat    *Tail
 	Writing *Tail // commentary and summaries
 	history History
@@ -51,6 +53,7 @@ type Feed struct {
 	fans    atomic.Int64 // watching here
 
 	syncing sync.Mutex // one read of the database at a time
+	form    form
 
 	mu      sync.RWMutex // guards everything below
 	fixture *store.Fixture
@@ -63,7 +66,7 @@ type Feed struct {
 // NewFeed needs a Load before it can be used.
 func NewFeed(matchID string, history History, keep int) *Feed {
 	return &Feed{
-		ID: matchID, Board: newBoard(), history: history, keep: keep,
+		ID: matchID, Board: newBoard(), Fives: newFives(), history: history, keep: keep,
 		Chat: newTail("chat", HistorySize, chatKeep), Writing: newTail("stories", storyKeep, storyKeep),
 		next: make(chan struct{}),
 	}

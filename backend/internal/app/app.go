@@ -208,6 +208,7 @@ func (a *App) start(ctx context.Context, cfg Config) error {
 			})
 			room.Work = append(room.Work, room.Runner.Run, teller.Run,
 				func(ctx context.Context) { feed.Board.Follow(ctx, feed, a.store) },
+				func(ctx context.Context) { feed.Fives.Follow(ctx, feed, a.store) },
 				func(ctx context.Context) { feed.Chat.Follow(ctx, live.ChatOf(a.store, feed.ID)) },
 				func(ctx context.Context) { feed.Writing.Follow(ctx, live.StoriesOf(a.store, feed.ID)) },
 			)

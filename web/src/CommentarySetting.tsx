@@ -34,7 +34,7 @@ export function CommentarySetting() {
         </select>
       </div>
       {choice && voices.length > 1 && (
-        <fieldset className="seg seg--words" aria-label="Voice">
+        <fieldset className="seg" aria-label="Voice">
           {voices.map(({ id, name }) => (
             <label key={id}>
               <input type="radio" name="voice" checked={id === choice.voice} onChange={() => choose({ ...choice, voice: id })} />

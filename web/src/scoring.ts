@@ -47,7 +47,7 @@ function newInnings(match: MatchInfo, number: 1 | 2, batting: Team, bowling: Tea
 export function newLoop(match: MatchInfo, loop: number, seq = 0): MatchState {
   const [a, b] = match.teams;
   const [batting, bowling] = loop % 2 === 1 ? [a, b] : [b, a];
-  return { matchId: match.id, loop, seq, innings: [newInnings(match, 1, batting, bowling, null)], result: null };
+  return { matchId: match.id, loop, seq, innings: [newInnings(match, 1, batting, bowling, null)], result: null, points: {} };
 }
 
 function startChase(match: MatchInfo, state: MatchState) {
@@ -143,15 +143,60 @@ export function applyBall(match: MatchInfo, prev: MatchState, ball: Ball): Match
   const chased = inn.target !== null && inn.runs >= inn.target;
   const overDone = ball.legal && inn.balls % 6 === 0;
   inn.done = allOut || chased || inn.balls === match.overs * 6;
+  const maiden = overDone && inn.over.conceded === 0;
   if (overDone) {
-    if (inn.over.conceded === 0) bowler.maidens++;
+    if (maiden) bowler.maidens++;
     swapStrike(inn);
   }
   if (overDone || inn.done) inn.overRuns.push(inn.over.runs);
   if (inn.done && inn.number === 2) state.result = resultText(match, inn);
 
+  award(state, inn, ball, batter.runs, bowler.wickets, maiden);
   state.seq = ball.seq;
   return state;
+}
+
+/** What a player earns for the fans who have them in their five. */
+export const POINTS = {
+  /** On top of the runs. */
+  four: 1,
+  six: 2,
+  fifty: 8,
+  hundred: 16,
+  /** Out without a run. */
+  duck: -2,
+  wicket: 20,
+  /** Bowled or lbw: nobody helped. */
+  direct: 8,
+  thirdWicket: 8,
+  dot: 1,
+  maiden: 12,
+  catch: 8,
+  /** Also for a stumping. */
+  runOut: 12,
+} as const;
+
+function award(state: MatchState, inn: Innings, ball: Ball, runs: number, wickets: number, maiden: boolean) {
+  const points = (state.points ??= {}); // a server from before this game does not send any
+  const earn = (name: string | null, n: number) => {
+    if (n && name) points[name] = (points[name] ?? 0) + n;
+  };
+  const { batter, bowler, runsBat, wicket } = ball;
+  const reached = (mark: number) => runs >= mark && runs - runsBat < mark;
+  earn(batter, runsBat);
+  if (runsBat === 4) earn(batter, POINTS.four);
+  if (runsBat === 6) earn(batter, POINTS.six);
+  if (reached(50)) earn(batter, POINTS.fifty);
+  if (reached(100)) earn(batter, POINTS.hundred);
+  if (ball.legal && ball.runs === 0) earn(bowler, POINTS.dot);
+  if (maiden) earn(bowler, POINTS.maiden);
+  if (!wicket) return;
+  if (inn.batters.find(({ name }) => name === wicket.player)!.runs === 0) earn(wicket.player, POINTS.duck);
+  if (wicket.kind === 'bowled' || wicket.kind === 'lbw') earn(bowler, POINTS.direct);
+  else earn(wicket.fielder, wicket.kind === 'caught' ? POINTS.catch : POINTS.runOut);
+  if (wicket.kind === 'runout') return;
+  earn(bowler, POINTS.wicket);
+  if (wickets === 3) earn(bowler, POINTS.thirdWicket);
 }
 
 function swapStrike(inn: Innings) {

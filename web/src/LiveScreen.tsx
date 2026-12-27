@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useCrowd, wake } from './crowd.ts';
+import type { Gain } from './fives.ts';
 import type { LiveView } from './live.ts';
 import { when } from './matches.ts';
 import { MomentBand, Show, Stands, useMoment } from './Moment.tsx';
@@ -17,9 +18,11 @@ interface Props {
   offline?: boolean;
   /** The team this fan is with, which decides what is good news. */
   team?: string | null;
+  /** What their five did lately. */
+  gains?: Gain[];
 }
 
-export function LiveScreen({ view, retry, saved = null, offline = false, team = null }: Props) {
+export function LiveScreen({ view, retry, saved = null, offline = false, team = null, gains = [] }: Props) {
   const moment = useMoment(view, team);
   const { match, state, play, balls, lines, summary, lastResult } = view.state || !saved ? view : saved;
   if (match && state) {
@@ -39,7 +42,7 @@ export function LiveScreen({ view, retry, saved = null, offline = false, team = 
     return (
       <div className="live">
         <div>
-          <Score match={match} state={state} play={play} lastResult={lastResult} ball={balls[0]} old={old} moment={moment} />
+          <Score match={match} state={state} play={play} lastResult={lastResult} ball={balls[0]} old={old} moment={moment} gains={gains} />
           {phase !== 'finished' && (
             <>
               <ThisOver inn={inn} />
@@ -124,13 +127,13 @@ function Fixture({ match, play, old }: { match: MatchInfo; play: MatchStatus; ol
           </span>
         </p>
         <p className="score__need">{play.startsAt ? `Starts ${when(play.startsAt)}` : 'Starts soon'}</p>
-        <p className="score__last">It opens here by itself. You can already chat and predict the first over.</p>
+        <p className="score__last">It opens here by itself. You can already chat, pick your five and predict the first over.</p>
       </div>
     </section>
   );
 }
 
-const ROLES: Record<Player['role'], string> = { bat: 'Batter', wk: 'Wicket-keeper', all: 'All-rounder', bowl: 'Bowler' };
+export const ROLES: Record<Player['role'], string> = { bat: 'Batter', wk: 'Wicket-keeper', all: 'All-rounder', bowl: 'Bowler' };
 
 function LineUps({ match }: { match: MatchInfo }) {
   return (
@@ -165,9 +168,10 @@ interface ScoreProps {
   /** This is not live. */
   old: boolean;
   moment: Moment | null;
+  gains: Gain[];
 }
 
-function Score({ match, state, play, lastResult, ball, old, moment }: ScoreProps) {
+function Score({ match, state, play, lastResult, ball, old, moment, gains }: ScoreProps) {
   const inn = currentInnings(state);
   const batting = teamById(match, inn.batting);
   const left = match.overs * 6 - inn.balls;
@@ -216,7 +220,7 @@ function Score({ match, state, play, lastResult, ball, old, moment }: ScoreProps
           ))}
         </dl>
       </div>
-      {moment && <MomentBand key={moment.seq} moment={moment} />}
+      {moment && <MomentBand key={moment.seq} moment={moment} gain={gains.reduce((sum, { seq, points }) => (seq === moment.seq ? sum + points : sum), 0)} />}
       <SoundButton />
     </section>
   );

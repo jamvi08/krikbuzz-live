@@ -97,7 +97,7 @@ func (h *Hub) follow(ctx context.Context, conn *websocket.Conn, feed *Feed, sinc
 	ping, beat := time.NewTicker(pingEvery), time.NewTicker(beatEvery)
 	defer ping.Stop()
 	defer beat.Stop()
-	ready, shown, quiet := false, 0, false
+	ready, shown, five, quiet := false, 0, 0, false
 	var status []byte
 	stories := bookmark{feed.Writing, -1, storyHistory}
 	chat := bookmark{feed.Chat, -1, chatHistory}
@@ -161,6 +161,14 @@ func (h *Hub) follow(ctx context.Context, conn *websocket.Conn, feed *Feed, sinc
 			shown = version
 			continue
 		}
+		fives, version, newFives := feed.Fives.Latest()
+		if version != five {
+			if send(conn, fives) != nil {
+				return
+			}
+			five = version
+			continue
+		}
 		sent, newStory, err := stories.send(conn)
 		if err != nil {
 			return
@@ -178,6 +186,7 @@ func (h *Hub) follow(ctx context.Context, conn *websocket.Conn, feed *Feed, sinc
 		select {
 		case <-news.More:
 		case <-newBoard:
+		case <-newFives:
 		case <-newStory:
 		case <-newChat:
 		case <-beat.C:

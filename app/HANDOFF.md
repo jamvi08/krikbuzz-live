@@ -38,7 +38,7 @@ A fictional T20 match plays forever, one ball every 2.5 seconds. Build in this o
 | 2 | Live: score, run rate, this over, batters, bowler, ball by ball with commentary, full scorecard | `LiveScreen.tsx`, `Scorecard.tsx` |
 | 3 | Last scorecard shown at once on opening, also without a network, with "Score from 17:01" | `saved.ts` |
 | 4 | Account: sign up, sign in, confirm the email, forgot password, sign out | `AccountScreen.tsx`, `session.ts` |
-| 5 | Predict and leaderboard | `PredictScreen.tsx`, `predictions.ts` |
+| 5 | Predict and leaderboard. Then the second game, My Five | `PredictScreen.tsx`, `predictions.ts`; `MyFive.tsx`, `fives.ts` |
 | 6 | Chat, and Ask the match | `ChatScreen.tsx`, `AskScreen.tsx` |
 | 7 | Pick a team; fours, sixes and wickets play as good or bad news, with vibration | `Moment.tsx`, `moments.ts`, `stadium.ts`, `squad.ts` |
 | 8 | Crowd sound and voice commentary: 10 languages, 2 voices | `crowd.ts`, `commentary.ts`, `calls.ts` |
@@ -94,6 +94,9 @@ Base address `https://hyperfluid.live`, changeable with `EXPO_PUBLIC_API_URL`. T
 | `GET /api/matches/demo/leaderboard` | `{leaderboard}` | |
 | `GET /api/matches/demo/predictions` (signed in) | your own; see `predictions.ts` | 401 |
 | `POST /api/matches/demo/predictions` `{innings, over, bucket}`, bucket `0-5`, `6-10` or `11+` | 201 `{prediction}` | 400, 401, 409 closed or already done |
+| `GET /api/matches/demo/five` (signed in) | `{fives}`, your newest two; see `MyFive` in `fives.ts` | 401 |
+| `POST /api/matches/demo/five` `{players, captain, vice}`, five names, three at most from one team | 201 `{five}` | 400, 401, 409 already has one |
+| `GET /api/matches/demo/form` | `{matches, points}`: what each player earned on average lately | |
 | `POST /api/matches/demo/chat` `{text}`, at most 5 in 10 s | 201 | 400, 401, 422 abusive, 429 |
 | `POST /api/matches/demo/ask` `{question}`, at most 10 a minute | `{answer, refused}` | 400, 401, 429 |
 
@@ -106,10 +109,12 @@ Base address `https://hyperfluid.live`, changeable with `EXPO_PUBLIC_API_URL`. T
 - A ball that was scored by hand has no `shot`, `zone` or `speed`. `describeBall` knows that.
 - After a match that does not repeat there is no next over: `nextOver` can return null.
 
+**My Five.** Pick five players; from the next over on, all they do earns points, ball by ball. The points of every player are in `state.points`, and `applyBall` keeps them up to date. The rules are in `fives.ts`: `standing` says how a five is doing, `fiveStart` when a new one would start, `gainsOf` what a ball brought (for the "+16"). It is free, with no money and no prizes: keep that line on the screen, and put no ads for betting in the app.
+
 **Live messages:** `wss://hyperfluid.live/ws?matchId=demo`, and after a break `&since=<last seq>`. Every message is JSON with a `type`; all of them are in `web/src/types.ts` as `ServerMessage`.
 
 - Without `since`, a `snapshot` comes first: the match, the whole scoreboard and the recent balls. With `since` come all the missed balls, in order.
-- Then `ready`: from here on it is live. Next to that: `leaderboard`, `chat-history`, `chat`, `commentary-history`, `commentary`, `summary`.
+- Then `ready`: from here on it is live. Next to that: `leaderboard`, `fives` (the table of My Five, with every ball that changes it), `chat-history`, `chat`, `commentary-history`, `commentary`, `summary`.
 - `status` says how the match is doing, before `ready` and on every change. `beat` only means that the connection is fine while nothing is bowled.
 - `ball.seq` goes up by 1 and never resets. Where staff took a ball back or changed the match, a number is missing, and a `snapshot` comes before the next ball. On any other gap, connect again for a new snapshot. `LiveMatch` in `live.ts` already does all of this, and reconnects with growing, random waits.
 - No message for 10 seconds means that the connection is dead.

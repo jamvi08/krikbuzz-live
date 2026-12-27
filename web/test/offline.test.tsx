@@ -21,7 +21,7 @@ beforeEach(() => {
   });
 });
 
-const NOTHING: LiveView = { status: 'connecting', match: null, state: null, play: null, balls: [], lines: new Map(), summary: null, caughtUp: null, lastResult: null, leaderboard: null, chat: null, failures: 0 };
+const NOTHING: LiveView = { status: 'connecting', match: null, state: null, play: null, balls: [], lines: new Map(), summary: null, caughtUp: null, lastResult: null, leaderboard: null, fives: null, chat: null, failures: 0 };
 let match: MatchInfo, state: MatchState, balls: Ball[] = [];
 beforeAll(async () => {
   for await (const step of playInGo()) {

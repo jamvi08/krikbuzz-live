@@ -4,7 +4,7 @@
 
 A live cricket match centre for phones. There can be many matches at once: some play by themselves, others are scored by hand, ball by ball, from the admin portal. A demo match plays forever, one ball every 2.5 seconds. Every fan sees each ball as it is bowled, and a phone that loses signal gets the balls it missed, in order, when it comes back.
 
-Built so far: the match engine, the live feed, many matches with an admin portal and moderators, accounts with roles, predictions with a live leaderboard, a moderated fan chat, AI commentary for every ball, AI innings summaries, voice commentary in ten languages, "Ask the match" by typing or by voice, the score on your lock screen, a night stadium with a cheer squad that celebrates (or suffers) with your team, and a scorecard that opens without a network.
+Built so far: the match engine, the live feed, many matches with an admin portal and moderators, accounts with roles, two prediction games with live leaderboards (the runs of the next over, and My Five against the computer), a moderated fan chat, AI commentary for every ball, AI innings summaries, voice commentary in ten languages, "Ask the match" by typing or by voice, the score on your lock screen, a night stadium with a cheer squad that celebrates (or suffers) with your team, and a scorecard that opens without a network.
 
 ## Run it on a Mac
 
@@ -79,6 +79,18 @@ The calls are under `/api/admin` (`backend/internal/api/staff.go`).
 - Points are saved in the same step as the last ball of the over, so they cannot be lost or given twice.
 - If an innings ends early, picks for the overs that never came get 0 points.
 - The leaderboard adds up every repeat of the match.
+- While the over is bowled, a fan sees how close the runs are to the range they picked, and afterwards how many they have got right in a row.
+
+## How My Five works
+
+A fan picks five players, three at most from one team, with a captain (double points) and a vice-captain (one and a half times). Every run, wicket and catch of theirs earns points, ball by ball. Each fan also plays against Krikbot, a computer player with a five of its own.
+
+- **It is free.** No fee, no money, no prizes, nothing to buy. Only points and a table.
+- **It starts with the next over.** The server decides which over that is, under the same database lock as the balls. So nobody can pick a player for something that has already happened. Late in a match that repeats, a five starts with the next match.
+- **One five per fan per match.** The database allows no second one, and a five cannot be changed.
+- **Points come from the balls.** They are part of the scoreboard, worked out from each ball by one function in Go (`backend/internal/cricket/fives.go`) with a copy in the page (`web/src/scoring.ts`). A test plays 400 matches and checks that both agree. If staff take a ball back, its points go too.
+- **What a five has** is what its players have now, minus what they had when it started. So a ball does not have to update a row for every fan. The totals are saved once, when the match ends.
+- **Krikbot does not cheat.** It picks at the same moment as the fan and knows only what the fan can see. In our simulations somebody who taps at random beats it in 40 to 45 of 100 matches.
 
 ## How chat works
 

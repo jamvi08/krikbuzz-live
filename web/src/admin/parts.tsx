@@ -106,7 +106,7 @@ export function Choice<T extends string>({ name, label, value, options, onChange
 }) {
   return (
     <div className="field">
-      <fieldset className={options.length > 4 ? 'seg seg--words seg--many' : 'seg seg--words'}>
+      <fieldset className={options.length > 4 ? 'seg seg--many' : 'seg'}>
         <legend>{label}</legend>
         {options.map(([id, text]) => (
           <label key={id}>

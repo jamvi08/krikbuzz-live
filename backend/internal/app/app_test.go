@@ -385,7 +385,7 @@ func TestNewFanGetsTheScoreboardFirst(t *testing.T) {
 		f.mu.Lock()
 		// Balls and lines can come between any of these, because balls always go first.
 		once := slices.DeleteFunc(slices.Clone(f.kinds), func(kind string) bool { return kind == "ball" || kind == "commentary" })
-		if f.kinds[0] != "snapshot" || !slices.Equal(once, []string{"snapshot", "status", "ready", "leaderboard", "commentary-history", "chat-history"}) {
+		if f.kinds[0] != "snapshot" || !slices.Equal(once, []string{"snapshot", "status", "ready", "leaderboard", "fives", "commentary-history", "chat-history"}) {
 			t.Errorf("new fan with %q was sent %v", query, f.kinds)
 		}
 		f.mu.Unlock()

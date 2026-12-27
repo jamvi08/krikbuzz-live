@@ -19,24 +19,44 @@ type Totals interface {
 	Standings(ctx context.Context, matchID string, limit int) ([]store.Standing, error)
 }
 
-// Board is the top of the leaderboard, ready to send. It is read from the database
-// once per over on each server, however many fans are watching.
-type Board struct {
+// Sign is a message of which only the newest counts, ready to send to every fan.
+type Sign struct {
 	mu      sync.Mutex
-	message []byte // nil until it has been read for the first time
+	message []byte // nil until there is one
 	version int
 	next    chan struct{} // closed when there is a newer version
 }
 
-func newBoard() *Board { return &Board{next: make(chan struct{})} }
-
 // Latest returns the newest message, its version, and a channel that closes when there
 // is another.
-func (b *Board) Latest() (message []byte, version int, more <-chan struct{}) {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	return b.message, b.version, b.next
+func (s *Sign) Latest() (message []byte, version int, more <-chan struct{}) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.message, s.version, s.next
 }
+
+func (s *Sign) show(what any) error {
+	message, err := json.Marshal(what)
+	if err != nil {
+		return err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if bytes.Equal(message, s.message) {
+		return nil
+	}
+	s.message = message
+	s.version++
+	close(s.next)
+	s.next = make(chan struct{})
+	return nil
+}
+
+// Board is the top of the leaderboard. It is read from the database once per over on each
+// server, however many fans are watching.
+type Board struct{ Sign }
+
+func newBoard() *Board { return &Board{Sign{next: make(chan struct{})}} }
 
 // Follow keeps the board up to date until ctx ends. Points are saved in the same step as
 // the last ball of an over, so that ball is the signal to read the totals again. Every
@@ -70,20 +90,7 @@ func (b *Board) refresh(ctx context.Context, matchID string, totals Totals) erro
 	if err != nil {
 		return err
 	}
-	message, err := json.Marshal(leaderboard{"leaderboard", matchID, top})
-	if err != nil {
-		return err
-	}
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	if bytes.Equal(message, b.message) {
-		return nil
-	}
-	b.message = message
-	b.version++
-	close(b.next)
-	b.next = make(chan struct{})
-	return nil
+	return b.show(leaderboard{"leaderboard", matchID, top})
 }
 
 type leaderboard struct {

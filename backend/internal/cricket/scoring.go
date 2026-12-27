@@ -2,6 +2,7 @@ package cricket
 
 import (
 	"fmt"
+	"maps"
 	"math"
 	"slices"
 	"time"
@@ -48,7 +49,7 @@ func NewLoop(m *Match, loop, seq int) *State {
 	if loop%2 == 0 {
 		batting, bowling = bowling, batting
 	}
-	return &State{MatchID: m.ID, Loop: loop, Seq: seq, Innings: []Innings{newInnings(1, batting, bowling, nil)}}
+	return &State{MatchID: m.ID, Loop: loop, Seq: seq, Innings: []Innings{newInnings(1, batting, bowling, nil)}, Points: map[string]int{}}
 }
 
 func startChase(m *Match, s *State) {
@@ -72,6 +73,7 @@ func readyForNextBall(m *Match, s *State) *State {
 
 func (s *State) clone() *State {
 	next := *s
+	next.Points, next.starts = maps.Clone(s.Points), slices.Clip(s.starts)
 	next.Innings = slices.Clone(s.Innings)
 	for i := range next.Innings {
 		inn := &next.Innings[i]
@@ -131,6 +133,7 @@ func Apply(m *Match, prev *State, b Ball) (*State, error) {
 
 	if inn.Over.Number != b.Over {
 		inn.Over = Over{Number: b.Over, Bowler: Maybe(b.Bowler), Balls: []string{}}
+		s.starts = append(s.starts, start{OverID{s.Loop, inn.Number, b.Over}, maps.Clone(s.Points)})
 	}
 	batter := inn.batter(b.Batter)
 	if batter == nil {
@@ -196,8 +199,9 @@ func Apply(m *Match, prev *State, b Ball) (*State, error) {
 	chased := inn.Target != nil && inn.Runs >= *inn.Target
 	overDone := b.Legal && inn.Balls%6 == 0
 	inn.Done = allOut || chased || inn.Balls == m.Overs*6
+	maiden := overDone && inn.Over.Conceded == 0
 	if overDone {
-		if inn.Over.Conceded == 0 {
+		if maiden {
 			bowler.Maidens++
 		}
 		inn.swapStrike()
@@ -208,6 +212,7 @@ func Apply(m *Match, prev *State, b Ball) (*State, error) {
 	if inn.Done && inn.Number == 2 {
 		s.Result = Maybe(resultText(m, inn))
 	}
+	s.award(&b, *batter, *bowler, maiden)
 	s.Seq = b.Seq
 	return s, nil
 }

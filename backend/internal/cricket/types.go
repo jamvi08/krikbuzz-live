@@ -200,6 +200,11 @@ type State struct {
 	Seq     int       `json:"seq"` // the last ball applied
 	Innings []Innings `json:"innings"`
 	Result  Maybe     `json:"result"`
+	// Points are what each player has earned in this match for the fans who picked them. A
+	// player who has not done anything yet is missing.
+	Points map[string]int `json:"points"`
+
+	starts []start // of every over so far
 }
 
 func (s *State) Current() *Innings { return &s.Innings[len(s.Innings)-1] }

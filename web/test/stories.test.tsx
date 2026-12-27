@@ -31,7 +31,7 @@ beforeAll(async () => {
 const live = (view: Partial<LiveView>) =>
   renderToStaticMarkup(
     <LiveScreen
-      view={{ status: 'live', match, state, play: null, balls, lines: new Map(), summary: null, caughtUp: null, lastResult: null, leaderboard: null, chat: null, failures: 0, ...view }}
+      view={{ status: 'live', match, state, play: null, balls, lines: new Map(), summary: null, caughtUp: null, lastResult: null, leaderboard: null, fives: null, chat: null, failures: 0, ...view }}
       retry={() => {}}
     />,
   );

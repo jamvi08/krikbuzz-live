@@ -4,6 +4,7 @@ import { react } from './crowd.ts';
 import type { LiveView } from './live.ts';
 import { momentOf, type Moment } from './moments.ts';
 import type { Look } from './drawing.ts';
+import { signed } from './fives.ts';
 import { BAND, drawShow, showLasts } from './squad.ts';
 import { drawStadium, drawStands, STILL } from './stadium.ts';
 import type { Ball } from './types.ts';
@@ -53,7 +54,7 @@ function film(draw: (t: number) => boolean): () => void {
 }
 
 /** Covers the scoreboard for a moment. Screen readers get the same news from the Announcer. */
-export function MomentBand({ moment }: { moment: Moment }) {
+export function MomentBand({ moment, gain = 0 }: { moment: Moment; gain?: number }) {
   const { mood, text, score } = moment;
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
@@ -70,7 +71,11 @@ export function MomentBand({ moment }: { moment: Moment }) {
     <div className={`moment moment--${mood}`} style={lasting(BAND)} aria-hidden="true">
       <canvas ref={canvas} />
       <p className="moment__line">
-        <span>{text}</span> <strong>{score}</strong>
+        <span>
+          {text}
+          {gain !== 0 && <em>{signed(gain)} for your five</em>}
+        </span>{' '}
+        <strong>{score}</strong>
       </p>
     </div>
   );

@@ -2,12 +2,12 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { begun, doing, earned, fiveStart, gainsOf, PER_TEAM, place, sideOf, SIZE, standing, surprise, type Five, type Fives, type MyFive as Mine } from '../src/fives.ts';
 import { LiveMatch, type LiveView } from '../src/live.ts';
-import { bucketOf, nextOver, sameOver, soFar, streak, type Prediction } from '../src/predictions.ts';
+import { nextOver } from '../src/predictions.ts';
 import { PredictScreen } from '../src/PredictScreen.tsx';
 import { applyBall, newLoop } from '../src/scoring.ts';
 import type { User } from '../src/session.ts';
 import type { FiveTable, MatchInfo, MatchState, MatchStatus, OverId } from '../src/types.ts';
-import { playInGo } from './matches.ts';
+import { playInGo, sameOver } from './matches.ts';
 import { startServer, until } from './server.ts';
 
 const EMPTY: LiveView = { status: 'live', match: null, state: null, play: null, balls: [], lines: new Map(), summary: null, caughtUp: null, lastResult: null, leaderboard: null, fives: null, chat: null, failures: 0 };
@@ -119,16 +119,7 @@ it('covers signed out, loading, errors and a match without another over', async 
   expect(page).toContain('Ravi won the last match with 312 points.');
 });
 
-it('knows how a pick is doing, and counts the right ones in a row', () => {
-  expect([0, 5, 6, 10, 11, 30].map(bucketOf)).toEqual(['0-5', '0-5', '6-10', '6-10', '11+', '11+']);
-  expect(soFar('6-10', 4)).toBe('2 more runs needed');
-  expect(soFar('6-10', 7)).toBe('On it, hold there');
-  expect(soFar('0-5', 6)).toBe('Went past it');
-  expect(soFar('11+', 12)).toBe('You have it');
-  const pick = (over: number, points: number | null, runs: number | null = 4): Prediction => ({ loop: 1, innings: 1, over, bucket: '0-5', runs, points });
-  expect(streak([])).toBe(0);
-  // The one in play and the one that was not bowled do not break it.
-  expect(streak([pick(6, null, null), pick(5, 10), pick(4, 0, null), pick(3, 10), pick(2, 3), pick(1, 10)])).toBe(2);
+it('writes a place the way people say it', () => {
   expect([1, 2, 3, 4, 11, 12, 13, 21, 22, 101, 111].map(place)).toEqual(['1st', '2nd', '3rd', '4th', '11th', '12th', '13th', '21st', '22nd', '101st', '111th']);
 });
 

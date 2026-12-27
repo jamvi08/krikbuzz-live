@@ -86,10 +86,6 @@ func TestEveryQuestionAtEveryMoment(t *testing.T) {
 
 // The numbers, compared with a separate count made here straight from the balls.
 func TestAnswersMatchTheBalls(t *testing.T) {
-	type key struct {
-		innings int
-		name    string
-	}
 	step := 0
 	matches(t, 2, 5, func(d *Data) {
 		if step++; step%7 != 0 && d.State.Result == "" {

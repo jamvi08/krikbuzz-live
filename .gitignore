@@ -7,3 +7,6 @@ dist/
 *.log
 .DS_Store
 .hallmark/
+# Working notes and the first design demos: kept on this computer only.
+/design/
+/app/HANDOFF.md

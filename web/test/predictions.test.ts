@@ -1,9 +1,9 @@
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { LiveMatch } from '../src/live.ts';
-import { lastOver, nextOver, overName, sameOver, whenItStarts } from '../src/predictions.ts';
+import { nextOver, overName, whenItStarts } from '../src/predictions.ts';
 import { applyBall, currentInnings, newLoop } from '../src/scoring.ts';
 import type { MatchState, MatchStatus, OverId } from '../src/types.ts';
-import { playInGo, type Step } from './matches.ts';
+import { lastOver, playInGo, sameOver, type Step } from './matches.ts';
 import { startServer, until } from './server.ts';
 
 // The website does not offer predictions of an over, but the server does, and My Five and the

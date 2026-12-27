@@ -18,7 +18,7 @@ export const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' :
 
 export const surname = (name: string) => name.slice(name.lastIndexOf(' ') + 1);
 
-function newInnings(match: MatchInfo, number: 1 | 2, batting: Team, bowling: Team, target: number | null): Innings {
+function newInnings(number: 1 | 2, batting: Team, bowling: Team, target: number | null): Innings {
   const [first, second] = batting.players;
   const line = (name: string) => ({ name, runs: 0, balls: 0, fours: 0, sixes: 0, out: null });
   return {
@@ -47,13 +47,13 @@ function newInnings(match: MatchInfo, number: 1 | 2, batting: Team, bowling: Tea
 export function newLoop(match: MatchInfo, loop: number, seq = 0): MatchState {
   const [a, b] = match.teams;
   const [batting, bowling] = loop % 2 === 1 ? [a, b] : [b, a];
-  return { matchId: match.id, loop, seq, innings: [newInnings(match, 1, batting, bowling, null)], result: null, points: {} };
+  return { matchId: match.id, loop, seq, innings: [newInnings(1, batting, bowling, null)], result: null, points: {} };
 }
 
 function startChase(match: MatchInfo, state: MatchState) {
   const first = state.innings[0]!;
   state.innings.push(
-    newInnings(match, 2, teamById(match, first.bowling), teamById(match, first.batting), first.runs + 1),
+    newInnings(2, teamById(match, first.bowling), teamById(match, first.batting), first.runs + 1),
   );
 }
 

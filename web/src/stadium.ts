@@ -561,7 +561,7 @@ function rain(pen: Pen, W: number, H: number, u: number, t: number, look: Look) 
 }
 
 /** Paper from two cannons at the foot of the scoreboard (`from`), falling over the whole page. */
-export function drawPaper(pen: Pen, W: number, H: number, from: number, t: number, ends: number, look: Look) {
+export function drawPaper(pen: Pen, W: number, from: number, t: number, ends: number, look: Look) {
   const wide = Math.min(W, 1100);
   const colours = [look.accent, look.accentDeep, look.paper, look.accent, look.pale, look.accentDeep, look.accent, look.ink];
   for (let i = 0; i < 90; i++) {

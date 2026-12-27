@@ -55,7 +55,7 @@ export function drawShow(pen: Pen, W: number, H: number, t: number, scene: Scene
   frontRow(pen, W, H, t, hit, happy, look);
   if (!happy) rain(pen, W, H, t, look);
 
-  if (happy) drawPaper(pen, W, H, Math.max(H * 0.3, board.bottom), t - hit, lasts - hit, look);
+  if (happy) drawPaper(pen, W, Math.max(H * 0.3, board.bottom), t - hit, lasts - hit, look);
   const free = mix(board.strip, board.top, part(t, BAND - 0.25, BAND));
   pen.clearRect(board.left, free, board.right - board.left, board.bottom - free);
 }

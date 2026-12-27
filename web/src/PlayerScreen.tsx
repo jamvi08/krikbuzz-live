@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Face } from './Face.tsx';
 import type { LiveView } from './live.ts';
 import { matchLink, when } from './matches.ts';

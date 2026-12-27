@@ -1,6 +1,15 @@
 import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
-import type { Ball, MatchInfo, MatchState } from '../src/types.ts';
+import { currentInnings } from '../src/scoring.ts';
+import type { Ball, MatchInfo, MatchState, OverId } from '../src/types.ts';
+
+export const sameOver = (a: OverId, b: OverId) => a.loop === b.loop && a.innings === b.innings && a.over === b.over;
+
+/** The over of the last ball, which may just have ended. */
+export function lastOver(state: MatchState): OverId {
+  const inn = currentInnings(state);
+  return { loop: state.loop, innings: inn.number, over: inn.over.number };
+}
 
 export interface Step {
   match: MatchInfo;

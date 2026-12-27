@@ -7,7 +7,6 @@ import (
 	"log/slog"
 	"net/http"
 	"sync"
-	"sync/atomic"
 	"time"
 
 	"github.com/coder/websocket"
@@ -25,15 +24,12 @@ type Hub struct {
 	ctx  context.Context // ends when the server shuts down
 	stop context.CancelFunc
 	open sync.WaitGroup
-	fans atomic.Int64
 }
 
 func NewHub() *Hub {
 	ctx, stop := context.WithCancel(context.Background())
 	return &Hub{ctx: ctx, stop: stop}
 }
-
-func (h *Hub) Fans() int { return int(h.fans.Load()) }
 
 // Close tells every phone to reconnect, and waits until they have been told.
 func (h *Hub) Close() {
@@ -50,10 +46,8 @@ func (h *Hub) Serve(w http.ResponseWriter, r *http.Request, feed *Feed, since *i
 		return // Accept has already answered with an error
 	}
 	h.open.Add(1)
-	h.fans.Add(1)
 	feed.fans.Add(1)
 	defer h.open.Done()
-	defer h.fans.Add(-1)
 	defer feed.fans.Add(-1)
 	defer conn.CloseNow()
 

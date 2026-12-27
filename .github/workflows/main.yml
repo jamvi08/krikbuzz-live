@@ -3,6 +3,7 @@ name: Test and deploy
 on:
   push:
     branches: [main]
+    paths-ignore: ["app/**"] # the phone app has nothing to put online here
   pull_request:
 permissions:
   contents: read

@@ -89,8 +89,8 @@ export function Bowlers({ match, lines }: { match: MatchInfo; lines: BowlerLine[
 /** The cards that somebody opened or closed, for when they come back from the page of a player. */
 const unfolded = new Map<string, boolean>();
 
-/** `open`: the match is over, and this is what is left to read. `wide`: it has a column of its own, so the innings that is on shows at once. */
-export function Scorecard({ match, state, open = false, wide: roomy = false }: { match: MatchInfo; state: MatchState; open?: boolean; wide?: boolean }) {
+/** `open`: the match is over, and this is what is left to read. */
+export function Scorecard({ match, state, open = false }: { match: MatchInfo; state: MatchState; open?: boolean }) {
   return (
     <section className="block" aria-labelledby="card-title">
       <h2 id="card-title">Scorecard</h2>
@@ -100,7 +100,7 @@ export function Scorecard({ match, state, open = false, wide: roomy = false }: {
           <details
             className="card"
             key={`${state.loop}-${inn.number}-${open}`}
-            open={unfolded.get(`${match.id}-${state.loop}-${inn.number}`) ?? (open || (roomy && inn === state.innings.at(-1)))}
+            open={unfolded.get(`${match.id}-${state.loop}-${inn.number}`) ?? open}
             onToggle={({ currentTarget }) => unfolded.set(`${match.id}-${state.loop}-${inn.number}`, currentTarget.open)}
           >
             <summary>

@@ -1,10 +1,11 @@
 import { useCrowd, wake } from './crowd.ts';
 
 /**
- * The speaker in the top bar, on every screen, because the commentary goes on everywhere. `ask`: until
- * the browser allows sound, a button that nobody can miss asks for the click it is waiting for.
+ * The speaker: on the scoreboard, and in the top bar of the screens without one, because the sound goes
+ * on there too. `ask`: until the browser allows sound, a button that nobody can miss asks for the click
+ * it is waiting for.
  */
-export function SoundButton({ ask }: { ask: boolean }) {
+export function SoundButton({ ask = false }: { ask?: boolean }) {
   const { sound, toggle } = useCrowd();
   const on = sound === 'on';
   return (

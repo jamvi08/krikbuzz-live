@@ -45,7 +45,7 @@
 
 .skel--bio { height: 10rem; margin-inline: calc(var(--space-md) * -1); }
 
-@media (min-width: 48rem) {
+@media (min-width: 60rem) {
   .bio__head, .bio__now { margin-inline: 0; }
   .bio__parts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: var(--space-xl); }
 }

@@ -9,8 +9,8 @@ import { ROLES, usePhotos } from './players.ts';
 import type { SavedMatch } from './saved.ts';
 import { ballSymbol, currentInnings, describeBall, oversText, plural, runRate, situation, surname, symbolName, teamById } from './scoring.ts';
 import { Batters, Bowlers, Scorecard } from './Scorecard.tsx';
+import { SoundButton } from './SoundButton.tsx';
 import type { Ball, Innings, InningsSummary, MatchInfo, MatchState, MatchStatus } from './types.ts';
-import { useWide } from './wide.ts';
 
 interface Props {
   view: LiveView;
@@ -32,7 +32,6 @@ function useFresh(moment: Moment | null): Moment | null {
 
 export function LiveScreen({ view, retry, saved = null, offline = false, moment: latest = null, gains = [] }: Props) {
   const moment = useFresh(latest);
-  const three = useWide('three');
   const { match, state, play, balls, lines, summary, lastResult } = view.state || !saved ? view : saved;
   if (match && state) {
     const old = !view.state || (view.status !== 'live' && (offline || view.failures >= 3));
@@ -50,7 +49,7 @@ export function LiveScreen({ view, retry, saved = null, offline = false, moment:
     const ended = summary && (summary.loop !== state.loop || state.innings[summary.innings - 1]?.done);
     return (
       <div className="live">
-        <div className="live__now">
+        <div>
           <Score match={match} state={state} play={play} lastResult={lastResult} ball={balls[0]} old={old} moment={moment} gains={gains} />
           {phase !== 'finished' && (
             <>
@@ -58,10 +57,8 @@ export function LiveScreen({ view, retry, saved = null, offline = false, moment:
               <AtTheCrease match={match} inn={inn} />
             </>
           )}
-        </div>
-        <div className="live__card">
           {ended && <Summary summary={summary} loop={state.loop} />}
-          <Scorecard match={match} state={state} open={phase === 'finished'} wide={three} />
+          <Scorecard match={match} state={state} open={phase === 'finished'} />
         </div>
         <Feed match={match} inn={inn} balls={balls} lines={lines} />
         {view.state && <Announcer ball={balls[0]} />}
@@ -70,20 +67,6 @@ export function LiveScreen({ view, retry, saved = null, offline = false, moment:
     );
   }
   return <Waiting failures={view.failures} retry={retry} />;
-}
-
-/** The score beside the chat and the questions, where there is room for both. */
-export function ScoreBeside({ view, moment: latest, gains }: { view: LiveView; moment: Moment | null; gains: Gain[] }) {
-  const moment = useFresh(latest);
-  const { match, state, play, balls, lastResult } = view;
-  if (!match || !state) return null;
-  if (play?.phase === 'upcoming') return <Fixture match={match} play={play} old={false} beside />;
-  return (
-    <>
-      <Score match={match} state={state} play={play} lastResult={lastResult} ball={balls[0]} old={view.status !== 'live' && view.failures >= 3} moment={moment} gains={gains} beside />
-      {play?.phase !== 'finished' && <ThisOver inn={currentInnings(state)} />}
-    </>
-  );
 }
 
 /** A match that somebody asked for, and that is not shown (any more). */
@@ -133,8 +116,7 @@ function word({ phase, note }: MatchStatus, over: boolean): string {
 }
 
 /** In place of the scoreboard, until the match starts. */
-function Fixture({ match, play, old, beside }: { match: MatchInfo; play: MatchStatus; old: boolean; beside?: boolean }) {
-  const Title = beside ? 'h2' : 'h1';
+function Fixture({ match, play, old }: { match: MatchInfo; play: MatchStatus; old: boolean }) {
   const [one, two] = match.teams;
   return (
     <section className="score score--soon" aria-labelledby="match-name">
@@ -143,7 +125,7 @@ function Fixture({ match, play, old, beside }: { match: MatchInfo; play: MatchSt
         <p className="score__old" role="status">
           {old ? 'No connection.' : play.note}
         </p>
-        <Title id="match-name">{match.title}</Title>
+        <h1 id="match-name">{match.title}</h1>
         <p className="score__venue">
           {match.venue}, {plural(match.overs, 'over')} a side
         </p>
@@ -195,12 +177,9 @@ interface ScoreProps {
   old: boolean;
   moment: Moment | null;
   gains: Gain[];
-  /** It stands next to a screen with a title of its own. */
-  beside?: boolean;
 }
 
-function Score({ match, state, play, lastResult, ball, old, moment, gains, beside }: ScoreProps) {
-  const Title = beside ? 'h2' : 'h1';
+function Score({ match, state, play, lastResult, ball, old, moment, gains }: ScoreProps) {
   const inn = currentInnings(state);
   const batting = teamById(match, inn.batting);
   const left = match.overs * 6 - inn.balls;
@@ -225,7 +204,7 @@ function Score({ match, state, play, lastResult, ball, old, moment, gains, besid
         <p className="score__old" role="status">
           {old ? ball && `No connection. Score from ${when(ball.ts)}.` : play && word(play, state.result !== null)}
         </p>
-        <Title id="match-name">{match.title}</Title>
+        <h1 id="match-name">{match.title}</h1>
         <p className="score__venue">
           {match.venue}, {inn.number === 1 ? 'first' : 'second'} innings
         </p>
@@ -250,6 +229,7 @@ function Score({ match, state, play, lastResult, ball, old, moment, gains, besid
         </dl>
       </div>
       {moment && <MomentBand key={moment.seq} moment={moment} gain={gains.reduce((sum, { seq, points }) => (seq === moment.seq ? sum + points : sum), 0)} />}
+      <SoundButton ask />
     </section>
   );
 }

@@ -1,5 +1,5 @@
 /* Signing in, signing up and the account page. */
-.account { max-width: 34rem; }
+.account { max-width: 26rem; }
 .lede { margin-top: var(--space-sm); color: var(--color-muted); }
 .form { display: grid; gap: var(--space-md); margin-top: var(--space-lg); }
 .field { display: grid; gap: var(--space-2xs); }
@@ -51,10 +51,3 @@
 .portal__text { max-width: 45ch; margin-bottom: var(--space-md); }
 
 .contact { display: inline-flex; align-items: center; min-height: 44px; font-weight: 500; overflow-wrap: anywhere; }
-
-/* Who they are on the left, what they can choose on the right. */
-@media (min-width: 48rem) {
-  .account:has(.settings) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: min-content; align-items: start; column-gap: var(--space-xl); max-width: 64rem; }
-  .account:has(.settings) > * { grid-column: 1; }
-  .account > .block:has(.settings) { grid-area: 1 / 2 / span 9; margin-top: 0; }
-}

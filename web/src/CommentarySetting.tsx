@@ -45,7 +45,7 @@ export function CommentarySetting() {
       )}
       <p className="note">
         {voice ? `${voice.name}: ${voice.about}. AI voice by elevenlabs.io.` : 'You only hear the stadium.'} It goes on while you
-        look around the app. The speaker at the top turns all sound off.
+        look around the app. The speaker turns all sound off.
       </p>
     </section>
   );

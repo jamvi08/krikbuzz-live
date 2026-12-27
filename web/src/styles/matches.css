@@ -6,6 +6,7 @@
 .which span { display: inline-flex; align-items: center; gap: var(--space-sm); font-weight: 500; white-space: nowrap; }
 .which span::after, .fixture::after { content: ""; flex: none; width: 9px; height: 9px; border: solid var(--color-ink); border-width: 2px 2px 0 0; transform: rotate(45deg); }
 
+.matches { max-width: 44rem; }
 .fixtures { margin: 0; padding: 0; border-block: var(--rule-bar) solid var(--color-rule-2); list-style: none; }
 .fixtures > li + li { border-top: var(--rule-hair) solid var(--color-rule); }
 .fixture { position: relative; display: grid; gap: var(--space-2xs); margin-inline: calc(var(--space-md) * -1); padding: var(--space-md) calc(var(--space-xl) + var(--space-md)) var(--space-md) var(--space-md); text-decoration: none; transition: background-color var(--dur-micro) var(--ease-out); }
@@ -25,10 +26,3 @@
 .lineup li { display: flex; gap: var(--space-sm); padding-block: var(--space-xs); counter-increment: player; }
 .lineup li::before { content: counter(player); width: 2ch; color: var(--color-muted); font-family: var(--font-outlier); text-align: right; }
 .lineup span { margin-left: auto; color: var(--color-muted); font-size: var(--text-sm); }
-
-/* What is on, what is coming and what is over, side by side. */
-@media (min-width: 48rem) {
-  .matches { display: grid; grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr)); column-gap: var(--space-xl); }
-  .matches > :is(h1, .lede) { grid-column: 1 / -1; }
-  .matches > .block { max-width: 48rem; }
-}

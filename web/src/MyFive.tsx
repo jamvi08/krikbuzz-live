@@ -385,36 +385,34 @@ function Picker({ match, state, start, form, user, onSave, onBack }: PickerProps
           </button>
         )}
       </div>
-      <div className="pick__teams">
-        {match.teams.map((team) => {
-          const taken = team.players.filter(({ name }) => players.includes(name)).length;
-          const full = taken === PER_TEAM || players.length === SIZE;
-          return (
-            <section className="block" key={team.id} aria-labelledby={`side-${team.id}`}>
-              <h2 className="pick__team" id={`side-${team.id}`}>
-                {team.name}{' '}
-                <span>
-                  {taken} of {PER_TEAM}
-                </span>
-              </h2>
-              <ul className="pick__list">
-                {team.players.map((player, i) => (
-                  <Choice
-                    key={player.name}
-                    player={player}
-                    at={i}
-                    picked={players.includes(player.name)}
-                    full={full}
-                    now={doing(match, state, player, start)}
-                    form={form}
-                    onTap={() => toggle(player.name, team)}
-                  />
-                ))}
-              </ul>
-            </section>
-          );
-        })}
-      </div>
+      {match.teams.map((team) => {
+        const taken = team.players.filter(({ name }) => players.includes(name)).length;
+        const full = taken === PER_TEAM || players.length === SIZE;
+        return (
+          <section className="block" key={team.id} aria-labelledby={`side-${team.id}`}>
+            <h2 className="pick__team" id={`side-${team.id}`}>
+              {team.name}{' '}
+              <span>
+                {taken} of {PER_TEAM}
+              </span>
+            </h2>
+            <ul className="pick__list">
+              {team.players.map((player, i) => (
+                <Choice
+                  key={player.name}
+                  player={player}
+                  at={i}
+                  picked={players.includes(player.name)}
+                  full={full}
+                  now={doing(match, state, player, start)}
+                  form={form}
+                  onTap={() => toggle(player.name, team)}
+                />
+              ))}
+            </ul>
+          </section>
+        );
+      })}
       <div className="tray">
         <p className="tray__hint" role="status">
           {hint}

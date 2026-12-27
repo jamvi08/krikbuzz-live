@@ -54,9 +54,7 @@
   --tabs-h: 56px;
   --control-h: 40px;
   --chip: 36px;
-  --app-width: 100rem;
-  /* What the tabs take up at the foot of the screen. Everything that sticks to the foot stands on it. */
-  --foot: calc(var(--tabs-h) + var(--rule-bar) + env(safe-area-inset-bottom));
+  --app-width: 34rem;
 
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --dur-micro: 120ms;
@@ -69,16 +67,6 @@
   --z-skip: 600;
 }
 
-/*
- * The widths where the layout changes, here and in wide.ts:
- *   48rem  a tablet, or a phone on its side: two columns, and the tabs move into the bar
- *   60rem  a small computer: the score stands beside the chat
- *   80rem  a computer: three columns
- *   110rem a very big screen: everything grows a little
- */
-@media (min-width: 48rem), (min-width: 44rem) and (max-height: 30rem) {
-  :root { --foot: env(safe-area-inset-bottom); }
-}
-@media (min-width: 110rem) {
-  html { font-size: 112.5%; }
+@media (min-width: 60rem) {
+  :root { --app-width: 68rem; }
 }

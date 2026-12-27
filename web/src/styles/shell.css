@@ -20,6 +20,7 @@ main { padding: var(--space-md) max(var(--space-md), env(safe-area-inset-right))
 /* Sits just above the tabs, so it never hides the score or a heading. */
 .notice-strip { position: fixed; bottom: calc(var(--tabs-h) + var(--rule-bar) + env(safe-area-inset-bottom)); inset-inline: 0; max-width: var(--app-width); margin-inline: auto; }
 .notice-strip:not(:empty) { display: flex; align-items: center; min-height: 48px; padding-inline: var(--space-md); background: var(--color-accent); color: var(--color-accent-ink); font-size: var(--text-sm); font-weight: 500; }
+.update:not(:empty) { display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); padding: var(--space-xs) var(--space-md); background: var(--color-accent); color: var(--color-accent-ink); font-size: var(--text-sm); font-weight: 500; }
 
 /* On a phone the tabs sit under the thumb; on a wide screen they move into the bar. */
 .tabs { position: fixed; bottom: 0; inset-inline: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); width: 100%; max-width: var(--app-width); margin-inline: auto; padding-bottom: env(safe-area-inset-bottom); border-top: var(--rule-bar) solid var(--color-rule-2); background: var(--color-paper); }

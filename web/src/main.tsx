@@ -6,11 +6,10 @@ import './styles/app.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App.tsx';
+import { keepFresh } from './fresh.ts';
 
-// Opens the app without a network, and shows wicket alerts. Browsers only allow it over HTTPS and on localhost.
-if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('/sw.js').catch((err: unknown) => console.warn('No offline copy and no alerts:', err));
-}
+// Starts the service worker, which opens the app without a network and shows wicket alerts.
+keepFresh();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

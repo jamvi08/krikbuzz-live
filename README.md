@@ -83,6 +83,7 @@ A commentator calls every ball. Liam speaks ten languages: English, Hindi, Marat
 
 ## Offline, lock screen and voice
 
+- **An open app updates itself.** It asks for a new version every five minutes and whenever the fan comes back to it, and loads it while nobody is looking, or after a tap on Update (`web/src/fresh.ts`).
 - **Offline scorecard.** `web/sw.js` is a service worker: a small program the browser keeps even when no page is open. On the first visit it stores the app itself. The page saves the last scorecard, balls and commentary every 10 seconds and whenever it leaves the screen. Without a network the app opens as usual, and a label says from when the score is. A new version of the app is used at once, and the old one is thrown away.
 - **The score on the lock screen.** A signed-in fan chooses under Settings on the Account page: every wicket, or also the score after every over. iPhones offer only the wickets: they pop up every notification as a new one, and a card that stays and changes (a Live Activity) is only for native apps. The browser gives us an address at its maker (Google, Apple, Mozilla or Microsoft), and the server that bowls sends the news there, so it works with the app closed. Messages are locked with a key only that phone has (RFC 8291) and signed with ours, so nobody else can send alerts to our fans.
   - There is always one notification, not a pile: each score takes the place of the last. iPhones cannot replace a notification by themselves, so the service worker removes the older one.

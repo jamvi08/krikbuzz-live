@@ -5,6 +5,7 @@ import { AlertsSetting } from './AlertsSetting.tsx';
 import { AskScreen } from './AskScreen.tsx';
 import { ChatScreen } from './ChatScreen.tsx';
 import { CommentarySetting } from './CommentarySetting.tsx';
+import { useNewVersion } from './fresh.ts';
 import type { LiveView } from './live.ts';
 import { LiveScreen } from './LiveScreen.tsx';
 import { usePicks } from './predictions.ts';
@@ -64,6 +65,7 @@ export function App() {
   const main = useRef<HTMLElement>(null);
   const { user } = useAccount();
   const offline = useOffline();
+  const newer = useNewVersion();
   const saved = useSavedMatch(view);
   const alerts = useAlerts(view.match?.id, user);
   const [notice, say] = useNotice();
@@ -135,6 +137,16 @@ export function App() {
           {notice}
         </p>
       </header>
+      <div className="update" role="status">
+        {newer && (
+          <>
+            <p>There is a new version.</p>
+            <button className="btn" type="button" onClick={() => location.reload()}>
+              Update
+            </button>
+          </>
+        )}
+      </div>
       <main id="main" ref={main} tabIndex={-1}>
         {screen === 'live' ? (
           <LiveScreen view={view} retry={retry} saved={saved} offline={offline} team={team} />

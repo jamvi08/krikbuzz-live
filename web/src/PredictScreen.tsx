@@ -13,10 +13,5 @@ interface Props {
 
 export function PredictScreen({ view, retry, user, fives }: Props) {
   if (!view.match || !view.state) return <Waiting failures={view.failures} retry={retry} />;
-  return (
-    <>
-      <MyFive view={view} user={user} fives={fives} />
-      <p className="note no-money">Free to play. No money, no prizes.</p>
-    </>
-  );
+  return <MyFive view={view} user={user} fives={fives} />;
 }

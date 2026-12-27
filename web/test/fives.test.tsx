@@ -104,7 +104,6 @@ it('covers signed out, loading, errors and a match without another over', async 
   expect(signedOut).toContain('Pick your five');
   expect(signedOut).toContain('0 of 3');
   expect(signedOut).not.toMatch(/Next over|0-5|6-10/); // the only game here
-  expect(signedOut).toContain('No money, no prizes.');
   expect(text({ match, state }, { mine: null })).toContain('Loading your five');
   expect(text({ match, state }, { mine: null, failed: true })).toContain('We could not load your five');
   expect(text({ match, state, play: once })).toContain('This match has no over left for a new five.');

@@ -4,7 +4,8 @@ export interface User {
   id: string;
   email: string;
   name: string;
-  role: 'fan' | 'admin';
+  /** `fan`, `owner` of a team, `moderator` or `admin`. A newer server may know more, and those count as fans. */
+  role: string;
   /** They have shown that the email is theirs. */
   confirmed?: boolean;
 }

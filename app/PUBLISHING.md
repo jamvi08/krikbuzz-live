@@ -105,4 +105,6 @@ These are rules of the stores. The app does not meet the first three yet:
 | `live-check` | every 12 hours, and after `publish` or `deploy` | watches the match on the real site like a few fans would |
 | `main.yml` | a change outside `app/` | tests the website and puts it online |
 
+**What it costs.** On a public repo, GitHub runs all of this for free. On a private one, a free account has 12 dollars of it a month. Linux takes $0.006 of that per minute and a Mac $0.062, so one `ios-build` of 10 minutes is about 60 cents, and some 19 of them use up the month. After that GitHub runs nothing more, not even the tests of the website, or it charges the account if a card is on file. While the repo is private, put `[skip ci]` in the message of a commit that changes no code.
+
 `deploy` puts the website online again by hand. Most of these files come from [sattle-tech/sattle](https://github.com/sattle-tech/sattle), under the licence in [scripts/LICENSE-sattle](scripts/LICENSE-sattle).

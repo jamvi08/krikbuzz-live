@@ -5,16 +5,19 @@ import { BAR, color, HAIR, space } from '@/theme.ts';
 import { Link } from '@/ui/Link.tsx';
 import { Text } from '@/ui/Text.tsx';
 
+const ROLES: Partial<Record<string, string>> = { owner: 'Team owner', moderator: 'Moderator', admin: 'Admin' };
+
 export function Profile({ user }: { user: User }) {
+  const confirms = user.role !== 'admin'; // an admin comes from the settings of the server, without an email to check
   return (
     <View style={styles.page}>
       <Text kind="h1">Your account</Text>
       <View style={styles.details}>
         <Detail label="Name" value={user.name} first />
-        <Detail label="Email" value={user.email} note={user.role === 'fan' && user.confirmed ? 'Confirmed' : undefined} />
-        <Detail label="Role" value={user.role === 'admin' ? 'Admin' : 'Fan'} />
+        <Detail label="Email" value={user.email} note={confirms && user.confirmed ? 'Confirmed' : undefined} />
+        <Detail label="Role" value={ROLES[user.role] ?? 'Fan'} />
       </View>
-      {user.role === 'fan' && user.confirmed === false && <Link title="Confirm your email" onPress={() => router.push('/account/confirm')} />}
+      {confirms && user.confirmed === false && <Link title="Confirm your email" onPress={() => router.push('/account/confirm')} />}
     </View>
   );
 }

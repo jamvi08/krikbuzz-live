@@ -11,7 +11,11 @@ import type { Ball } from './types.ts';
 
 const wantsCalm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-/** The four, six or wicket that has just happened. Balls that were missed, or fell while the app was hidden, are not replayed. */
+/**
+ * The four, six or wicket that has just happened. The commentator and the crowd are heard from here
+ * too. It belongs to the app and not to one screen, so they carry on wherever the fan goes. Balls
+ * that were missed, or fell while the app was hidden, are not replayed.
+ */
 export function useMoment({ match, state, balls, status }: LiveView, team: string | null): Moment | null {
   const [moment, setMoment] = useState<Moment | null>(null);
   const seen = useRef<number>(undefined);

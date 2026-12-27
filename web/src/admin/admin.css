@@ -92,11 +92,11 @@
 .squad li > select { grid-column: 2; }
 .squad__move span { width: 10px; height: 10px; margin-top: 5px; border: solid currentColor; border-width: 2px 0 0 2px; transform: rotate(45deg); }
 .squad__out span { width: 14px; height: 2px; background: currentColor; }
-.setup__end { position: sticky; bottom: calc(var(--tabs-h) + var(--rule-bar) + env(safe-area-inset-bottom)); margin-inline: calc(var(--space-md) * -1); padding: var(--space-sm) var(--space-md); border-top: var(--rule-bar) solid var(--color-rule-2); background: var(--color-paper); }
+.setup__end { position: sticky; bottom: var(--foot); margin-inline: calc(var(--space-md) * -1); padding: var(--space-sm) var(--space-md); border-top: var(--rule-bar) solid var(--color-rule-2); background: var(--color-paper); }
 .setup__end .form__error:not(:empty) { margin-bottom: var(--space-sm); }
 .setup__end .row { margin: 0; }
 /* A message from the page before must not cover the button. */
-.app:has(.setup__end) .notice-strip { bottom: calc(var(--tabs-h) + var(--rule-bar) * 2 + env(safe-area-inset-bottom) + 44px + var(--space-sm) * 2); }
+.app:has(.setup__end) .notice-strip { bottom: calc(var(--foot) + var(--rule-bar) + 44px + var(--space-sm) * 2); }
 
 .people { margin: var(--space-lg) 0 0; padding: 0; list-style: none; }
 .people > li { padding-block: var(--space-md); border-top: var(--rule-bar) solid var(--color-rule-2); }
@@ -113,6 +113,7 @@
 .after { margin-top: var(--space-lg); }
 .after .sure { margin-top: 0; }
 .setup--one { max-width: 34rem; }
+.setup__half { display: grid; gap: inherit; }
 .setup h1 + .back { margin: 0; }
 .mates--sort li { display: grid; grid-template-columns: minmax(0, 1fr) 44px; align-items: center; }
 .mates--sort[aria-busy="true"] { opacity: 0.55; }
@@ -164,5 +165,7 @@ input[type="date"].input--short { max-width: 12rem; }
   .setup { max-width: 60rem; }
   .setup__teams { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .setup > .setup__part { max-width: 34rem; }
-  .setup__end { bottom: 0; }
+  /* The players on the left, and all there is to say about the team on the right. */
+  .setup--team { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; max-width: 72rem; }
+  .setup--team > :not(.setup__half) { grid-column: 1 / -1; }
 }

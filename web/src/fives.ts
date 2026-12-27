@@ -8,6 +8,7 @@ import type { Ball, MatchInfo, MatchState, MatchStatus, OverId, Player } from '.
 
 export const SIZE = 5;
 export const PER_TEAM = 3;
+/** A computer player. Only the phone app still has it: on the website, fans play against fans. */
 export const RIVAL = 'Krikbot';
 
 export interface Five {
@@ -19,7 +20,7 @@ export interface Five {
 }
 
 export interface MyFive extends Five, OverId {
-  /** The computer's five, which plays against this one. */
+  /** The five of the computer player, see RIVAL. */
   rival: Five;
   /** When the server was asked. Once `base` is known, `standing` says how it is now. */
   points: number;

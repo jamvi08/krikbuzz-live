@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterAll, beforeAll, expect, it } from 'vitest';
-import { begun, doing, earned, fiveStart, gainsOf, PER_TEAM, place, RIVAL, sideOf, SIZE, standing, surprise, type Five, type Fives, type MyFive as Mine } from '../src/fives.ts';
+import { begun, doing, earned, fiveStart, gainsOf, PER_TEAM, place, sideOf, SIZE, standing, surprise, type Five, type Fives, type MyFive as Mine } from '../src/fives.ts';
 import { LiveMatch, type LiveView } from '../src/live.ts';
 import { bucketOf, nextOver, sameOver, soFar, streak, type Prediction } from '../src/predictions.ts';
 import { PredictScreen } from '../src/PredictScreen.tsx';
@@ -74,17 +74,25 @@ it('says something sensible after every ball of two matches', async () => {
     else base = null;
     const mine = mineOf(match, from, { base, rank: base ? 2 : 0, of: base ? 9 : 0 });
     const gains = last && base ? gainsOf(mine, ball, last, state) : [];
-    const { mine: points, rival } = standing(mine, state);
-    const page = text({ match, state, fives: { loop: ball.loop, count: 9, top: [], last: null } }, { mine: [mine], gains });
+    const { mine: points } = standing(mine, state);
+    // Somebody else moves up and down around them.
+    const other = Math.max(0, points + (ball.seq % 3) * 10 - 10);
+    const me = { rank: points >= other ? 1 : 2, userId: user.id, name: user.name, points, captain: mine.captain };
+    const zoya = { rank: other >= points ? 1 : 2, userId: 'a', name: 'Zoya', points: other, captain: mine.vice };
+    const top = base ? [me, zoya].sort((a, b) => a.rank - b.rank) : [];
+    const page = text({ match, state, fives: { loop: ball.loop, count: base ? 9 : 0, top, last: null } }, { mine: [mine], gains });
     expect(page, `seq ${ball.seq}`).not.toMatch(/undefined|NaN|\bnull\b|Infinity|\[object|in 0 balls/);
-    expect(page).toContain(`You ${points} ${RIVAL} ${rival} `);
+    expect(page).not.toMatch(/krikbot|computer/i); // fans play against fans
     if (!base) expect(page).toMatch(/Locked in\. Your five starts with over 4, (in \d+ balls?|with the next ball)\./);
-    else if (!state.result) expect(page).toMatch(new RegExp(`(You lead by [\\d.]+|[\\d.]+ behind ${RIVAL}|All square) 2nd of 9 fans`));
-    else expect(page).toMatch(new RegExp(`You beat ${RIVAL} by|${RIVAL} wins by|A tie with`));
-    for (const phrase of ['You lead by', `behind ${RIVAL}`, 'Same five again', 'Final table', 'Yet to bat', 'What they just did']) if (page.includes(phrase)) seen.add(phrase);
+    else {
+      expect(page).toContain(`Your points ${points} Of 9 fans ${place(me.rank)} `);
+      if (state.result) expect(page.includes('You won this match')).toBe(me.rank === 1);
+      else expect(page).toContain(points > other ? `You lead by ${points - other}` : points < other ? `${other - points} behind Zoya` : 'Level with Zoya');
+    }
+    for (const phrase of ['You lead by', 'behind Zoya', 'Level with', 'You won this match', 'Same five again', 'Final table', 'Yet to bat', 'What they just did']) if (page.includes(phrase)) seen.add(phrase);
     last = state;
   }
-  expect(seen.size, [...seen].join()).toBe(6);
+  expect(seen.size, [...seen].join()).toBeGreaterThanOrEqual(7); // nobody has to win one of the two
 }, 60_000);
 
 it('covers signed out, loading, errors and a match without another over', async () => {

@@ -44,8 +44,8 @@ export function CommentarySetting() {
         </fieldset>
       )}
       <p className="note">
-        {voice ? `${voice.name}: ${voice.about}. AI voice by elevenlabs.io.` : 'You only hear the stadium.'} The speaker on the scoreboard turns all sound
-        off.
+        {voice ? `${voice.name}: ${voice.about}. AI voice by elevenlabs.io.` : 'You only hear the stadium.'} It goes on while you
+        look around the app. The speaker at the top turns all sound off.
       </p>
     </section>
   );

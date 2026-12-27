@@ -37,8 +37,10 @@ let hum: Playing | undefined;
 let talk: (Playing & { until: number }) | undefined;
 /** Everything but the commentator goes through here. */
 let crowd: GainNode | undefined;
-/** Is the fan looking at the match? */
+/** Is the app open? Then it plays, on whatever screen the fan is. */
 let seated = false;
+/** How many things need silence right now, such as an open microphone. */
+let held = 0;
 const sounds = new Map<string, Promise<AudioBuffer>>();
 const listeners = new Set<() => void>();
 
@@ -47,7 +49,7 @@ const stateOf = (): Sound => (!wanted || typeof AudioContext === 'undefined' ? '
 
 /** After anything has changed: start or stop the hum, and tell the button. */
 function tend() {
-  const should = seated && stateOf() === 'on' && !document.hidden;
+  const should = seated && !held && stateOf() === 'on' && !document.hidden;
   if (should && !hum) startHum();
   if (!should && hum) {
     fade(hum);
@@ -122,7 +124,7 @@ function startHum() {
 export function react({ kind, mood }: Pick<Moment, 'kind' | 'mood'>) {
   if (reaction) fade(reaction);
   reaction = undefined;
-  if (stateOf() !== 'on') return;
+  if (held || stateOf() !== 'on') return;
   const mine = (reaction = player(1));
   const at = context!.currentTime + IMPACT[kind];
   for (const file of FILES[mood][kind]) {
@@ -150,6 +152,20 @@ function hush() {
   reaction = talk = undefined;
 }
 
+/** Silence until what this returns is called: for a fan who speaks into the microphone, or hears an answer. */
+export function hold(): () => void {
+  let mine = true;
+  held++;
+  hush();
+  tend();
+  return () => {
+    if (!mine) return;
+    mine = false;
+    held--;
+    tend();
+  };
+}
+
 /** Where the words begin and end, in seconds, and what brings every voice to the same loudness. */
 export function measure(sound: Pick<AudioBuffer, 'sampleRate' | 'getChannelData'>) {
   const samples = sound.getChannelData(0);
@@ -173,7 +189,7 @@ export function measure(sound: Pick<AudioBuffer, 'sampleRate' | 'getChannelData'
  * interrupts him. An ordinary ball does not: he leaves it out if he is still talking.
  */
 export async function say(files: string[], wait: number, big: boolean) {
-  if (stateOf() !== 'on') return;
+  if (held || stateOf() !== 'on') return;
   const asked = context!.currentTime;
   if (talk && !big && asked < talk.until) return;
   if (talk) fade(talk);

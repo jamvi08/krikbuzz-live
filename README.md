@@ -2,9 +2,9 @@
 
 **Live: https://hyperfluid.live** (the API and the WebSocket are on the same address, and also on https://krik.hyperfluid.live)
 
-A live cricket match centre for phones. There can be many matches at once: some play by themselves, others are scored by hand, ball by ball, from the admin portal. A demo match plays forever, one ball every 2.5 seconds. Every fan sees each ball as it is bowled, and a phone that loses signal gets the balls it missed, in order, when it comes back.
+A live cricket match centre, made for phones first and laid out for tablets, laptops and big screens too. There can be many matches at once: some play by themselves, others are scored by hand, ball by ball, from the admin portal. A demo match plays forever, one ball every 2.5 seconds. Every fan sees each ball as it is bowled, and a phone that loses signal gets the balls it missed, in order, when it comes back.
 
-Built so far: the match engine, the live feed, many matches with an admin portal and moderators, teams with owners who look after them, a page for every team and every player with photos and history, accounts with roles, My Five (pick five players and play against the computer) with a live table, a prediction API with a leaderboard, a moderated fan chat, AI commentary for every ball, AI innings summaries, voice commentary in ten languages, "Ask the match" by typing or by voice, the score on your lock screen, a night stadium with a cheer squad that celebrates (or suffers) with your team, and a scorecard that opens without a network.
+Built so far: the match engine, the live feed, many matches with an admin portal and moderators, teams with owners who look after them, a page for every team and every player with photos and history, accounts with roles, My Five (pick five players and play against the other fans) with a live table, a prediction API with a leaderboard, a moderated fan chat, AI commentary for every ball, AI innings summaries, voice commentary in ten languages, "Ask the match" by typing or by voice, the score on your lock screen, a night stadium with a cheer squad that celebrates (or suffers) with your team, and a scorecard that opens without a network.
 
 ## Run it on a Mac
 
@@ -101,7 +101,7 @@ These are calls of the API (`POST /api/matches/:id/predictions`, `GET /api/match
 
 ## How My Five works
 
-A fan picks five players, three at most from one team, with a captain (double points) and a vice-captain (one and a half times). Every run, wicket and catch of theirs earns points, ball by ball. Each fan also plays against Krikbot, a computer player with a five of its own.
+A fan picks five players, three at most from one team, with a captain (double points) and a vice-captain (one and a half times). Every run, wicket and catch of theirs earns points, ball by ball. The page shows your points, your place among the fans, and how far the leader is ahead.
 
 - **It is free.** No fee, no money, no prizes, nothing to buy. Only points and a table.
 - **Somebody answers.** The address for questions and complaints is under the rules and on the account page (`web/src/Contact.tsx`).
@@ -109,7 +109,7 @@ A fan picks five players, three at most from one team, with a captain (double po
 - **One five per fan per match.** The database allows no second one, and a five cannot be changed.
 - **Points come from the balls.** They are part of the scoreboard, worked out from each ball by one function in Go (`backend/internal/cricket/fives.go`) with a copy in the page (`web/src/scoring.ts`). A test plays 400 matches and checks that both agree. If staff take a ball back, its points go too.
 - **What a five has** is what its players have now, minus what they had when it started. So a ball does not have to update a row for every fan. The totals are saved once, when the match ends.
-- **Krikbot does not cheat.** It picks at the same moment as the fan and knows only what the fan can see. In our simulations somebody who taps at random beats it in 40 to 45 of 100 matches.
+- **Fans play against fans.** There was a computer player called Krikbot. It is gone from the website since 27 December, but the server still picks a five for it (`rival` in the answers), because the phone app shows it.
 
 ## How chat works
 
@@ -136,8 +136,23 @@ On the first visit the page asks which team the fan is with, and keeps the answe
 - **The stadium.** `web/src/stadium.ts` draws a night match on a canvas behind the score: stands that stir with every ball, and at the big moments floodlights, flags, ball and stumps.
 - **The show.** `web/src/squad.ts` puts you in the stands: a cheer squad dances over the whole screen behind the fans in front of you, with paper in the air. When your team suffers they stand in the rain with their pom-poms down. One looks and taps through all of it.
 - Every picture is worked out from the time alone, so there is nothing to load and nothing to get out of step. The squad dances to the beat of the drums. Phones set to reduce motion get one still picture and no show.
-- **The sound.** A quiet hum while you watch, a roar and drums for good news, a groan for bad news, at the moment the ball is hit or the stumps break. The crowd is real, from football stadiums. Browsers allow sound only after a first touch, click or key, and scrolling with a mouse does not count, so until then a button asks for it. The speaker on the scoreboard turns it off, and the phone remembers that.
+- **The sound.** A quiet hum while you watch, a roar and drums for good news, a groan for bad news, at the moment the ball is hit or the stumps break. The crowd is real, from football stadiums. Browsers allow sound only after a first touch, click or key, and scrolling with a mouse does not count, so until then a button asks for it. The speaker in the bar at the top turns it off, and the phone remembers that.
+- **It goes on in every tab.** The crowd and the commentator belong to the app, not to the Live tab, so a fan can chat, pick a five or read a player's page and still hear the match. Only an open microphone, or an answer that is read out, makes the stadium go quiet for a moment (`hold` in `web/src/crowd.ts`).
 - The new score stays readable all the time: the squad dances behind it. Balls that were missed, or fell while the app was hidden, are not played.
+
+## Every screen size
+
+The same page fits a small phone and a television. Nothing is hidden on a phone, and a wide screen is not a phone in the middle of an empty page.
+
+| Width | What changes |
+|---|---|
+| Phone | One column, the tabs at the foot, within reach of the thumb |
+| Tablet, or a phone on its side | Two columns, and the tabs move into the bar at the top |
+| Small laptop, from 960 px | The live score stands beside Chat and Ask |
+| Laptop and monitor, from 1280 px | Three columns on Live: the score, the full scorecard, and ball by ball |
+| Very wide, from 1760 px | The same with bigger type |
+
+The widths are written down in `web/src/styles/tokens.css`, and `web/src/wide.ts` has the two that the code itself needs.
 
 ## Commentary in Indian languages
 

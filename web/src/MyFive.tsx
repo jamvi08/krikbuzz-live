@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  begun, doing, earnedBy, fiveStart, number, PER_TEAM, place, playerOf, RIVAL, sideOf, signed, SIZE, sorted, standing, surprise, timesOf,
+  begun, doing, earnedBy, fiveStart, number, PER_TEAM, place, playerOf, sideOf, signed, SIZE, sorted, standing, surprise, timesOf,
   type Five, type Fives, type Form, type MyFive,
 } from './fives.ts';
 import { ContactLink } from './Contact.tsx';
@@ -61,7 +61,7 @@ export function MyFive({ view, user, fives }: Props) {
           <Picker match={match} state={state} start={start} form={fives.form} user={user} onSave={save} onBack={shown && (() => setPicking(false))} />
         ) : shown ? (
           <>
-            <Versus match={match} state={state} five={shown} phase={shown === now ? 'now' : shown === next ? 'next' : 'done'} />
+            <Tally state={state} five={shown} phase={shown === now ? 'now' : shown === next ? 'next' : 'done'} table={view.fives} userId={user?.id} />
             {shown === done && <Share match={match} five={done} />}
             {open && <Again five={shown} over={shown === done} onAgain={save} onNew={() => setPicking(true)} />}
             <Squad match={match} state={state} five={shown} gains={shown === now ? fives.gains : []} />
@@ -81,55 +81,59 @@ export function MyFive({ view, user, fives }: Props) {
   );
 }
 
-interface VersusProps {
-  match: MatchInfo;
+interface TallyProps {
   state: MatchState;
   five: MyFive;
   phase: 'now' | 'next' | 'done';
+  table: FiveTable | null;
+  userId?: string;
 }
 
-/** You against the computer. */
-function Versus({ state, five, phase }: VersusProps) {
-  const { mine, rival } = standing(five, state);
-  const ahead = mine - rival;
+/** What the five has earned, and where that puts them among the other fans. */
+function Tally({ state, five, phase, table, userId }: TallyProps) {
   const waiting = phase === 'next' || !begun(five, state);
-  const gap = number(Math.abs(ahead));
+  const top = table?.loop === five.loop ? table.top : [];
+  const listed = top.find((line) => line.userId === userId);
+  // The table moves with every ball. Whoever is not on it has the place the server told them.
+  const rank = waiting ? 0 : (listed?.rank ?? five.rank);
+  const fans = Math.max(five.of, table?.loop === five.loop ? table.count : 0);
+  const { mine } = standing(five, state);
+  const rival = top.find((line) => line.userId !== userId);
+  const gap = rival && (listed?.points ?? mine) - rival.points;
+  const won = phase === 'done' && rank === 1 && fans > 1;
   const line = waiting
     ? `Locked in. Your five starts ${five.loop > state.loop ? 'with the next match.' : whenItStarts(state, five).replace(/^when (over \d+) starts/, 'with $1')}`
-    : phase === 'done'
-      ? ahead > 0
-        ? `You beat ${RIVAL} by ${gap}`
-        : ahead < 0
-          ? `${RIVAL} wins by ${gap}`
-          : `A tie with ${RIVAL}`
-      : ahead > 0
-        ? `You lead by ${gap}`
-        : ahead < 0
-          ? `${gap} behind ${RIVAL}`
-          : 'All square';
-  // How much of the bar is yours. Points can be below zero.
-  const [a, b] = [Math.max(mine, 0), Math.max(rival, 0)];
-  const share = a + b ? Math.min(92, Math.max(8, (a / (a + b)) * 100)) : 50;
+    : !rank
+      ? ''
+      : fans === 1
+        ? phase === 'done'
+          ? 'You were the only fan with a five.'
+          : 'You are the only fan with a five so far.'
+        : won
+          ? 'You won this match'
+          : phase === 'done' || gap === undefined
+            ? ''
+            : rank === 1
+              ? gap > 0
+                ? `You lead by ${number(gap)}`
+                : `Level with ${rival!.name}`
+              : gap < 0
+                ? `${number(-gap)} behind ${rival!.name}`
+                : '';
   return (
-    <section className="versus" data-won={(phase === 'done' && ahead > 0) || undefined} aria-labelledby="five-title">
+    <section className="tally" data-won={won || undefined} aria-labelledby="five-title">
       <h1 id="five-title">{phase === 'done' ? 'How it ended' : 'My Five'}</h1>
-      <div className="versus__sides">
+      <div className="tally__sides">
         <p>
-          <span>You</span> <strong key={mine}>{number(mine)}</strong>
+          <span>Your points</span> <strong key={mine}>{number(mine)}</strong>
         </p>
-        <p>
-          <span>{RIVAL}</span> <strong>{number(rival)}</strong>
-        </p>
+        {rank > 0 && fans > 1 && (
+          <p>
+            <span>Of {fans} fans</span> <strong>{place(rank)}</strong>
+          </p>
+        )}
       </div>
-      <div className="versus__bar" aria-hidden="true">
-        <span style={{ width: `${share}%` }} />
-      </div>
-      <p className="versus__line">{line}</p>
-      {!waiting && five.rank > 0 && (
-        <p className="versus__rank">
-          {five.of === 1 ? (phase === 'done' ? 'You were the only fan with a five.' : 'You are the only fan with a five so far.') : `${place(five.rank)} of ${five.of} fans`}
-        </p>
-      )}
+      {line && <p className="tally__line">{line}</p>}
     </section>
   );
 }
@@ -195,19 +199,19 @@ function Mark({ five, name }: { five: Five; name: string }) {
 
 function Squad({ match, state, five, gains }: { match: MatchInfo; state: MatchState; five: MyFive; gains: Fives['gains'] }) {
   const photos = usePhotos(match);
-  const list = (of: Five, live: boolean) => (
+  const list = (
     <ol className="five">
-      {of.players.map((name) => {
+      {five.players.map((name) => {
         const player = playerOf(match, name);
         const here = five.loop === state.loop;
         const now = here && player ? doing(match, state, player, null) : null;
-        const gain = live && here ? gains.find((g) => g.player === name && g.seq === state.seq) : undefined;
+        const gain = here ? gains.find((g) => g.player === name && g.seq === state.seq) : undefined;
         return (
           <li key={name} data-busy={now?.busy || undefined}>
             {photos && <Face name={name} photo={photos[player?.id ?? '']} />}
             <span className="five__who">
               <span className="five__name">
-                <Who match={match} name={name} /> <Mark five={of} name={name} />
+                <Who match={match} name={name} /> <Mark five={five} name={name} />
               </span>
               <small>{[sideOf(match, name), now?.text || (player && ROLES[player.role])].filter(Boolean).join(', ')}</small>
             </span>
@@ -216,7 +220,7 @@ function Squad({ match, state, five, gains }: { match: MatchInfo; state: MatchSt
                 {signed(gain.points)}
               </span>
             )}
-            {here && five.base && <span className="five__points">{number(earnedBy(of, name, state.points, five.base))}</span>}
+            {here && five.base && <span className="five__points">{number(earnedBy(five, name, state.points, five.base))}</span>}
           </li>
         );
       })}
@@ -224,7 +228,7 @@ function Squad({ match, state, five, gains }: { match: MatchInfo; state: MatchSt
   );
   return (
     <>
-      {list(five, true)}
+      {list}
       {gains.length > 0 && (
         <section className="block" aria-labelledby="gains-title">
           <h2 id="gains-title">What they just did</h2>
@@ -237,11 +241,6 @@ function Squad({ match, state, five, gains }: { match: MatchInfo; state: MatchSt
           </ul>
         </section>
       )}
-      <details className="card rival">
-        <summary>{RIVAL}’s five</summary>
-        {list(five.rival, false)}
-        <p className="note">{RIVAL} is a computer player. It picks a new five against every fan, and its points count from the same over as yours.</p>
-      </details>
     </>
   );
 }
@@ -365,7 +364,7 @@ function Picker({ match, state, start, form, user, onSave, onBack }: PickerProps
         Pick your five
       </h1>
       <p className="lede">
-        Every run, wicket and catch of theirs earns you points, {from}. Beat {RIVAL}, the computer, and climb the table.
+        Every run, wicket and catch of theirs earns you points, {from}. Then climb the table of all fans.
       </p>
       <div className="again__ways">
         <button
@@ -386,34 +385,36 @@ function Picker({ match, state, start, form, user, onSave, onBack }: PickerProps
           </button>
         )}
       </div>
-      {match.teams.map((team) => {
-        const taken = team.players.filter(({ name }) => players.includes(name)).length;
-        const full = taken === PER_TEAM || players.length === SIZE;
-        return (
-          <section className="block" key={team.id} aria-labelledby={`side-${team.id}`}>
-            <h2 className="pick__team" id={`side-${team.id}`}>
-              {team.name}{' '}
-              <span>
-                {taken} of {PER_TEAM}
-              </span>
-            </h2>
-            <ul className="pick__list">
-              {team.players.map((player, i) => (
-                <Choice
-                  key={player.name}
-                  player={player}
-                  at={i}
-                  picked={players.includes(player.name)}
-                  full={full}
-                  now={doing(match, state, player, start)}
-                  form={form}
-                  onTap={() => toggle(player.name, team)}
-                />
-              ))}
-            </ul>
-          </section>
-        );
-      })}
+      <div className="pick__teams">
+        {match.teams.map((team) => {
+          const taken = team.players.filter(({ name }) => players.includes(name)).length;
+          const full = taken === PER_TEAM || players.length === SIZE;
+          return (
+            <section className="block" key={team.id} aria-labelledby={`side-${team.id}`}>
+              <h2 className="pick__team" id={`side-${team.id}`}>
+                {team.name}{' '}
+                <span>
+                  {taken} of {PER_TEAM}
+                </span>
+              </h2>
+              <ul className="pick__list">
+                {team.players.map((player, i) => (
+                  <Choice
+                    key={player.name}
+                    player={player}
+                    at={i}
+                    picked={players.includes(player.name)}
+                    full={full}
+                    now={doing(match, state, player, start)}
+                    form={form}
+                    onTap={() => toggle(player.name, team)}
+                  />
+                ))}
+              </ul>
+            </section>
+          );
+        })}
+      </div>
       <div className="tray">
         <p className="tray__hint" role="status">
           {hint}

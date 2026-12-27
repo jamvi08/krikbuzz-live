@@ -174,7 +174,7 @@ it('lets the crowd roar at good news and groan at bad news, but only when it may
       createBufferSource = () => new Source();
     },
   );
-  const { react, sit, toggle } = await import('../src/crowd.ts');
+  const { hold, react, sit, toggle } = await import('../src/crowd.ts');
   const settle = () => new Promise((done) => setTimeout(done, 5));
   const heard = async (scene?: Scene) => {
     if (scene) react(scene);
@@ -221,6 +221,18 @@ it('lets the crowd roar at good news and groan at bad news, but only when it may
   expect(await heard({ kind: 'six', mood: 'happy' })).toEqual([]);
   expect(stored.get('krikbuzz.sound')).toBe('off');
   toggle();
+  expect(await heard()).toEqual(HUM);
+  expect(await heard({ kind: 'six', mood: 'happy' })).toHaveLength(2);
+
+  // A fan speaks into the microphone, and then hears the answer: silence until both are done.
+  stopped = 0;
+  const [microphone, answer] = [hold(), hold()];
+  expect(stopped).toBeGreaterThan(0);
+  expect(await heard({ kind: 'six', mood: 'happy' })).toEqual([]);
+  microphone();
+  microphone(); // twice counts once
+  expect(await heard({ kind: 'six', mood: 'happy' })).toEqual([]);
+  answer();
   expect(await heard()).toEqual(HUM);
   expect(await heard({ kind: 'six', mood: 'happy' })).toHaveLength(2);
 

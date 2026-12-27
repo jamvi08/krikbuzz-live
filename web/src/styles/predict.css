@@ -1,20 +1,17 @@
 /* The Predict screen: My Five, picking it and playing it, and its table. */
 .no-money { margin-top: var(--space-xl); }
 
-/* My Five: you against the computer, on the one dark band. */
-.versus { margin-inline: calc(var(--space-md) * -1); padding: var(--space-lg) var(--space-md); background: var(--color-ink); color: var(--color-paper); }
-.versus__sides { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: var(--space-md); }
-.versus__sides p { display: grid; }
-.versus__sides p + p { justify-items: end; }
-.versus__sides span { color: var(--color-on-ink-2); font-size: var(--text-sm); font-weight: 500; }
-.versus__sides strong { font: var(--display-weight) 3.4rem/1 var(--font-display); font-variant-numeric: tabular-nums; letter-spacing: var(--tracking-display); }
-.versus__sides p:first-child strong { transform-origin: left; animation: bump var(--dur-long) var(--ease-out); }
+/* My Five: what it has earned, on the one dark band. */
+.tally { margin-inline: calc(var(--space-md) * -1); padding: var(--space-lg) var(--space-md); background: var(--color-ink); color: var(--color-paper); }
+.tally__sides { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: var(--space-md); }
+.tally__sides p { display: grid; }
+.tally__sides p + p { justify-items: end; }
+.tally__sides span { color: var(--color-on-ink-2); font-size: var(--text-sm); font-weight: 500; }
+.tally__sides strong { font: var(--display-weight) 3.4rem/1 var(--font-display); font-variant-numeric: tabular-nums; letter-spacing: var(--tracking-display); }
+.tally__sides p:first-child strong { transform-origin: left; animation: bump var(--dur-long) var(--ease-out); }
 @keyframes bump { from { color: var(--color-accent); transform: scale(1.18); } }
-.versus__bar { height: 10px; margin-top: var(--space-sm); background: var(--color-rule-2); }
-.versus__bar span { display: block; height: 100%; background: var(--color-accent); transition: width var(--dur-long) var(--ease-out); }
-.versus__line { margin-top: var(--space-md); font-size: var(--text-lg); font-weight: 500; }
-.versus__rank { color: var(--color-on-ink-2); }
-.versus[data-won] .versus__line { width: fit-content; padding: var(--space-2xs) var(--space-xs); background: var(--color-accent); color: var(--color-accent-ink); animation: verdict var(--dur-long) var(--ease-out); }
+.tally__line { margin-top: var(--space-md); font-size: var(--text-lg); font-weight: 500; overflow-wrap: anywhere; }
+.tally[data-won] .tally__line { width: fit-content; padding: var(--space-2xs) var(--space-xs); background: var(--color-accent); color: var(--color-accent-ink); animation: verdict var(--dur-long) var(--ease-out); }
 @keyframes verdict { from { opacity: 0; transform: translateY(12px) scale(0.98); } }
 
 .again { margin-top: var(--space-lg); }
@@ -39,8 +36,6 @@
 .gains li + li { border-top: var(--rule-hair) solid var(--color-rule); }
 .gains strong { display: inline-block; min-width: 6ch; font: 500 var(--text-md)/1 var(--font-outlier); }
 .gains [data-bad] { color: var(--color-error); }
-.rival { margin-top: var(--space-xl); }
-.rival .five { margin-top: 0; }
 .rules { margin-top: var(--space-xl); }
 .rules .table tbody th { font-weight: 400; }
 
@@ -60,7 +55,7 @@
 .choice[aria-disabled="true"] .choice__tick { border-color: var(--color-rule); }
 .choice[aria-pressed="true"] .choice__tick { background: var(--color-ink); }
 .choice[aria-pressed="true"] .choice__tick::after { content: ""; position: absolute; top: 3px; left: 7px; width: 6px; height: 11px; border: solid var(--color-accent); border-width: 0 2.5px 2.5px 0; transform: rotate(45deg); }
-.tray { position: sticky; bottom: calc(var(--tabs-h) + var(--rule-bar) + env(safe-area-inset-bottom)); z-index: 1; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-xs) var(--space-sm); margin: var(--space-lg) calc(var(--space-md) * -1) 0; padding: var(--space-sm) var(--space-md); background: var(--color-ink); color: var(--color-paper); }
+.tray { position: sticky; bottom: var(--foot); z-index: 1; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-xs) var(--space-sm); margin: var(--space-lg) calc(var(--space-md) * -1) 0; padding: var(--space-sm) var(--space-md); background: var(--color-ink); color: var(--color-paper); }
 .tray__hint { grid-column: 1 / -1; font-size: var(--text-sm); font-weight: 500; }
 .tray__hint:empty { display: none; }
 .tray__slots { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--space-2xs); }
@@ -84,9 +79,16 @@
 .is-you > * { background: var(--color-paper-2); }
 .is-you td span { margin-right: calc(var(--space-xs) * -1); padding: var(--space-2xs) var(--space-xs); background: var(--color-accent); color: var(--color-accent-ink); }
 
-@media (min-width: 60rem) {
+@media (min-width: 48rem) {
   .predict { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: var(--space-xl); }
   .predict > .block, .predict > div > .block:first-child { margin-top: 0; }
-  .versus { margin-inline: 0; }
-  .tray { bottom: 0; margin-inline: 0; }
+  .tally, .tray { margin-inline: 0; }
+}
+/* Both teams next to each other, so nobody has to scroll to compare them. */
+@media (min-width: 64rem) {
+  .predict:has(.pick) { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+  .pick__teams { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: var(--space-xl); }
+}
+@media (min-width: 80rem) {
+  .predict { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
 }

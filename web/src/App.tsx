@@ -8,9 +8,10 @@ import { CommentarySetting } from './CommentarySetting.tsx';
 import { useNewVersion } from './fresh.ts';
 import { useFives } from './fives.ts';
 import type { LiveView } from './live.ts';
-import { Gone, LiveScreen } from './LiveScreen.tsx';
+import { Gone, LiveScreen, ScoreBeside } from './LiveScreen.tsx';
 import { fallBack, firstChoice, PHASES, refreshMatches, useMatches, useWatched, watchMatch } from './matches.ts';
 import { MatchesScreen } from './MatchesScreen.tsx';
+import { useMoment } from './Moment.tsx';
 import { pointsNow } from './MyFive.tsx';
 import { PlayerScreen, TeamScreen } from './PlayerScreen.tsx';
 import { PredictScreen } from './PredictScreen.tsx';
@@ -18,10 +19,12 @@ import { useQuestions } from './questions.ts';
 import { useSavedMatch } from './saved.ts';
 import { currentInnings, oversText, teamById } from './scoring.ts';
 import { checkSession, useAccount, type User } from './session.ts';
+import { SoundButton } from './SoundButton.tsx';
 import { NEUTRAL, useTeam } from './team.ts';
 import { TeamPicker, TeamRow } from './TeamPicker.tsx';
 import type { MatchSummary } from './types.ts';
 import { useLiveMatch } from './useLiveMatch.ts';
+import { useWide } from './wide.ts';
 
 /** Only the people who run the matches need it, so only they load it. */
 const Admin = lazy(() =>
@@ -135,6 +138,8 @@ function MatchApp({ matchId, screen, page, matches, failed, gone }: Props) {
   const [notice, say] = useNotice();
   const { team, choose } = useTeam(match);
   const [choosing, setChoosing] = useState(false);
+  const moment = useMoment(view, team);
+  const roomy = useWide('score');
   useScoreInTitle(view);
   useEffect(() => void checkSession(), []);
   useEffect(() => {
@@ -227,6 +232,7 @@ function MatchApp({ matchId, screen, page, matches, failed, gone }: Props) {
             </a>
           ))}
         </nav>
+        <SoundButton ask={screen === 'live' && !off && view.state !== null && phase !== 'upcoming'} />
         <Status view={view} offline={offline} off={off} />
         <a className="bar__link" href="#account" aria-current={isOwn(screen) ? 'page' : undefined}>
           {user ? 'Account' : 'Sign in'}
@@ -265,13 +271,22 @@ function MatchApp({ matchId, screen, page, matches, failed, gone }: Props) {
         ) : off && isTab(screen) ? (
           <Gone others={matches !== null && matches.length > 0} />
         ) : screen === 'live' ? (
-          <LiveScreen view={view} retry={retry} saved={saved} offline={offline} team={team} gains={fives.gains} />
+          <LiveScreen view={view} retry={retry} saved={saved} offline={offline} moment={moment} gains={fives.gains} />
         ) : screen === 'predict' ? (
           <PredictScreen view={view} retry={retry} user={user} fives={fives} />
-        ) : screen === 'chat' ? (
-          <ChatScreen view={view} retry={retry} user={user} onSent={hear} />
-        ) : screen === 'ask' ? (
-          <AskScreen view={view} retry={retry} user={user} questions={questions} ask={ask} />
+        ) : screen === 'chat' || screen === 'ask' ? (
+          <div className="beside">
+            {screen === 'chat' ? (
+              <ChatScreen view={view} retry={retry} user={user} onSent={hear} />
+            ) : (
+              <AskScreen view={view} retry={retry} user={user} questions={questions} ask={ask} />
+            )}
+            {roomy && (
+              <aside aria-label="Score">
+                <ScoreBeside view={view} moment={moment} gains={fives.gains} />
+              </aside>
+            )}
+          </div>
         ) : (
           <AccountScreen
             mode={screen}

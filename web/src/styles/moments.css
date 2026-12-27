@@ -28,15 +28,14 @@
 .show { position: fixed; inset: 0; z-index: var(--z-show); width: 100%; height: 100%; pointer-events: none; animation: show var(--lasts) linear both; }
 @keyframes show { 0%, 100% { opacity: 0; } 9%, 90% { opacity: 0.9; } }
 
-/* The speaker stays on top of the moment: that is when a fan wants to mute it. */
-.sound { position: absolute; top: var(--space-xs); right: var(--space-xs); z-index: 1; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: var(--radius); background: var(--color-ink); color: var(--color-on-ink-2); cursor: pointer; }
-.sound:active { color: var(--color-paper); }
-@media (hover: hover) { .sound:hover { color: var(--color-paper); } }
-.sound[data-on] { color: var(--color-accent); }
+/* The speaker is in the bar: the sound goes on in every tab, and so does the way to stop it. */
+.sound { display: grid; flex: none; place-items: center; width: 44px; height: 44px; margin-inline: calc(var(--space-xs) * -1); padding: 0; border: 0; border-radius: var(--radius); background: transparent; color: var(--color-muted); cursor: pointer; }
+.sound:active, .sound[data-on] { color: var(--color-ink); }
+@media (hover: hover) { .sound:hover { background: var(--color-paper-2); } }
 .sound svg, .sound-ask svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
 /* Above the tabs, where the thumb is. Gone with the first touch. */
-.sound-ask { position: fixed; bottom: calc(var(--tabs-h) + env(safe-area-inset-bottom) + var(--space-md)); left: 50%; z-index: var(--z-ask); display: flex; align-items: center; gap: var(--space-xs); min-height: 48px; padding: 0 var(--space-lg) 0 var(--space-md); border: var(--rule-bar) solid var(--color-ink); border-radius: var(--radius); background: var(--color-accent); color: var(--color-accent-ink); font: var(--display-weight) var(--text-lg)/1 var(--font-display); letter-spacing: 0.02em; text-transform: uppercase; white-space: nowrap; cursor: pointer; transform: translateX(-50%); }
+.sound-ask { position: fixed; bottom: calc(var(--foot) + var(--space-md)); left: 50%; z-index: var(--z-ask); display: flex; align-items: center; gap: var(--space-xs); min-height: 48px; padding: 0 var(--space-lg) 0 var(--space-md); border: var(--rule-bar) solid var(--color-ink); border-radius: var(--radius); background: var(--color-accent); color: var(--color-accent-ink); font: var(--display-weight) var(--text-lg)/1 var(--font-display); letter-spacing: 0.02em; text-transform: uppercase; white-space: nowrap; cursor: pointer; transform: translateX(-50%); }
 .sound-ask:active { transform: translate(-50%, 1px); }
 .sound-ask__click { display: none; }
 @media (hover: hover) {
@@ -44,7 +43,6 @@
   .sound-ask__click { display: inline; }
   .sound-ask__tap { display: none; }
 }
-@media (min-width: 60rem) { .sound-ask { bottom: var(--space-lg); } }
 
 @media (prefers-reduced-motion: reduce) {
   .moment { animation: none; }

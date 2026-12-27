@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { hold } from './crowd.ts';
 
 /**
  * Asking out loud. The browser turns speech into text and text into speech; our server only
@@ -44,6 +45,12 @@ export function speak(text: string) {
   const utterance = new SpeechSynthesisUtterance(spoken(text));
   utterance.lang = LANGUAGE;
   speechSynthesis.cancel();
+  if (text) {
+    // Nobody can follow two voices at once. Some browsers never say that they are done.
+    const release = hold();
+    utterance.onend = utterance.onerror = release;
+    setTimeout(release, 3000 + text.length * 100);
+  }
   speechSynthesis.speak(utterance);
 }
 
@@ -53,6 +60,8 @@ export function useVoice(heard: (text: string) => void, failed: (reason: string)
   /** What was understood so far. */
   const [words, setWords] = useState('');
   const current = useRef<Recognition | null>(null);
+  /** Lets the stadium sound again: the microphone would hear the commentator too. */
+  const release = useRef(() => {});
 
   const forget = () => {
     const recognition = current.current;
@@ -60,6 +69,7 @@ export function useVoice(heard: (text: string) => void, failed: (reason: string)
     recognition.onresult = recognition.onerror = recognition.onend = null;
     recognition.abort();
     current.current = null;
+    release.current();
   };
   useEffect(() => forget, []); // leaving the screen turns the microphone off
 
@@ -79,6 +89,7 @@ export function useVoice(heard: (text: string) => void, failed: (reason: string)
     recognition.onerror = ({ error }) => (problem = PROBLEMS[error] ?? 'Voice does not work here right now. Type your question instead.');
     recognition.onend = () => {
       current.current = null;
+      release.current();
       setListening(false);
       if (said.trim()) heard(said.trim());
       else failed(problem);
@@ -87,6 +98,7 @@ export function useVoice(heard: (text: string) => void, failed: (reason: string)
     setWords('');
     setListening(true);
     current.current = recognition;
+    release.current = hold();
     recognition.start();
   };
   return { listening, words, toggle };

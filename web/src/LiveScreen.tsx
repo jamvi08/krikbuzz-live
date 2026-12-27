@@ -1,16 +1,16 @@
 import { useEffect, useState } from 'react';
-import { useCrowd, wake } from './crowd.ts';
 import { Face, Who } from './Face.tsx';
 import type { Gain } from './fives.ts';
 import type { LiveView } from './live.ts';
 import { when } from './matches.ts';
-import { MomentBand, Show, Stands, useMoment } from './Moment.tsx';
+import { MomentBand, Show, Stands } from './Moment.tsx';
 import type { Moment } from './moments.ts';
 import { ROLES, usePhotos } from './players.ts';
 import type { SavedMatch } from './saved.ts';
 import { ballSymbol, currentInnings, describeBall, oversText, plural, runRate, situation, surname, symbolName, teamById } from './scoring.ts';
 import { Batters, Bowlers, Scorecard } from './Scorecard.tsx';
 import type { Ball, Innings, InningsSummary, MatchInfo, MatchState, MatchStatus } from './types.ts';
+import { useWide } from './wide.ts';
 
 interface Props {
   view: LiveView;
@@ -18,14 +18,21 @@ interface Props {
   /** What to show instead when the live match cannot be reached. */
   saved?: SavedMatch | null;
   offline?: boolean;
-  /** The team this fan is with, which decides what is good news. */
-  team?: string | null;
+  /** The big one that has just happened. */
+  moment?: Moment | null;
   /** What their five did lately. */
   gains?: Gain[];
 }
 
-export function LiveScreen({ view, retry, saved = null, offline = false, team = null, gains = [] }: Props) {
-  const moment = useMoment(view, team);
+/** Not one that began before they came to this screen: they would only see its end. */
+function useFresh(moment: Moment | null): Moment | null {
+  const [before] = useState(moment?.seq);
+  return moment?.seq === before ? null : moment;
+}
+
+export function LiveScreen({ view, retry, saved = null, offline = false, moment: latest = null, gains = [] }: Props) {
+  const moment = useFresh(latest);
+  const three = useWide('three');
   const { match, state, play, balls, lines, summary, lastResult } = view.state || !saved ? view : saved;
   if (match && state) {
     const old = !view.state || (view.status !== 'live' && (offline || view.failures >= 3));
@@ -43,7 +50,7 @@ export function LiveScreen({ view, retry, saved = null, offline = false, team = 
     const ended = summary && (summary.loop !== state.loop || state.innings[summary.innings - 1]?.done);
     return (
       <div className="live">
-        <div>
+        <div className="live__now">
           <Score match={match} state={state} play={play} lastResult={lastResult} ball={balls[0]} old={old} moment={moment} gains={gains} />
           {phase !== 'finished' && (
             <>
@@ -51,8 +58,10 @@ export function LiveScreen({ view, retry, saved = null, offline = false, team = 
               <AtTheCrease match={match} inn={inn} />
             </>
           )}
+        </div>
+        <div className="live__card">
           {ended && <Summary summary={summary} loop={state.loop} />}
-          <Scorecard match={match} state={state} open={phase === 'finished'} />
+          <Scorecard match={match} state={state} open={phase === 'finished'} wide={three} />
         </div>
         <Feed match={match} inn={inn} balls={balls} lines={lines} />
         {view.state && <Announcer ball={balls[0]} />}
@@ -61,6 +70,20 @@ export function LiveScreen({ view, retry, saved = null, offline = false, team = 
     );
   }
   return <Waiting failures={view.failures} retry={retry} />;
+}
+
+/** The score beside the chat and the questions, where there is room for both. */
+export function ScoreBeside({ view, moment: latest, gains }: { view: LiveView; moment: Moment | null; gains: Gain[] }) {
+  const moment = useFresh(latest);
+  const { match, state, play, balls, lastResult } = view;
+  if (!match || !state) return null;
+  if (play?.phase === 'upcoming') return <Fixture match={match} play={play} old={false} beside />;
+  return (
+    <>
+      <Score match={match} state={state} play={play} lastResult={lastResult} ball={balls[0]} old={view.status !== 'live' && view.failures >= 3} moment={moment} gains={gains} beside />
+      {play?.phase !== 'finished' && <ThisOver inn={currentInnings(state)} />}
+    </>
+  );
 }
 
 /** A match that somebody asked for, and that is not shown (any more). */
@@ -110,7 +133,8 @@ function word({ phase, note }: MatchStatus, over: boolean): string {
 }
 
 /** In place of the scoreboard, until the match starts. */
-function Fixture({ match, play, old }: { match: MatchInfo; play: MatchStatus; old: boolean }) {
+function Fixture({ match, play, old, beside }: { match: MatchInfo; play: MatchStatus; old: boolean; beside?: boolean }) {
+  const Title = beside ? 'h2' : 'h1';
   const [one, two] = match.teams;
   return (
     <section className="score score--soon" aria-labelledby="match-name">
@@ -119,7 +143,7 @@ function Fixture({ match, play, old }: { match: MatchInfo; play: MatchStatus; ol
         <p className="score__old" role="status">
           {old ? 'No connection.' : play.note}
         </p>
-        <h1 id="match-name">{match.title}</h1>
+        <Title id="match-name">{match.title}</Title>
         <p className="score__venue">
           {match.venue}, {plural(match.overs, 'over')} a side
         </p>
@@ -171,9 +195,12 @@ interface ScoreProps {
   old: boolean;
   moment: Moment | null;
   gains: Gain[];
+  /** It stands next to a screen with a title of its own. */
+  beside?: boolean;
 }
 
-function Score({ match, state, play, lastResult, ball, old, moment, gains }: ScoreProps) {
+function Score({ match, state, play, lastResult, ball, old, moment, gains, beside }: ScoreProps) {
+  const Title = beside ? 'h2' : 'h1';
   const inn = currentInnings(state);
   const batting = teamById(match, inn.batting);
   const left = match.overs * 6 - inn.balls;
@@ -198,7 +225,7 @@ function Score({ match, state, play, lastResult, ball, old, moment, gains }: Sco
         <p className="score__old" role="status">
           {old ? ball && `No connection. Score from ${when(ball.ts)}.` : play && word(play, state.result !== null)}
         </p>
-        <h1 id="match-name">{match.title}</h1>
+        <Title id="match-name">{match.title}</Title>
         <p className="score__venue">
           {match.venue}, {inn.number === 1 ? 'first' : 'second'} innings
         </p>
@@ -223,37 +250,9 @@ function Score({ match, state, play, lastResult, ball, old, moment, gains }: Sco
         </dl>
       </div>
       {moment && <MomentBand key={moment.seq} moment={moment} gain={gains.reduce((sum, { seq, points }) => (seq === moment.seq ? sum + points : sum), 0)} />}
-      <SoundButton />
     </section>
   );
 }
-
-/** Until the browser allows sound, a button that nobody can miss asks for the click it is waiting for. */
-function SoundButton() {
-  const { sound, toggle } = useCrowd();
-  const on = sound === 'on';
-  return (
-    <>
-      <button className="sound" type="button" data-on={on || undefined} aria-label={on ? 'Turn stadium sound off' : 'Turn stadium sound on'} onClick={toggle}>
-        <Speaker on={on} />
-      </button>
-      {sound === 'waiting' && (
-        <button className="sound-ask" type="button" onClick={wake}>
-          <Speaker on />
-          <span className="sound-ask__tap">Tap for stadium sound</span>
-          <span className="sound-ask__click">Click for stadium sound</span>
-        </button>
-      )}
-    </>
-  );
-}
-
-const Speaker = ({ on }: { on: boolean }) => (
-  <svg viewBox="0 0 24 24" aria-hidden="true">
-    <path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" />
-    <path d={on ? 'M15.5 9.2a4 4 0 0 1 0 5.6M18.3 6.6a7.6 7.6 0 0 1 0 10.8' : 'M16 9.5l5 5M21 9.5l-5 5'} />
-  </svg>
-);
 
 function Chip({ symbol }: { symbol: string }) {
   const kind =

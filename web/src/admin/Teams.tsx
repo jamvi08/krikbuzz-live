@@ -149,7 +149,7 @@ export function TeamPage({ id, admin, alone, say }: TeamProps) {
   }
   const { team } = page;
   return (
-    <div className="setup setup--one">
+    <div className="setup setup--one setup--team">
       {!alone && (
         <a className="back" href="#admin/teams">
           All teams
@@ -161,13 +161,17 @@ export function TeamPage({ id, admin, alone, say }: TeamProps) {
           See the page as a fan
         </a>
       </div>
-      <Photo of="teams" id={id} name={team.name} photo={team.photo} onSaved={(photo) => put({ ...page, team: { ...team, photo } })} />
-      <Players page={page} put={put} />
-      <NewPlayer page={page} put={put} say={say} />
-      <Next page={page} put={put} />
-      <Details page={page} put={put} />
-      {admin && <Owners team={id} name={team.name} />}
-      {admin && <Remove page={page} say={say} />}
+      <div className="setup__half">
+        <Photo of="teams" id={id} name={team.name} photo={team.photo} onSaved={(photo) => put({ ...page, team: { ...team, photo } })} />
+        <Players page={page} put={put} />
+        <NewPlayer page={page} put={put} say={say} />
+      </div>
+      <div className="setup__half">
+        <Next page={page} put={put} />
+        <Details page={page} put={put} />
+        {admin && <Owners team={id} name={team.name} />}
+        {admin && <Remove page={page} say={say} />}
+      </div>
     </div>
   );
 }

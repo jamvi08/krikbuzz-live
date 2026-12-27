@@ -20,8 +20,16 @@ export interface Alerts {
 
 /** The browser knows whether notifications are on, but not which ones. */
 const KEY = 'krikbuzz.alerts';
-/** Phones that turned alerts on before there was a choice get the score too: it is what the lock screen is for. */
+/**
+ * On Android a new score quietly takes the place of the last. An iPhone pops each one up as
+ * a new notification, so there we only offer the wickets.
+ * (`standalone` exists in Apple's browsers only.)
+ */
+export const popsUp = () => typeof navigator !== 'undefined' && 'standalone' in navigator;
+
+/** Phones that turned alerts on before there was a choice get the score too, if it can stay quiet. */
 export const remembered = (): Level => {
+  if (popsUp()) return 'wickets';
   try {
     return localStorage.getItem(KEY) === 'wickets' ? 'wickets' : 'overs';
   } catch {

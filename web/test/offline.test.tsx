@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeAll, beforeEach, expect, it, vi } from 'vitest';
-import { remembered, subscribe } from '../src/alerts.ts';
+import { remembered, subscribe, type Alerts } from '../src/alerts.ts';
+import { AlertsSetting } from '../src/AlertsSetting.tsx';
 import type { LiveView } from '../src/live.ts';
 import { LiveScreen } from '../src/LiveScreen.tsx';
 import { loadMatch, saveMatch, type SavedMatch } from '../src/saved.ts';
@@ -136,6 +137,19 @@ it('shows every over on phones that turned alerts on before there was a choice',
     localStorage.setItem('krikbuzz.alerts', level);
     expect(remembered()).toBe(level);
   }
+});
+
+it('offers every over only where a new score can quietly replace the last', () => {
+  const alerts: Alerts = { state: 'ready', level: 'wickets', busy: false, problem: '', choose: async () => {} };
+  const choices = () => renderToStaticMarkup(<AlertsSetting alerts={alerts} signedIn />);
+  vi.stubGlobal('navigator', {}); // Android
+  expect(choices()).toContain('Every over');
+  vi.stubGlobal('navigator', { standalone: true }); // an iPhone, which pops up every one of them
+  expect(choices()).not.toContain('Every over');
+  expect(choices()).toContain('Wickets on your lock screen');
+  localStorage.setItem('krikbuzz.alerts', 'overs');
+  expect(remembered()).toBe('wickets');
+  vi.stubGlobal('navigator', {});
 });
 
 it('tells the server what this phone wants on its lock screen, and where to send it', async () => {

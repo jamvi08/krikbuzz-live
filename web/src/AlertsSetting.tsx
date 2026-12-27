@@ -1,4 +1,4 @@
-import type { Alerts, Level } from './alerts.ts';
+import { popsUp, type Alerts, type Level } from './alerts.ts';
 
 const LEVELS: [Level, string][] = [
   ['off', 'Off'],
@@ -7,7 +7,7 @@ const LEVELS: [Level, string][] = [
 ];
 
 const NOTES: Record<Level, string> = {
-  off: 'Get the match as a notification, even when the app is closed.',
+  off: 'Get a notification, even when the app is closed.',
   wickets: 'Every wicket, with a sound. Pauses an hour after you last opened the app.',
   overs: 'The score after every over, without a sound, and every wicket with one. Pauses an hour after you last opened the app.',
 };
@@ -15,11 +15,12 @@ const NOTES: Record<Level, string> = {
 export function AlertsSetting({ alerts, signedIn }: { alerts: Alerts; signedIn: boolean }) {
   const { state, level, busy, problem, choose } = alerts;
   if (state === 'unavailable') return null;
+  const levels = popsUp() ? LEVELS.filter(([id]) => id !== 'overs') : LEVELS;
   const canChoose = state === 'ready' && (signedIn || level !== 'off');
   return (
     <section className="setting" aria-labelledby="alerts-title">
       <div className="setting__row">
-        <h2 id="alerts-title">Score on your lock screen</h2>
+        <h2 id="alerts-title">{popsUp() ? 'Wickets' : 'Score'} on your lock screen</h2>
         {state === 'ready' && !canChoose && (
           <a className="btn" href="#account">
             Sign in
@@ -28,7 +29,7 @@ export function AlertsSetting({ alerts, signedIn }: { alerts: Alerts; signedIn: 
       </div>
       {canChoose && (
         <fieldset className="seg seg--words" aria-labelledby="alerts-title" aria-describedby="alerts-note" aria-busy={busy}>
-          {LEVELS.map(([id, label]) => (
+          {levels.map(([id, label]) => (
             <label key={id}>
               <input type="radio" name="alerts" checked={level === id} onChange={() => void choose(id)} />
               <span>{label}</span>

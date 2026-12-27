@@ -33,6 +33,7 @@ jobs:
         options: --health-cmd "pg_isready -U krikbuzz" --health-interval 2s --health-retries 20
     env:
       TEST_DATABASE_URL: postgres://krikbuzz:test@localhost:5432/krikbuzz_test
+      GOFLAGS: -parallel=4 # the tests mostly wait, so more can run at once than there are processors
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7

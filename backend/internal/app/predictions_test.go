@@ -209,10 +209,16 @@ func TestNoPredictionSlipsInAsAnOverStarts(t *testing.T) {
 	got := map[int]int{}
 	var mu sync.Mutex
 	var all sync.WaitGroup
-	until := time.Now().Add(5 * time.Second)
+	// Five seconds bring hundreds of predictions. A slow machine needs longer for enough of them.
+	start := time.Now()
+	enough := func() bool {
+		mu.Lock()
+		defer mu.Unlock()
+		return time.Since(start) > 5*time.Second && got[201] >= 150 || time.Since(start) > 30*time.Second
+	}
 	for i, token := range tokens {
 		all.Go(func() {
-			for time.Now().Before(until) {
+			for !enough() {
 				// Aims at the next over all the time, so some arrive just as it starts.
 				over := a.next()
 				r := pick(t, a, token, over.Innings, over.Over, cricket.Buckets[i%3])
